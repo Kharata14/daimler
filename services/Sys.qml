@@ -51,7 +51,7 @@ Singleton {
 
     Process {
         id: netProc
-        command: ["sh", "-c", "echo W=$(nmcli -t -f WIFI g); echo S=$(nmcli -t -f active,ssid dev wifi | grep '^yes' | head -1 | cut -d: -f2-); echo P=$(powerprofilesctl get); echo A=$(rfkill list | grep -c 'Soft blocked: no')"]
+        command: ["sh", "-c", "echo W=$(nmcli -t -f WIFI g); echo S=$(nmcli -t -f active,ssid dev wifi | grep '^yes' | head -1 | cut -d: -f2-); echo P=$(powerprofilesctl get); echo A=$(rfkill list | grep -c 'Soft blocked: no'); echo R=$(rfkill list | grep -c 'Soft blocked')"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const v = {};
@@ -59,7 +59,7 @@ Singleton {
                 root.wifi = v.W === "enabled";
                 root.ssid = root.wifi ? (v.S || "") : "";
                 if (v.P) root.profile = v.P;
-                root.airplane = v.A === "0";   // every radio soft-blocked
+                root.airplane = v.R !== undefined && v.R !== "0" && v.A === "0";   // there are radios, and every one is soft-blocked
             }
         }
     }
