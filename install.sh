@@ -23,7 +23,7 @@ note() { printf '  %s\n' "$*"; }
 
 # ------------------------------------------------------------------ what Daimler needs
 # package:command (empty command = a library or theme, checked with pacman)
-NEED=(quickshell:qs hyprland:Hyprland hypridle:hypridle hyprlock:hyprlock matugen:matugen python-pillow:
+NEED=(quickshell:qs hyprland:Hyprland rsync:rsync hypridle:hypridle hyprlock:hyprlock matugen:matugen python-pillow:
       grim:grim slurp:slurp wl-clipboard:wl-copy cliphist:cliphist hyprshot:hyprshot jq:jq curl:curl
       inotify-tools:inotifywait libnotify:notify-send networkmanager:nmcli wireplumber:wpctl pipewire-pulse:pactl
       brightnessctl:brightnessctl playerctl:playerctl upower:upower bluez-utils:bluetoothctl kdialog:kdialog
