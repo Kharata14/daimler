@@ -4,7 +4,7 @@
 #   ./install.sh           check what's needed, then install (anything it replaces is kept)
 #   ./install.sh --deps    also install the missing packages with pacman (asks for your password)
 #   ./install.sh --check   only say what's missing
-#   ./install.sh --no-wallpapers   skip downloading Daimler's wallpapers (about 80 MB)
+#   ./install.sh --no-wallpapers   skip downloading Daimler's wallpapers (about 70 MB)
 #
 # What it does: copies Daimler to ~/.config/quickshell/daimler, its tools to ~/.local/bin, sets up
 # Hyprland to load it (~/.config/hypr/hyprland.lua; your own settings go in ~/.config/hypr/custom/),
@@ -17,7 +17,7 @@ DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 Q="$CFG/quickshell"; H="$CFG/hypr"; BIN="$HOME/.local/bin"
 KEEP="$DATA/daimler/replaced-$(date +%Y%m%d-%H%M%S)"
 REPO="${DAIMLER_REPO:-Kharata14/daimler}"   # where releases (the wallpapers) are downloaded from
-WALL_SET=1; WALL_SHA="c3653f9c92efebede487a3027c104bfa6705ae0498e77cc81bc276ecb8c8ece1"
+WALL_SET=2; WALL_SHA="875342686d285b4d083207a204b6b3ca022a3a95899752607937d1611cf187cf"
 bold() { printf '\033[1m%s\033[0m\n' "$*"; }
 note() { printf '  %s\n' "$*"; }
 
@@ -111,9 +111,11 @@ WALLS="$DATA/wallpapers/Daimler"
 if [[ ! -f "$WALLS/.set-$WALL_SET" && " $* " != *" --no-wallpapers "* ]]; then
   tmp="$(mktemp -d)"
   url="${DAIMLER_WALLPAPERS_URL:-https://github.com/$REPO/releases/download/wallpapers-$WALL_SET/daimler-wallpapers-$WALL_SET.tar}"
-  note "downloading Daimler's wallpapers (about 80 MB)…"
+  note "downloading Daimler's wallpapers (about 70 MB)…"
   if curl -fsSL -o "$tmp/w.tar" "$url" && echo "$WALL_SHA  $tmp/w.tar" | sha256sum -c --status; then
-    mkdir -p "$WALLS" && tar -xf "$tmp/w.tar" -C "$WALLS" --no-same-owner && touch "$WALLS/.set-$WALL_SET" && note "wallpapers: $WALLS"
+    mkdir -p "$tmp/x" && tar -xf "$tmp/w.tar" -C "$tmp/x" --no-same-owner \
+      && rm -rf "$WALLS" && mkdir -p "$(dirname "$WALLS")" && mv "$tmp/x" "$WALLS" && touch "$WALLS/.set-$WALL_SET" \
+      && note "wallpapers: $WALLS"   # the folder is Daimler's: a newer set replaces the old one
   else
     note "couldn't download the wallpapers (run ./install.sh again later; your own go in ~/Pictures/Wallpapers)"
   fi

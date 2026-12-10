@@ -30,9 +30,10 @@ Then log out and back in. Files the installer replaces are kept in `~/.local/sha
 
 ## Wallpapers
 
-The installer downloads Daimler's wallpapers (about 80 MB, `--no-wallpapers` skips it) into
-`~/.local/share/wallpapers/Daimler`: six drawn for Daimler, each with a dark and a light version that
-follow light/dark mode, and eight CC0 photos, all at 8K. Put your own in `~/Pictures/Wallpapers`.
+The installer downloads Daimler's wallpapers (about 70 MB, `--no-wallpapers` skips it) into
+`~/.local/share/wallpapers/Daimler`: twelve public-domain and CC0 photos (mountains, coast, aurora,
+space from the Webb telescope and Artemis II) at up to 7680 px wide. Put your own in `~/Pictures/Wallpapers`;
+a `name-dark.jpg` / `name-light.jpg` pair follows light/dark mode.
 Settings › Look shows both. Credits: [wallpapers/CREDITS.md](wallpapers/CREDITS.md).
 
 ## Your own settings

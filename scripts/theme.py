@@ -27,7 +27,7 @@ OUT = os.path.join(STATE, "daimler-colors")
 IMAGES = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".jxl", ".avif")
 DATA = (os.environ.get("XDG_DATA_HOME") or HOME + "/.local/share")
 DAIMLER_WALLS = os.path.join(DATA, "wallpapers", "Daimler")
-FIRST = "aurora-dark.jpg"   # what a new install starts with
+FIRST = "fuji-sunset.jpg"   # what a new install starts with
 
 
 def run(*cmd, **kw):
