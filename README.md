@@ -35,14 +35,15 @@ cd ~/daimler
 Then log out and back in. Files the installer replaces are kept in `~/.local/share/daimler/replaced-<date>/`.
 
 Tested on CachyOS and on a clean Arch Linux install. Laptops and desktops both work (battery, brightness
-and the GPU readout show up only when there is one).
+and the GPU readout show up only when there is one). Screens need room for about 720 points of height:
+1080p at up to 1.5× scale, or 4K at 2×.
 
 ## Update
 
 ```bash
 cd ~/daimler
 git pull
-./install.sh
+./install.sh --deps     # also installs anything new the update needs
 ```
 
 Your settings, pins and wallpapers stay. If the new version doesn't start, the previous one comes back
