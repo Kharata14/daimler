@@ -128,7 +128,11 @@ def test():
         with urllib.request.urlopen(req, timeout=10) as r:
             return {"ok": r.status == 200, "why": ""}
     except urllib.error.HTTPError as e:
-        return {"ok": False, "why": "Google says the key isn't valid" if e.code in (400, 401, 403) else f"Google answered {e.code}"}
+        if e.code not in (400, 401, 403):
+            return {"ok": False, "why": f"Google answered {e.code}"}
+        if not (os.path.exists(KEY) and os.path.getsize(KEY) > 0):   # tested the one in Atlas's folder (.env)
+            return {"ok": False, "why": "The key in Atlas's folder isn't valid (deleted?). Paste the new one above and press Save"}
+        return {"ok": False, "why": "Google says the key isn't valid. Paste a new one above and press Save"}
     except Exception:
         return {"ok": False, "why": "Couldn't reach Google (internet?)"}
 
