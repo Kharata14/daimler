@@ -93,7 +93,7 @@ def restart(quiet=True):
 
 def set_key(k):
     k = k.strip()
-    if not re.fullmatch(r"[A-Za-z0-9_\-]{20,200}", k):
+    if not re.fullmatch(r"[A-Za-z0-9_.\-]{20,200}", k):   # old keys: AIza…; newer ones have dots
         print(json.dumps({"ok": False, "why": "That doesn't look like a key"}))
         return 1
     os.makedirs(CONF, mode=0o700, exist_ok=True)
