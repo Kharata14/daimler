@@ -4,6 +4,12 @@ A desktop for [Hyprland](https://hypr.land), built with [Quickshell](https://qui
 with a Dynamic-Island-style **island**, a **dock**, a Control Center, an app library, and Settings for
 everything, so you never need a terminal or a config file to change something.
 
+![Daimler's desktop](docs/desktop.jpg)
+
+| Settings | Every shortcut (Super+/) |
+|---|---|
+| ![Settings › Appearance](docs/settings.jpg) | ![The shortcut sheet](docs/keys.jpg) |
+
 - **The island** shows what's going on: music, timers, downloads, recordings, calls and notifications
   from your phone (KDE Connect), the weather, battery, keyboard language.
 - **Control Center** (Super+N): Wi-Fi, Bluetooth, sound, brightness, Focus modes, notifications.
@@ -27,6 +33,51 @@ cd ~/daimler
 ```
 
 Then log out and back in. Files the installer replaces are kept in `~/.local/share/daimler/replaced-<date>/`.
+
+Tested on CachyOS and on a clean Arch Linux install. Laptops and desktops both work (battery, brightness
+and the GPU readout show up only when there is one).
+
+## Update
+
+```bash
+cd ~/daimler
+git pull
+./install.sh
+```
+
+Your settings, pins and wallpapers stay. If the new version doesn't start, the previous one comes back
+by itself.
+
+## Uninstall
+
+```bash
+cd ~/daimler
+./uninstall.sh            # keeps your Daimler settings, in case you come back
+./uninstall.sh --purge    # removes those too
+```
+
+It puts back the files the installer replaced (your old `hyprland.lua`, `gtk.css`, kitty colours line) and
+moves everything else Daimler added to `~/.local/share/daimler/removed-<date>/`. Nothing is deleted
+outright. Your own `~/.config/hypr/custom/` files, the fonts and the packages stay.
+
+## Privacy
+
+Daimler has no account, no telemetry and no analytics. It only goes online for these, and only when
+you use them:
+
+| What | Where it goes | What's sent |
+|---|---|---|
+| Weather on the island | wttr.in | your rough location, from your internet connection (or the city you set) |
+| Song lyrics | lrclib.net | the song's title and artist |
+| Teams you follow | ESPN's public scoreboards | the team or league |
+| Search the screen (Super+Shift+A) | uguu.se, then Google Lens | **the part of the screen you choose**, uploaded to a public file host for a few hours. Asks first. |
+| Translate the screen (Super+Shift+T) | Google Translate (translate-shell) | the text read from the screen |
+| Search the web (app library) | DuckDuckGo, in your browser | what you typed |
+| Store | Arch's package mirrors, the AUR, Flathub | what you search for |
+| Install, updates | GitHub | downloading Daimler, its fonts and wallpapers |
+
+Copying text from the screen (Super+Shift+X) works offline. The optional Atlas add-on uses Google
+Gemini with your own API key; see its README.
 
 ## Wallpapers
 

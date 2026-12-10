@@ -86,7 +86,8 @@ Overlay {
                           run: () => Quickshell.execDetached(["wl-copy", convHit.copy]) });
         if (/^[\d\s.+\-*/()%^,]+$/.test(q) && /\d/.test(q) && /[+\-*/%^]/.test(q)) {
             try {
-                const v = Function(`"use strict"; return (${q.replace(/\^/g, "**").replace(/,/g, ".")});`)();
+                const v = Function(`"use strict"; return (${q.replace(/\^/g, "**").replace(/,/g, ".")
+                                                             .replace(/(\d+(?:\.\d+)?)\s*%(?!\s*[\d(])/g, "($1/100)")});`)();   // 12% = 0.12
                 if (isFinite(v)) out.push({ kind: "calc", prime: true, name: "= " + String(+v.toFixed(10)), sub: "Enter copies it", icon: "calculate", run: () => Quickshell.execDetached(["wl-copy", String(+v.toFixed(10))]) });
             } catch (e) {}
         }
@@ -440,7 +441,7 @@ Overlay {
         SearchField {
             id: field
             x: 18; y: 12; width: parent.width - 36
-            placeholder: "Search apps, actions, maths, or ask Atlas"
+            placeholder: Atlas.enabled ? "Search apps, actions, maths, or ask Atlas" : "Search apps, files, actions and maths"
             onCancel: { if (ov.folderId) ov.folderId = ""; else Ui.search = false; }
             onGoDown: ov.move(grid.cols)
             onGoUp: ov.move(-grid.cols)
@@ -547,7 +548,7 @@ Overlay {
                     visible: ov.q !== "" && ov.apps.length === 0 && ov.fileHits.length === 0
                     width: parent.width; topPadding: 40
                     horizontalAlignment: Text.AlignHCenter; color: Theme.sub
-                    text: "No apps called “" + field.text.trim() + "”" + (ov.extras[0]?.prime ? "" : " — Enter asks Atlas")
+                    text: "No apps called “" + field.text.trim() + "”" + (ov.extras[0]?.prime || !Atlas.enabled ? "" : " — Enter asks Atlas")
                 }
                 Flow {
                     id: appFlow

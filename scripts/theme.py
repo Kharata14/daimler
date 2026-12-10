@@ -223,7 +223,14 @@ def write_all(pal, mode, wallpaper):
 
     gtk = gtk_css(c)
     for v in ("gtk-3.0", "gtk-4.0"):
-        write(os.path.join(CONF, v, "gtk.css"), gtk)
+        path = os.path.join(CONF, v, "gtk.css")
+        try:   # a gtk.css that isn't Daimler's: keep it once (uninstall.sh puts it back)
+            old = open(path).read()
+            if old.strip() and "Made by Daimler" not in old and not os.path.exists(path + ".before-daimler"):
+                os.rename(path, path + ".before-daimler")
+        except OSError:
+            pass
+        write(path, gtk)
     return seq
 
 

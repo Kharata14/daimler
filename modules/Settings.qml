@@ -683,9 +683,11 @@ Scope {
                         Group {
                             visible: scope.page === "atlas"; title: "Atlas"
                             Row2 { icon: "power_settings_new"; title: "Atlas"
-                                   sub: !Atlas.conf.installed ? "Not installed. Atlas is an optional voice assistant for Daimler"
+                                   sub: !Atlas.conf.installed ? "Not installed. Atlas is an optional voice assistant for Daimler (Georgian, uses your own Gemini key)"
                                       : Atlas.conf.enabled ? "Your assistant: ask him to do things on this computer, by typing or talking"
                                       : "Off: not running, not in the dock, nothing is sent anywhere"
+                                   Btn { visible: !Atlas.conf.installed; text: "Get Atlas"
+                                         onClicked: Qt.openUrlExternally("https://github.com/Kharata14/atlas") }
                                    Toggle { visible: Atlas.conf.installed; on: Atlas.conf.enabled
                                             onToggled: win.atlasCtl(["enable", Atlas.conf.enabled ? "off" : "on"]) } }
                             Row2 { visible: Atlas.enabled; icon: "record_voice_over"; title: "Voice (Google Gemini Live)"
@@ -1049,7 +1051,7 @@ Scope {
                                 TextInput { id: zq; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter
                                             color: Theme.text; font.family: Theme.font; font.pixelSize: 13; clip: true; selectByMouse: true
                                             onTextChanged: win.zoneQuery = text
-                                            Txt { visible: !zq.text; text: "City, e.g. Tbilisi, London, New York"; color: Theme.sub; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter } }
+                                            Txt { visible: !zq.text; text: "City, e.g. London, Tokyo, New York"; color: Theme.sub; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter } }
                             }
                             Repeater {
                                 model: scope.page === "time" && win.zoneQuery.length >= 2 && win.tinfo
