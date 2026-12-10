@@ -6,9 +6,11 @@ everything, so you never need a terminal or a config file to change something.
 
 ![Daimler's desktop](docs/desktop.jpg)
 
-| Settings | Every shortcut (Super+/) |
+| Control Center (Super+N) | Settings (Super+I) |
 |---|---|
-| ![Settings › Appearance](docs/settings.jpg) | ![The shortcut sheet](docs/keys.jpg) |
+| ![Control Center](docs/control-center.jpg) | ![Settings › Appearance](docs/settings.jpg) |
+
+![Every shortcut on one sheet (Super+/)](docs/keys.jpg)
 
 - **The island** shows what's going on: music, timers, downloads, recordings, calls and notifications
   from your phone (KDE Connect), the weather, battery, keyboard language.
