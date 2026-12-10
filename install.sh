@@ -28,7 +28,7 @@ NEED=(quickshell:qs hyprland:Hyprland rsync:rsync hypridle:hypridle hyprlock:hyp
       inotify-tools:inotifywait libnotify:notify-send networkmanager:nmcli wireplumber:wpctl pipewire-pulse:pactl
       brightnessctl:brightnessctl playerctl:playerctl upower:upower bluez-utils:bluetoothctl kdialog:kdialog
       xdg-user-dirs:xdg-user-dir gnome-keyring:gnome-keyring-daemon polkit:pkexec xdg-desktop-portal-hyprland:
-      adw-gtk-theme: breeze-icons:)
+      adw-gtk-theme: breeze-icons: noto-fonts-emoji:)
 # package:command:what it's for
 NICE=("wf-recorder:wf-recorder:screen recording" "tesseract:tesseract:copying text from the screen"
       "tesseract-data-eng::copying text from the screen (English)" "translate-shell:trans:translating the screen"

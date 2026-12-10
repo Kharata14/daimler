@@ -928,7 +928,7 @@ Rectangle {
             }
             MRow { icon: "smartphone"; text: Phone.near ? Phone.name + (Phone.info.battery >= 0 ? " · " + Phone.info.battery + "%" + (Phone.info.charging ? " charging" : "") : "") : "" }
             MRow { icon: "notifications"; text: Notifs.list.length ? Notifs.list.length + (Notifs.list.length === 1 ? " notification" : " notifications") + (Phone.unread ? " · " + Phone.unread + " from your phone" : "") : "" }
-            MRow { icon: "battery_5_bar"; text: Math.round(Sys.battery * 100) + "% battery" + (Sys.charging ? ", charging" : "") }
+            MRow { visible: Sys.hasBattery; icon: "battery_5_bar"; text: Math.round(Sys.battery * 100) + "% battery" + (Sys.charging ? ", charging" : "") }
         }
     }
 
@@ -1181,12 +1181,12 @@ Rectangle {
             }
             Row {   // battery (+ time left) and the next reminder
                 spacing: 8
-                DSym { icon: Sys.charging ? "battery_charging_full" : "battery_5_bar"; size: 17; color: Sys.charging ? "#30d158" : "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
-                DTxt { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13
+                DSym { visible: Sys.hasBattery; icon: Sys.charging ? "battery_charging_full" : "battery_5_bar"; size: 17; color: Sys.charging ? "#30d158" : "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+                DTxt { visible: Sys.hasBattery; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13
                        readonly property var d: peekL.bat
                        text: Math.round(Sys.battery * 100) + "%" + (Sys.charging ? ((d?.timeToFull ?? 0) > 60 ? " · full in " + peekL.dur(d.timeToFull) : " · charging")
                                                                    : (d?.timeToEmpty ?? 0) > 60 ? " · " + peekL.dur(d.timeToEmpty) + " left" : "") }
-                DTxt { visible: root.hasReminder; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13; color: Theme.accent; text: "   ⏰ in " + Atlas.nextMinutes + " min" }
+                DTxt { visible: root.hasReminder; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13; color: Theme.accent; text: (Sys.hasBattery ? "   " : "") + "⏰ in " + Atlas.nextMinutes + " min" }
             }
             Row {   // your phone
                 visible: Phone.paired

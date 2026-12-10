@@ -753,7 +753,7 @@ Scope {
 
                         // ------------------------------------------------ power
                         Group {
-                            visible: scope.page === "power"; title: "Battery"
+                            visible: scope.page === "power" && Sys.hasBattery; title: "Battery"
                             Row2 { icon: Sys.charging ? "battery_charging_full" : "battery_5_bar"; title: Math.round(Sys.battery * 100) + "%"
                                    sub: Sys.charging ? "Charging" : "On battery" }
                         }
@@ -765,7 +765,7 @@ Scope {
                                    Toggle { on: Sys.awake; onToggled: Sys.awake = !Sys.awake } }
                         }
                         Group {
-                            visible: scope.page === "power"; title: "Battery use today"
+                            visible: scope.page === "power" && Sys.hasBattery; title: "Battery use today"
                             Row2 { visible: !(win.drain?.apps?.length); icon: "insights"; title: "Nothing yet"
                                    sub: "Unplug for a while: apps that use the battery show up here (counted every 5 minutes)" }
                             Repeater {

@@ -231,7 +231,8 @@ Item {
             Row {
                 anchors.fill: parent; anchors.margins: 20
                 spacing: 18
-                Item {
+                Item {   // the battery ring: laptops only
+                    visible: Sys.hasBattery
                     width: 96; height: 96; anchors.verticalCenter: parent.verticalCenter
                     Spring { id: batS; target: root.open ? Sys.battery : 0; k: 140; c: 20; precision: 0.001 }
                     Shape {
@@ -250,9 +251,9 @@ Item {
                 }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 96 - 18
+                    width: parent.width - (Sys.hasBattery ? 96 + 18 : 0)
                     spacing: 8
-                    Txt { text: Sys.charging ? "Charging" : "On battery"; font.weight: Font.DemiBold }
+                    Txt { text: !Sys.hasBattery ? "Devices" : Sys.charging ? "Charging" : "On battery"; font.weight: Font.DemiBold }
                     Repeater {
                         model: Bluetooth.devices.values.filter(d => d.connected)
                         Row {   // icon, name (shortened to fit), battery
