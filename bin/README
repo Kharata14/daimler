@@ -1,0 +1,4 @@
+Tools installed outside this folder (kept here so they are versioned):
+  daimler-deploy, daimler-watchdog, desktop-snapshot, desktop-restore -> ~/.local/bin/
+  dolphin-servicemenu-daimler.desktop -> ~/.local/share/kio/servicemenus/daimler.desktop
+  ../hypr/hyprland.lua -> ~/.config/hypr/hyprland.lua, ../hypr/hyprlock.conf -> ~/.config/hypr/hyprlock.conf

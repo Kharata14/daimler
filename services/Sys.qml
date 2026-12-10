@@ -1,0 +1,135 @@
+pragma Singleton
+import QtQuick
+import QtQml
+import Quickshell
+import Quickshell.Io
+import Quickshell.Bluetooth
+import Quickshell.Hyprland
+import Quickshell.Services.UPower
+
+// Wi-Fi, Bluetooth, battery, power profile, night light, airplane mode.
+Singleton {
+    id: root
+    property bool wifi: true
+    property string ssid: ""
+    readonly property bool bt: Bluetooth.defaultAdapter?.enabled ?? false
+    readonly property bool hasBattery: UPower.displayDevice?.isLaptopBattery ?? false
+    readonly property real battery: UPower.displayDevice?.percentage ?? 1
+    readonly property bool charging: UPower.displayDevice?.state === UPowerDeviceState.Charging
+    property string profile: "balanced"
+    property bool night: false
+    property bool airplane: false
+
+    function toggleWifi() { run(["nmcli", "radio", "wifi", root.wifi ? "off" : "on"]); root.wifi = !root.wifi; }
+    function toggleBt() { if (Bluetooth.defaultAdapter) Bluetooth.defaultAdapter.enabled = !root.bt; }
+    function setProfile(p) { run(["powerprofilesctl", "set", p]); root.profile = p; }
+    function toggleNight() { root.night = !root.night; }
+    function toggleAirplane() {
+        root.airplane = !root.airplane;
+        run(["rfkill", root.airplane ? "block" : "unblock", "all"]);
+        root.wifi = !root.airplane;
+    }
+
+    // keep awake: no dimming, locking or sleeping while it's on (hypridle honours this)
+    property bool awake: false
+    // (setpriv --pdeathsig: it ends with Daimler, so a restart can't leave the laptop unable to sleep)
+    Process { running: root.awake; command: ["setpriv", "--pdeathsig", "KILL", "systemd-inhibit", "--what=idle:sleep", "--who=Daimler", "--why=Keep awake is on",
+                                            "setpriv", "--pdeathsig", "KILL", "sleep", "infinity"] }
+
+    // screen recording: start a region recording (scripts/record.sh), or stop the running one
+    function toggleRecording() {
+        if (root.recording) stopRecording();
+        else Quickshell.execDetached([Quickshell.shellDir + "/scripts/record.sh"]);
+    }
+    function screenshot() { Quickshell.execDetached(["bash", "-c", "touch /tmp/.daimler-shot; sleep 0.35; pidof slurp || hyprshot --freeze --clipboard-only --mode region --silent"]); }
+    readonly property string home: Quickshell.env("HOME")
+    function run(cmd) { Quickshell.execDetached(cmd); poll.restart(); }
+    function refresh() { poll.restart(); }
+
+    // night light: hyprsunset runs while it's on
+    Process { running: root.night; command: ["setpriv", "--pdeathsig", "TERM", "hyprsunset", "-t", "4300"] }
+
+    Process {
+        id: netProc
+        command: ["sh", "-c", "echo W=$(nmcli -t -f WIFI g); echo S=$(nmcli -t -f active,ssid dev wifi | grep '^yes' | head -1 | cut -d: -f2-); echo P=$(powerprofilesctl get); echo A=$(rfkill list | grep -c 'Soft blocked: no')"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const v = {};
+                for (const line of text.split("\n")) { const i = line.indexOf("="); if (i > 0) v[line.slice(0, i)] = line.slice(i + 1).trim(); }
+                root.wifi = v.W === "enabled";
+                root.ssid = root.wifi ? (v.S || "") : "";
+                if (v.P) root.profile = v.P;
+                root.airplane = v.A === "0";   // every radio soft-blocked
+            }
+        }
+    }
+    Timer { id: poll; interval: 400; onTriggered: netProc.running = true }
+    // NetworkManager says when something changes (nmcli monitor), so there's no need to ask every
+    // few seconds; a slow poll still catches the power profile / radios changed by other tools.
+    // The watcher quits by itself if the shell is gone.
+    Process {
+        id: netWatch
+        running: true
+        command: ["sh", "-c", "setpriv --pdeathsig KILL nmcli monitor & m=$!; while kill -0 $PPID 2>/dev/null && kill -0 $m 2>/dev/null; do sleep 5; done; kill $m 2>/dev/null"]
+        stdout: SplitParser { onRead: poll.restart() }
+        onExited: netWatchRetry.restart()
+    }
+    Timer { id: netWatchRetry; interval: 10000; onTriggered: netWatch.running = true }
+    Timer { running: true; repeat: true; interval: 30000; triggeredOnStart: true; onTriggered: netProc.running = true }
+
+    // ---------------------------------------------------------------- things the island announces
+    // (only after the first seconds, so nothing pops up just because the shell started)
+    property bool ready: false
+    Timer { running: true; interval: 3000; onTriggered: root.ready = true }
+
+    // keyboard layout: Hyprland reports "keyboard,Layout name" when it changes
+    property string layout: ""
+    signal layoutSwitched(string name)
+    // your layouts and the shortcut that switches them (scripts/keyboard.py), for Settings and the island
+    property var keyboard: ({ layouts: [], switch: "" })
+    function layoutInfo(name) { return root.keyboard.layouts.find(l => l.name === name) || null; }
+    Process { id: kbInfo; running: true; command: ["python3", "-I", Quickshell.shellDir + "/scripts/keyboard.py"]
+              stdout: StdioCollector { onStreamFinished: { try { root.keyboard = JSON.parse(text); if (!root.layout) root.layout = root.keyboard.active || ""; } catch (e) {} } } }
+    Connections {
+        target: Hyprland
+        function onRawEvent(ev) {
+            if (ev.name !== "activelayout") return;
+            const name = ev.data.slice(ev.data.lastIndexOf(",") + 1).trim();
+            if (!name || name === root.layout) return;
+            root.layout = name;
+            if (!root.layoutInfo(name) && !kbInfo.running) kbInfo.running = true;   // layouts changed: read them again
+            if (root.ready) root.layoutSwitched(name);
+        }
+    }
+
+    // charger plugged in / out
+    signal chargingSwitched(bool on)
+    onChargingChanged: if (ready) chargingSwitched(charging)
+
+    // Bluetooth device connected (headphones etc.), with its battery when it reports one
+    signal deviceConnected(string name, string icon, real battery)
+    Instantiator {
+        model: Bluetooth.devices
+        delegate: QtObject {
+            required property var modelData
+            readonly property bool on: modelData.connected
+            onOnChanged: if (on && root.ready) root.deviceConnected(modelData.name || modelData.deviceName || "Device", modelData.icon || "", modelData.batteryAvailable ? modelData.battery : -1)
+        }
+    }
+
+    // screen recording (scripts/record.sh runs wf-recorder): a live timer on the island
+    property bool recording: false
+    property real recSince: 0
+    onRecordingChanged: if (recording) recSince = Date.now()
+    function stopRecording() { Quickshell.execDetached(["pkill", "-INT", "wf-recorder"]); }
+    // one small watcher instead of starting pgrep from the shell every 1.5 s; it only speaks
+    // when recording starts or stops, and quits by itself if the shell is gone
+    Process {
+        id: recWatch
+        running: true
+        command: ["sh", "-c", "p=x; while kill -0 $PPID 2>/dev/null; do if pgrep -x wf-recorder >/dev/null; then n=1; else n=0; fi; [ \"$n\" != \"$p\" ] && echo $n && p=$n; sleep 1.5; done"]
+        stdout: SplitParser { onRead: (d) => root.recording = d.trim() === "1" }
+        onExited: recWatchRetry.restart()
+    }
+    Timer { id: recWatchRetry; interval: 5000; onTriggered: recWatch.running = true }
+}

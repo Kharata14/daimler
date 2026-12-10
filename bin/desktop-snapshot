@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Save / restore the whole Daimler desktop + Atlas in one archive.
+#
+#   desktop-snapshot                 save now (also records a git commit of Daimler and Atlas)
+#   desktop-snapshot "note"          save now, with a note in the name
+#   desktop-snapshot list            what's saved
+#   desktop-snapshot restore [NAME]  put a snapshot back (newest if no name) and restart Daimler
+#
+# Snapshots: ~/Backups/daimler/  (the 20 newest are kept; older ones from when it was called
+# Glass stay in ~/Backups/desktop-glass/)
+# What's in one: Daimler (live + dev), Hyprland config, the desktop scripts in ~/.local/bin, Daimler's
+# saved settings, Atlas's code + settings (.env included, it's a local file; not its .venv/models).
+set -euo pipefail
+DIR="$HOME/Backups/daimler"
+mkdir -p "$DIR"
+cd "$HOME"
+
+ITEMS=(
+  .config/quickshell/daimler .config/quickshell/daimler-dev
+  .config/hypr
+  .local/bin/desktop-restore .local/bin/desktop-snapshot
+  .local/bin/daimler-watchdog .local/bin/daimler-deploy .local/bin/atlas
+  projects/gemini-assistant
+)
+STATE=(.local/state/quickshell/daimler-settings.json .local/state/quickshell/daimler-pins.json
+       .local/state/quickshell/daimler-usage.json .local/state/atlas/reminders.json)
+
+commit() {   # a git checkpoint too, so single files can be compared / brought back
+  local d="$1" msg="$2"
+  [[ -d "$d/.git" ]] || return 0
+  git -C "$d" add -A
+  git -C "$d" diff --cached --quiet || git -C "$d" -c user.name="$USER" -c user.email="$USER@localhost" commit -q -m "$msg"
+}
+
+case "${1:-}" in
+  list)
+    ls -1t "$DIR" 2>/dev/null | sed 's/\.tar\.gz$//' | nl -w2 -s'. ' || true
+    ;;
+  restore)
+    name="${2:-$(ls -1t "$DIR" | head -1)}"
+    name="${name%.tar.gz}"
+    f="$DIR/$name.tar.gz"
+    [[ -f "$f" ]] || { echo "no snapshot called $name (see: desktop-snapshot list)"; exit 1; }
+    echo "Saving the current state first, so this can be undone..."
+    "$0" "before-restore" >/dev/null
+    tar -xzf "$f" -C "$HOME"
+    hyprctl reload >/dev/null 2>&1 || true
+    pkill -f "qs -c daimler$" 2>/dev/null || true     # the watchdog starts it again
+    echo "Restored $name. Daimler restarts in a few seconds."
+    ;;
+  *)
+    note="${1:-}"
+    stamp="$(date +%Y-%m-%d_%H%M)"
+    name="daimler_${stamp}${note:+_$(echo "$note" | tr -cs 'A-Za-z0-9-' '-' | sed 's/-$//')}"
+    commit .config/quickshell/daimler-dev "snapshot $stamp${note:+: $note}"
+    commit projects/gemini-assistant "snapshot $stamp${note:+: $note}"
+    existing=()
+    for p in "${ITEMS[@]}" "${STATE[@]}"; do [[ -e "$p" ]] && existing+=("$p"); done
+    tar -czf "$DIR/$name.tar.gz" \
+        --exclude='projects/gemini-assistant/.venv' --exclude='projects/gemini-assistant/models' \
+        --exclude='__pycache__' "${existing[@]}"
+    ls -1t "$DIR"/*.tar.gz | tail -n +21 | xargs -r rm -f --   # keep the 20 newest
+    echo "Saved $DIR/$name.tar.gz ($(du -h "$DIR/$name.tar.gz" | cut -f1))"
+    ;;
+esac

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Store
+GenericName=Daimler Store
+Comment=Find, install, update and remove apps
+Icon=system-software-install
+Exec=qs -c daimler ipc call store start
+Categories=System;PackageManager;
+Keywords=store;install;uninstall;remove;update;apps;software;packages;

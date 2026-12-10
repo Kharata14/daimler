@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Copy the dev copy of Daimler (~/.config/quickshell/daimler-dev) over the live one and restart it.
+# If the new version doesn't show up (or Hyprland rejects its config), the previous one is put back.
+set -euo pipefail
+Q="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell"
+showing() { hyprctl layers 2>/dev/null | grep -q "namespace: daimler-top"; }
+hypr_ok() { [[ -z "$(hyprctl configerrors 2>/dev/null | grep -v '^\s*$')" ]]; }
+restart() {
+  touch "${XDG_RUNTIME_DIR:-/tmp}/daimler-watchdog.deploy"   # tell daimler-watchdog these restarts are on purpose
+  pkill -f "qs -c daimler$" || true
+  sleep "$1"
+  pgrep -f "qs -c daimler$" >/dev/null || (cd "$HOME" && exec setsid qs -c daimler >/dev/null 2>&1 < /dev/null &)
+}
+# the version running now works: keep it, so a broken deploy can be undone (also by daimler-watchdog)
+if showing && hypr_ok; then rsync -a --delete "$Q/daimler/" "$Q/daimler.good/"; fi
+rsync -a --delete --exclude .git "$Q/daimler-dev/" "$Q/daimler/"
+hyprctl reload >/dev/null
+sleep 0.5
+if ! hypr_ok; then
+  rsync -a --delete "$Q/daimler.good/" "$Q/daimler/"; hyprctl reload >/dev/null
+  echo "Daimler deploy FAILED: Hyprland rejected the config, the previous version is back:" >&2
+  hyprctl configerrors >&2; exit 1
+fi
+restart 6
+for _ in $(seq 10); do showing && { echo "Daimler deployed"; exit 0; }; sleep 1; done
+# nothing on screen: the new version doesn't load. Put the working one back.
+if [[ -d "$Q/daimler.good" ]]; then
+  rsync -a --delete "$Q/daimler.good/" "$Q/daimler/"
+  hyprctl reload >/dev/null
+  restart 2
+  echo "Daimler deploy FAILED to load: the previous version is back (see: qs log -c daimler)" >&2
+  exit 1
+fi
+echo "Daimler deploy: nothing on screen yet" >&2; exit 1

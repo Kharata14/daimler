@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+GenericName=Daimler Settings
+Comment=Wi-Fi, Bluetooth, sound, appearance, display, power, default apps, startup apps, storage
+Icon=preferences-system
+Exec=qs -c daimler ipc call settings start
+Categories=Settings;System;
+Keywords=settings;preferences;control;wifi;bluetooth;display;default;startup;storage;

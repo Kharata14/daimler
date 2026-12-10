@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install with Store
+Icon=system-software-install
+Exec=qs -c daimler ipc call store file %f
+NoDisplay=true
+MimeType=application/vnd.debian.binary-package;application/x-deb;application/vnd.appimage;application/x-iso9660-appimage;application/vnd.flatpak.ref;application/vnd.flatpak;application/x-rpm;application/zstd;application/x-zstd-compressed-tar;application/x-alpm-package;

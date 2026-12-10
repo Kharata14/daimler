@@ -1,0 +1,66 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// Colours, fonts and motion for the whole Daimler desktop.
+Singleton {
+    id: root
+    readonly property string font: "Google Sans Flex"
+    readonly property string icons: "Material Symbols Rounded"
+    readonly property string mono: "JetBrainsMono Nerd Font"
+
+    // accent follows the wallpaper: scripts/theme.py writes this file (Ctrl+Super+T picks a wallpaper)
+    property color accent: "#ffb4a9"
+
+    // Light / dark. The system's colour scheme (gsettings) is the truth: apps follow it too.
+    // setLight() recolours everything (GTK, terminal, accent): scripts/theme.py.
+    property bool light: false
+    function setLight(on) {
+        if (on === root.light) return;
+        root.light = on;
+        if (root.test) return;     // the test desktop doesn't recolour your real apps
+        Quickshell.execDetached(["python3", "-I", Quickshell.shellDir + "/scripts/theme.py", "mode", on ? "light" : "dark"]);
+    }
+    IpcHandler { target: "theme"; function mode(m: string): void { root.setLight(m === "light"); } }   // qs -c daimler ipc call theme mode light|dark
+    Process {
+        running: true
+        command: ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"]
+        stdout: StdioCollector { onStreamFinished: root.light = text.includes("light") }
+    }
+
+    readonly property color text: light ? "#15151b" : "#ffffff"
+    readonly property color sub: light ? Qt.rgba(0, 0, 0, 0.56) : Qt.rgba(1, 1, 1, 0.66)
+    readonly property color inverse: light ? "#ffffff" : "#111111"      // text on a filled (text-coloured) tile
+    readonly property color inverseSub: light ? Qt.rgba(1, 1, 1, 0.72) : "#4a4a4a"
+    readonly property color onAccent: light ? "#ffffff" : "#1a1110"     // text / icons on the accent colour
+    // ink at some strength: tracks, rings, faint fills. White on dark glass, black on light glass.
+    function ink(a) { return light ? Qt.rgba(0, 0, 0, a * 0.62) : Qt.rgba(1, 1, 1, a); }
+    // the glass: a thin tint the blur behind does the work through
+    readonly property color glass: light ? Qt.rgba(0.97, 0.97, 0.99, 0.5) : Qt.rgba(0.17, 0.17, 0.2, 0.46)
+    readonly property color glassStrong: light ? Qt.rgba(0.97, 0.97, 0.99, 0.78) : Qt.rgba(0.12, 0.12, 0.15, 0.7)
+    readonly property color line: light ? Qt.rgba(0, 0, 0, 0.1) : Qt.rgba(1, 1, 1, 0.17)
+    readonly property color tile: light ? Qt.rgba(1, 1, 1, 0.5) : Qt.rgba(1, 1, 1, 0.11)
+    readonly property color tileHover: light ? Qt.rgba(1, 1, 1, 0.72) : Qt.rgba(1, 1, 1, 0.19)
+    readonly property color island: "#000000"     // the island stays black in both, like a phone's
+
+    // DAIMLER_TEST=1: running inside the test desktop. Then nothing that would fight the real
+    // desktop for system-wide jobs (notifications, password prompts) is started.
+    readonly property bool test: Quickshell.env("DAIMLER_TEST") === "1"
+    readonly property string home: Quickshell.env("HOME")
+
+    property string wallpaper: ""
+
+    FileView {
+        path: root.home + "/.local/state/quickshell/daimler-colors/colors.json"
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: { try { root.accent = JSON.parse(text()).primary; } catch (e) {} }
+    }
+    FileView {
+        path: root.home + "/.local/state/quickshell/daimler-theme.json"     // the wallpaper you chose
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: { try { root.wallpaper = JSON.parse(text()).wallpaper || ""; } catch (e) {} }
+    }
+}

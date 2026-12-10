@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Put Daimler back the way it was in a snapshot. Works from a normal terminal, or from a text
+# console if the desktop won't start (Ctrl+Alt+F3, log in, run: desktop-restore).
+#   desktop-restore          the newest snapshot
+#   desktop-restore list     what's saved
+#   desktop-restore NAME     that one
+here="$(dirname "$(readlink -f "$0")")"
+snap="$here/desktop-snapshot"; [[ -x "$snap" ]] || snap="$(command -v desktop-snapshot)"
+case "${1:-}" in
+  list) exec "$snap" list ;;
+  *) exec "$snap" restore "$@" ;;
+esac

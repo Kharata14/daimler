@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Keeps the Daimler desktop running. Started at login by Daimler's Hyprland setup (hypr/start.lua).
+#  - Daimler died: start it again (if it was locked, it locks itself again right away)
+#  - Daimler died 3 times within 2 minutes: put back the last version that worked (daimler.good);
+#    if that keeps crashing too, stop trying and say so (the text console still works: Ctrl+Alt+F3)
+#  - Daimler running but showing nothing (its config failed to load) for ~10 s: put back the last
+#    version that worked (~/.config/quickshell/daimler.good, kept by daimler-deploy) and restart it
+STOP="${XDG_RUNTIME_DIR:-/tmp}/daimler-watchdog.stop"
+LOG="${XDG_STATE_HOME:-$HOME/.local/state}/daimler-watchdog.log"
+rm -f "$STOP"
+deaths=()
+alive() { pgrep -f "qs -c daimler$" >/dev/null || pgrep -f "quickshell -c daimler$" >/dev/null; }
+# its bar is actually on screen (not just the process sitting there with a broken config)
+showing() { hyprctl layers 2>/dev/null | grep -q "namespace: daimler-top"; }
+Q="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell"
+DEPLOY="${XDG_RUNTIME_DIR:-/tmp}/daimler-watchdog.deploy"   # daimler-deploy touches it: restarts on purpose
+blank=0
+selfkill=0
+on_purpose() { (( selfkill )) || { [[ -f "$DEPLOY" ]] && (( $(date +%s) - $(stat -c %Y "$DEPLOY") < 60 )); }; }
+sleep 8   # let the login start it the normal way first
+restored=0
+while true; do
+  sleep 2
+  [[ -f "$STOP" ]] && exit 0
+  if alive; then
+    if showing; then blank=0; continue; fi
+    blank=$((blank + 1))
+    (( blank < 5 )) && continue          # ~10 s with nothing on screen
+    blank=0
+    if [[ -d "$Q/daimler.good" ]] && ! diff -rq "$Q/daimler.good" "$Q/daimler" >/dev/null 2>&1; then
+      echo "$(date '+%F %T') Daimler shows nothing: putting back the last version that worked" >> "$LOG"
+      rsync -a --delete "$Q/daimler.good/" "$Q/daimler/"
+      notify-send -a Desktop "Daimler had a problem starting" "The last version that worked is back."
+    else
+      echo "$(date '+%F %T') Daimler shows nothing: restarting it" >> "$LOG"
+    fi
+    selfkill=1; pkill -f "qs -c daimler$"; sleep 1
+    alive && continue
+  fi
+  sleep 1                      # a manual restart (Ctrl+Super+R) shows up within this
+  [[ -f "$STOP" ]] && exit 0
+  alive && continue
+  if on_purpose; then             # a deploy or our own rollback: not a crash
+    selfkill=0
+    echo "$(date '+%F %T') Daimler restarting (on purpose)" >> "$LOG"
+    cd "$HOME" && exec setsid qs -c daimler >/dev/null 2>&1 < /dev/null &
+    continue
+  fi
+  now=$(date +%s); deaths+=("$now")
+  recent=(); for t in "${deaths[@]}"; do (( now - t < 120 )) && recent+=("$t"); done; deaths=("${recent[@]}")
+  echo "$(date '+%F %T') Daimler not running (death ${#deaths[@]} in 2 min)" >> "$LOG"
+  if (( ${#deaths[@]} >= 3 )); then
+    if (( ! restored )) && [[ -d "$Q/daimler.good" ]] && ! diff -rq "$Q/daimler.good" "$Q/daimler" >/dev/null 2>&1; then
+      restored=1; deaths=()
+      echo "$(date '+%F %T') kept crashing: putting back the last version that worked" >> "$LOG"
+      rsync -a --delete "$Q/daimler.good/" "$Q/daimler/"; hyprctl reload >/dev/null 2>&1
+      notify-send -u critical -a Desktop "Daimler kept crashing" "The last version that worked is back. Nothing was lost."
+    else
+      echo "$(date '+%F %T') kept crashing: giving up" >> "$LOG"
+      notify-send -u critical -a Desktop "Daimler keeps crashing" "Restart it with Ctrl+Super+R, or put a snapshot back: desktop-snapshot restore"
+      exit 1
+    fi
+  fi
+  cd "$HOME" && exec setsid qs -c daimler >/dev/null 2>&1 < /dev/null &
+done

@@ -1,0 +1,219 @@
+-- Daimler's keyboard shortcuts. Super+/ shows the ones with a description, grouped by the word
+-- before the colon. Your own: ~/.config/hypr/custom/keybinds.lua (kept across Daimler updates).
+local function key(combo, action, opts) hl.bind(combo, action, opts) end
+local function desktop(name) return hl.dsp.global("daimler:" .. name) end   -- handled by the desktop (shell.qml)
+local run = hl.dsp.exec_cmd
+local qs = "qs -c daimler ipc call"
+
+-- the first of these apps that's installed: { "program", "command" } or "command"
+local function first(list)
+    local parts = {}
+    for _, c in ipairs(list) do
+        local check, cmd = c, c
+        if type(c) == "table" then check, cmd = c[1], c[2] else check = c:match("^(%S+)") end
+        parts[#parts + 1] = "command -v " .. check .. " >/dev/null && exec " .. cmd
+    end
+    return table.concat(parts, " || ")
+end
+local apps = {
+    terminal = first({ "foot", "kitty -1", "alacritty", "wezterm", "konsole", "kgx", "uxterm", "xterm" }),
+    files = first({ "dolphin", "nautilus", "nemo", "thunar", { "yazi", "kitty -1 fish -c yazi" } }),
+    browser = first({ "brave", "google-chrome-stable", "zen-browser", "firefox", "chromium", "microsoft-edge-stable", "opera", "librewolf" }),
+    code = first({ "windsurf", "antigravity", "code", "codium", "cursor", "zed", "zedit", "zeditor", "kate", "gnome-text-editor", "emacs",
+                   { "nvim", "kitty -1 nvim" }, { "micro", "kitty -1 micro" } }),
+    office = first({ "wps", "onlyoffice-desktopeditors", "libreoffice" }),
+    text = first({ "kate", "gnome-text-editor", "emacs" }),
+    mixer = first({ "pavucontrol-qt", "pavucontrol" }),
+    tasks = first({ "gnome-system-monitor", "plasma-systemmonitor --page-name Processes", { "btop", "kitty -1 fish -c btop" } }),
+}
+
+-- Super+1..0 mean "workspace 1..10 of the group of ten you're in" (each screen has its own ten)
+local function in_group(i)
+    local cur = hl.get_active_workspace().id
+    return math.floor((cur - 1) / 10) * 10 + i
+end
+
+---------------------------------------------------------------- the desktop
+-- tap Super alone = search; the desktop tells a tap from Super+another key (see below)
+key("SUPER + SUPER_L", desktop("searchTap"), { description = "Desktop: Search (tap Super)" })
+key("SUPER + SUPER_R", desktop("searchTap"))
+for _, k in ipairs({ "SUPER_L", "SUPER_R" }) do     -- holding Super shows workspace numbers
+    key(k, desktop("workspaceNumbers"), { ignore_mods = true, transparent = true })
+    key(k, desktop("workspaceNumbers"), { ignore_mods = true, transparent = true, release = true })
+end
+key("SUPER + A", desktop("search"), { description = "Desktop: Search" })
+key("SUPER + B", desktop("search"))
+key("SUPER + O", desktop("search"))
+key("SUPER + ALT + A", desktop("search"))
+key("SUPER + Tab", desktop("overview"), { description = "Desktop: All workspaces" })
+key("SUPER + V", desktop("clipboard"), { description = "Desktop: Clipboard history" })
+key("SUPER + Period", desktop("emoji"), { description = "Desktop: Emoji" })
+key("SUPER + N", desktop("controlCenter"), { description = "Desktop: Control Center" })
+key("SUPER + M", desktop("music"), { description = "Desktop: Music on the island" })
+key("SUPER + Slash", desktop("shortcuts"), { description = "Desktop: Keyboard shortcuts" })
+key("SUPER + J", desktop("topBar"), { description = "Desktop: Hide / show the top bar" })
+key("CTRL + ALT + Delete", desktop("power"), { description = "Desktop: Power menu" })
+key("CTRL + SUPER + T", desktop("wallpaperPick"), { description = "Desktop: Change wallpaper" })
+key("CTRL + SUPER + ALT + T", desktop("wallpaperRandom"), { description = "Desktop: Random wallpaper" })
+key("CTRL + SUPER + SHIFT + D", desktop("lightDark"), { description = "Desktop: Light / dark" })
+key("CTRL + SUPER + R", run("killall ydotool qs quickshell; qs -c daimler &"), { description = "Desktop: Restart the desktop" })
+key("SUPER + I", run(qs .. " settings start || systemsettings"), { description = "Desktop: Settings" })
+
+-- A Super press with another key in between (Super+N, Super+2 ...) isn't a tap: tell the desktop,
+-- so releasing Super doesn't open search. Keycodes are xkb's: 133/134 = Super left/right.
+do
+    local superDown = false
+    hl.on("input.keyboard.key", function(code, _, state)
+        if code == 133 or code == 134 then
+            superDown = (state == 1)
+        elseif superDown and state == 1 then
+            hl.dispatch(desktop("searchTapCancel"))
+        end
+    end)
+end
+
+---------------------------------------------------------------- brightness and volume
+key("XF86MonBrightnessUp", run(qs .. " brightness increment || brightnessctl s 5%+"), { locked = true, repeating = true })
+key("XF86MonBrightnessDown", run(qs .. " brightness decrement || brightnessctl s 5%-"), { locked = true, repeating = true })
+key("XF86AudioRaiseVolume", run("wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%+ -l 1.5"), { locked = true, repeating = true })
+key("XF86AudioLowerVolume", run("wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-"), { locked = true, repeating = true })
+
+---------------------------------------------------------------- tools
+key("SUPER + SHIFT + S", desktop("screenshotRegion"), { description = "Tools: Screenshot a part of the screen" })
+key("SUPER + SHIFT + A", desktop("searchScreen"), { description = "Tools: Search the screen (Google Lens)" })
+key("SUPER + SHIFT + X", desktop("copyText"), { description = "Tools: Copy text from the screen" })
+key("SUPER + SHIFT + T", desktop("translateScreen"), { description = "Tools: Translate the screen" })
+key("SUPER + SHIFT + C", run("hyprpicker -a"), { description = "Tools: Pick a colour (copied)" })
+key("SUPER + SHIFT + R", desktop("recordRegion"), { locked = true, description = "Tools: Record a part of the screen" })
+key("SUPER + ALT + R", desktop("recordRegion"), { locked = true })
+local record = "\"${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/daimler/scripts/record.sh\""
+key("CTRL + ALT + R", run(record .. " --fullscreen"), { locked = true })
+key("SUPER + SHIFT + ALT + R", run(record .. " --fullscreen --sound"), { locked = true, description = "Tools: Record the screen (with sound)" })
+local grabScreen = "grim -o \"$(hyprctl activeworkspace -j | jq -r '.monitor')\""
+key("Print", run(grabScreen .. " - | wl-copy"), { locked = true, description = "Tools: Screenshot (copied)" })
+key("CTRL + Print", run("d=\"$(xdg-user-dir PICTURES)/Screenshots\"; mkdir -p \"$d\" && f=\"$d/Screenshot_$(date '+%Y-%m-%d_%H.%M.%S').png\" && "
+    .. grabScreen .. " \"$f\" && wl-copy < \"$f\""), { locked = true, description = "Tools: Screenshot (saved and copied)" })
+
+---------------------------------------------------------------- zoom
+local function zoom(by)
+    local z = hl.get_config("cursor:zoom_factor") + by
+    hl.config({ cursor = { zoom_factor = math.max(1.0, math.min(3.0, z)) } })
+end
+key("SUPER + Minus", function() zoom(-0.3) end, { repeating = true, description = "Screen: Zoom out" })
+key("SUPER + Equal", function() zoom(0.3) end, { repeating = true, description = "Screen: Zoom in" })
+key("SUPER + code:82", function() zoom(-0.3) end, { repeating = true })   -- keypad - and +
+key("SUPER + code:86", function() zoom(0.3) end, { repeating = true })
+
+---------------------------------------------------------------- media
+local nextTrack = "playerctl next || playerctl position `bc <<< \"100 * $(playerctl metadata mpris:length) / 1000000 / 100\"`"
+key("SUPER + SHIFT + N", run(nextTrack), { locked = true, description = "Media: Next track" })
+key("SUPER + SHIFT + B", run("playerctl previous"), { locked = true, description = "Media: Previous track" })
+key("SUPER + SHIFT + P", run("playerctl play-pause"), { locked = true, description = "Media: Play / pause" })
+key("SUPER + SHIFT + M", run("wpctl set-mute @DEFAULT_SINK@ toggle"), { locked = true, description = "Media: Mute" })
+key("SUPER + ALT + M", run("wpctl set-mute @DEFAULT_SOURCE@ toggle"), { locked = true, description = "Media: Mute the microphone" })
+key("XF86AudioNext", run(nextTrack), { locked = true })
+key("XF86AudioPrev", run("playerctl previous"), { locked = true })
+key("XF86AudioPlay", run("playerctl play-pause"), { locked = true })
+key("XF86AudioPause", run("playerctl play-pause"), { locked = true })
+key("XF86AudioMute", run("wpctl set-mute @DEFAULT_SINK@ toggle"), { locked = true })
+key("ALT + XF86AudioMute", run("wpctl set-mute @DEFAULT_SOURCE@ toggle"), { locked = true })
+key("XF86AudioMicMute", run("wpctl set-mute @DEFAULT_SOURCE@ toggle"), { locked = true })
+key("SUPER + SHIFT + ALT + mouse:275", run("playerctl previous"))   -- mouse side buttons
+key("SUPER + SHIFT + ALT + mouse:276", run(nextTrack))
+
+---------------------------------------------------------------- windows
+key("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true, description = "Windows: Move (drag)" })
+key("SUPER + mouse:274", hl.dsp.window.drag(), { mouse = true })
+key("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "Windows: Resize (drag)" })
+for arrow, dir in pairs({ Left = "l", Right = "r", Up = "u", Down = "d" }) do
+    key("SUPER + " .. arrow, hl.dsp.focus({ direction = dir }), { description = "Windows: Focus " .. arrow:lower() })
+    key("SUPER + SHIFT + " .. arrow, hl.dsp.window.move({ direction = dir }), { description = "Windows: Move " .. arrow:lower() })
+end
+key("SUPER + BracketLeft", hl.dsp.focus({ direction = "l" }))
+key("SUPER + BracketRight", hl.dsp.focus({ direction = "r" }))
+key("SUPER + Q", hl.dsp.window.close(), { description = "Windows: Close" })
+key("SUPER + SHIFT + ALT + Q", run("hyprctl kill"), { description = "Windows: Force a window to quit (click it)" })
+key("ALT + F4", function()   -- still reaches the app (virtual machines use it), with a reminder
+    hl.exec_cmd("notify-send -a Daimler \"Super+Q closes windows\" \"Alt+F4 is passed on to the app (for virtual machines).\"")
+end, { non_consuming = true })
+key("SUPER + Semicolon", hl.dsp.layout("splitratio -0.1"), { repeating = true })
+key("SUPER + Apostrophe", hl.dsp.layout("splitratio +0.1"), { repeating = true })
+key("SUPER + ALT + Space", hl.dsp.window.float({ action = "toggle" }), { description = "Windows: Float / tile" })
+key("SUPER + D", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }), { description = "Windows: Maximize" })
+key("SUPER + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }), { description = "Windows: Fullscreen" })
+key("SUPER + ALT + F", hl.dsp.window.fullscreen_state({ internal = 0, client = 3, action = "toggle" }),
+    { description = "Windows: Fullscreen inside the window" })
+key("SUPER + P", hl.dsp.window.pin(), { description = "Windows: Keep on every workspace" })
+key("CTRL + SUPER + Backslash", hl.dsp.window.resize({ x = 640, y = 480, "exact" }))
+
+-- send the window to a workspace
+local keypad = { 87, 88, 89, 83, 84, 85, 79, 80, 81, 90 }   -- keypad 1..9, 0
+for i = 1, 10 do
+    local send = function() hl.dispatch(hl.dsp.window.move({ workspace = in_group(i), follow = false })) end
+    key("SUPER + ALT + " .. (i % 10), send, { description = "Windows: Send to workspace " .. i })
+    key("SUPER + ALT + code:" .. keypad[i], send)
+end
+for combo, ws in pairs({ ["SUPER + SHIFT + mouse_down"] = "r-1", ["SUPER + SHIFT + mouse_up"] = "r+1",
+                         ["SUPER + ALT + mouse_down"] = "r-1", ["SUPER + ALT + mouse_up"] = "r+1",
+                         ["SUPER + ALT + Page_down"] = "r+1", ["SUPER + ALT + Page_up"] = "r-1",
+                         ["CTRL + SUPER + SHIFT + Right"] = "r+1", ["CTRL + SUPER + SHIFT + Left"] = "r-1" }) do
+    key(combo, hl.dsp.window.move({ workspace = ws }))
+end
+key("SUPER + SHIFT + Page_Up", hl.dsp.window.move({ workspace = "r-1" }), { description = "Windows: Send to workspace left" })
+key("SUPER + SHIFT + Page_Down", hl.dsp.window.move({ workspace = "r+1" }), { description = "Windows: Send to workspace right" })
+key("SUPER + ALT + S", hl.dsp.window.move({ workspace = "special:special", follow = false }), { description = "Windows: Send to scratchpad" })
+
+---------------------------------------------------------------- workspaces
+local numberRow = { 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 }   -- the number keys whatever the layout
+for i = 1, 10 do
+    local go = function() hl.dispatch(hl.dsp.focus({ workspace = in_group(i) })) end
+    key("SUPER + " .. (i % 10), go, { description = "Workspaces: Go to " .. i })
+    key("SUPER + code:" .. numberRow[i], go)
+    key("SUPER + code:" .. keypad[i], go)
+end
+key("CTRL + SUPER + Left", hl.dsp.focus({ workspace = "r-1" }), { description = "Workspaces: Go left" })
+key("CTRL + SUPER + Right", hl.dsp.focus({ workspace = "r+1" }), { description = "Workspaces: Go right" })
+for combo, ws in pairs({ ["CTRL + SUPER + ALT + Left"] = "m-1", ["CTRL + SUPER + ALT + Right"] = "m+1",
+                         ["SUPER + Page_Down"] = "r+1", ["SUPER + Page_Up"] = "r-1",
+                         ["CTRL + SUPER + Page_Down"] = "r+1", ["CTRL + SUPER + Page_Up"] = "r-1",
+                         ["SUPER + mouse_up"] = "+1", ["SUPER + mouse_down"] = "-1",
+                         ["CTRL + SUPER + mouse_up"] = "r+1", ["CTRL + SUPER + mouse_down"] = "r-1",
+                         ["CTRL + SUPER + BracketLeft"] = "-1", ["CTRL + SUPER + BracketRight"] = "+1",
+                         ["CTRL + SUPER + Up"] = "r-5", ["CTRL + SUPER + Down"] = "r+5" }) do
+    key(combo, hl.dsp.focus({ workspace = ws }))
+end
+key("SUPER + S", hl.dsp.workspace.toggle_special("special"), { description = "Workspaces: Scratchpad" })
+key("CTRL + SUPER + S", hl.dsp.workspace.toggle_special("special"))
+key("SUPER + mouse:275", hl.dsp.workspace.toggle_special("special"))
+
+---------------------------------------------------------------- virtual machines
+-- Super+Alt+F1: pass every shortcut to the virtual machine, until pressed again
+hl.define_submap("virtual-machine", function()
+    key("SUPER + ALT + F1", function()
+        local cur = hl.get_current_submap()
+        if cur == "virtual-machine" then
+            hl.dispatch(run("notify-send -a Daimler 'Shortcuts are back' 'Left virtual machine mode'"))
+            hl.dispatch(hl.dsp.submap("reset"))
+        elseif cur == "" then
+            hl.dispatch(run("notify-send -a Daimler 'Virtual machine mode' 'Shortcuts go to the virtual machine. Super+Alt+F1 to leave.'"))
+            hl.dispatch(hl.dsp.submap("virtual-machine"))
+        end
+    end, { submap_universal = true })
+end)
+
+---------------------------------------------------------------- session
+key("SUPER + L", run("loginctl lock-session"), { description = "Session: Lock" })
+key("SUPER + SHIFT + L", run("systemctl suspend || loginctl suspend"), { locked = true, description = "Session: Sleep" })
+key("CTRL + SHIFT + ALT + SUPER + Delete", run("systemctl poweroff || loginctl poweroff"), { description = "Session: Shut down" })
+
+---------------------------------------------------------------- apps
+key("SUPER + Return", run(apps.terminal), { description = "Apps: Terminal" })
+key("SUPER + T", run(apps.terminal))
+key("CTRL + ALT + T", run(apps.terminal))
+key("SUPER + E", run(apps.files), { description = "Apps: Files" })
+key("SUPER + W", run(apps.browser), { description = "Apps: Browser" })
+key("SUPER + C", run(apps.code), { description = "Apps: Code editor" })
+key("SUPER + X", run(apps.text), { description = "Apps: Text editor" })
+key("CTRL + SUPER + SHIFT + ALT + W", run(apps.office), { description = "Apps: Office" })
+key("CTRL + SUPER + V", run(apps.mixer), { description = "Apps: Volume mixer" })
+key("CTRL + SHIFT + Escape", run(apps.tasks), { description = "Apps: Task manager" })

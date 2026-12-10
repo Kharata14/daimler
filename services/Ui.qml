@@ -1,0 +1,126 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import qs
+
+// Which panel is open (opening one closes the others, so they never pile up), plus the few
+// settings you can change from Control Center, saved between sessions.
+Singleton {
+    id: root
+    property bool cc: false          // Control Center
+    property bool search: false
+    property bool overview: false
+    property string picker: ""       // "", "clipboard" or "emoji"
+    property bool session: false
+    property bool locked: false
+    property bool barHidden: false
+    property bool dnd: false
+    property bool mediaBig: false
+    property string ccPage: ""      // ask Control Center to open on a page (wifi, bt, sound, look)
+    property bool atlasChat: false   // the Atlas widget, grown into the full conversation
+    property bool settings: false    // the Daimler Settings window
+    property string settingsPage: "" // ask it to open on a page
+    property bool store: false       // the Daimler Store window
+    property bool shelf: false       // the island, opened into the shelf
+    property string shelfScreen: ""  // which screen's island it opened on ("" = the focused one)
+    property string quickLook: ""    // a file shown in Quick Look
+    property string versionsOf: ""   // Time Machine: earlier versions of this file / folder
+    property string dockOn: "all"    // which screens get the dock: all, or one screen's name
+    property bool gameAuto: true     // game mode by itself when a game goes fullscreen
+    property bool shelfDownloads: true
+    property string cursor: "Adwaita"    // the pointer, the same in every app (Settings › Appearance)
+    property int cursorSize: 24
+    property bool clock24: true          // Settings › Date & time
+    readonly property string timeFmt: clock24 ? "HH:mm" : "h:mm AP"
+    property var notifRules: ({})        // Settings › Notifications: app -> "show" | "quiet" | "off"
+    property var notifApps: []           // apps that have sent notifications (for that list)
+    function noteSeen(app) { if (app && !root.notifApps.includes(app)) { root.notifApps = [...root.notifApps, app].slice(-60); root.save(); } }
+    function setNotifRule(app, rule) { const r = Object.assign({}, root.notifRules); r[app] = rule; root.notifRules = r; root.save(); }
+    // Phase 3: memory and focus
+    property string sessionRestore: "ask"  // at login: "ask" | "always" | "never" (services/Recall.qml)
+    property bool layoutPerApp: true     // each app keeps its keyboard language
+    property var appLayouts: ({})        // class -> layout index
+    property bool notifHistory: true     // notifications stay after a restart (Control Center)
+    // focus: "" | "dnd" | "work" | "sleep". Any focus holds pop-ups (Ui.dnd); each lets its own apps through
+    property string focus: ""
+    property var focusAllow: ({ work: [], sleep: [] })
+    property var sleepAuto: ({ on: false, from: 23, to: 7 })
+    property bool _focusAuto: false
+    function setFocus(m) {
+        root.focus = m; root._settingDnd = true; root.dnd = m !== ""; root._settingDnd = false;
+        if (m === "sleep" && !Sys.night) Sys.toggleNight();
+        root.save();
+    }
+    property bool _settingDnd: false
+    onDndChanged: { if (!_settingDnd && !dnd && focus !== "") focus = ""; save(); }
+    function setFocusAllow(m, app, on) {
+        const a = Object.assign({}, root.focusAllow), l = (a[m] ?? []).filter(x => x !== app);
+        if (on) l.push(app);
+        a[m] = l; root.focusAllow = a; root.save();
+    }
+    function allowedNow(app) { return root.focus !== "" && root.focus !== "dnd" && (root.focusAllow[root.focus] ?? []).includes(app); }
+    Timer {   // Sleep by itself at night (Settings › Notifications)
+        running: root.sleepAuto.on && !Theme.test; repeat: true; interval: 60000; triggeredOnStart: true
+        onTriggered: {
+            const h = new Date().getHours(), f = root.sleepAuto.from, t = root.sleepAuto.to;
+            const inside = f > t ? (h >= f || h < t) : (h >= f && h < t);
+            if (inside && root.focus === "" && !root._focusAuto) { root._focusAuto = true; root.setFocus("sleep"); }
+            else if (!inside && root._focusAuto) { root._focusAuto = false; if (root.focus === "sleep") root.setFocus(""); }
+        }
+    }
+    property bool reduceMotion: false    // Settings › Accessibility: no sliding / bouncing
+    property real textScale: 1.0         // Settings › Accessibility: text size in apps
+    // the same pointer and icon set in every app (colours come from the wallpaper colour generator)
+    function syncApps() {
+        if (Theme.test || !loaded) return;
+        Quickshell.execDetached(["sh", Quickshell.shellDir + "/scripts/appearance.sh", "sync", root.cursor, String(root.cursorSize), Theme.light ? "light" : "dark"]);
+    }
+    function setCursor(name, size) { root.cursor = name; root.cursorSize = size ?? root.cursorSize; root.save(); root.syncApps(); }
+    Connections { target: Theme; function onLightChanged() { root.syncApps(); } }   // finished downloads land on the island's shelf
+    property bool phoneShots: true   // new phone screenshots come to the island
+    property bool lyrics: true       // the song's words on the island while music plays
+    property string shelfTab: "shelf"   // the shelf's pages: shelf | phone
+    property bool islandDrag: false    // dragging something out of the island right now
+    property bool islandTyping: false   // the island takes the keyboard (replying to a phone message)
+    function openSettings(page) { closeAll(); root.settingsPage = page || ""; root.settings = true; }   // "settings" alone is the FileView below
+    property bool timerBig: false    // the island's timer, expanded
+    property bool dockAutoHide: true // the dock slides away; push the pointer to the bottom edge to bring it back
+    signal refocusLock()
+    // nobody has touched the keyboard or pointer for 30 s: looping decorations (the orb's breath,
+    // the music bars) hold still until the next touch, so an idle desktop stops redrawing itself
+    readonly property bool still: idle.isIdle
+    // how many Springs are moving right now; liquid glass only re-measures itself while something moves
+    property int moving: 0
+    IdleMonitor { id: idle; timeout: 30; respectInhibitors: false }
+    readonly property bool anyPanel: cc || search || overview || picker !== "" || session
+
+    function closeAll() { shelf = false; cc = false; search = false; overview = false; picker = ""; session = false; mediaBig = false; timerBig = false; }
+    function open(which) {
+        const was = which === "cc" ? cc : which === "search" ? search : which === "overview" ? overview
+                  : which === "session" ? session : picker === which;
+        closeAll();
+        if (was) return;                                  // pressing the same key again closes it
+        if (which === "cc") cc = true;
+        else if (which === "search") search = true;
+        else if (which === "overview") overview = true;
+        else if (which === "session") session = true;
+        else picker = which;
+    }
+
+    function save() { if (loaded) settings.setText(JSON.stringify({ dockAutoHide: root.dockAutoHide, dnd: root.dnd, dockOn: root.dockOn, gameAuto: root.gameAuto, phoneShots: root.phoneShots, lyrics: root.lyrics, shelfDownloads: root.shelfDownloads, cursor: root.cursor, cursorSize: root.cursorSize, clock24: root.clock24, notifRules: root.notifRules, notifApps: root.notifApps, reduceMotion: root.reduceMotion, textScale: root.textScale, sessionRestore: root.sessionRestore, layoutPerApp: root.layoutPerApp, appLayouts: root.appLayouts, notifHistory: root.notifHistory, focus: root.focus, focusAllow: root.focusAllow, sleepAuto: root.sleepAuto })); }
+    function setDockAutoHide(v) { root.dockAutoHide = v; save(); }
+    onDockOnChanged: save()
+    onGameAutoChanged: save()
+    onPhoneShotsChanged: save()
+    onLyricsChanged: save()
+    property bool loaded: false
+    FileView {
+        id: settings
+        path: Quickshell.env("HOME") + "/.local/state/quickshell/daimler-settings.json"
+        onLoaded: { try { const s = JSON.parse(text()); root.dockAutoHide = s.dockAutoHide ?? true; root.dnd = s.dnd ?? false;
+                                     root.dockOn = s.dockOn ?? "all"; root.gameAuto = s.gameAuto ?? true; root.phoneShots = s.phoneShots ?? true; root.lyrics = s.lyrics ?? true; root.shelfDownloads = s.shelfDownloads ?? true; root.cursor = s.cursor ?? "Adwaita"; root.cursorSize = s.cursorSize ?? 24; root.clock24 = s.clock24 ?? true; root.notifRules = s.notifRules ?? ({}); root.notifApps = s.notifApps ?? []; root.reduceMotion = s.reduceMotion ?? false; root.textScale = s.textScale ?? 1.0; root.sessionRestore = s.sessionRestore ?? "ask"; root.layoutPerApp = s.layoutPerApp ?? true; root.appLayouts = s.appLayouts ?? ({}); root.notifHistory = s.notifHistory ?? true; root.focusAllow = s.focusAllow ?? ({ work: [], sleep: [] }); root.sleepAuto = s.sleepAuto ?? ({ on: false, from: 23, to: 7 }); root._settingDnd = true; root.focus = s.focus ?? ""; root._settingDnd = false; } catch (e) {} root.loaded = true; root.syncApps(); }
+        onLoadFailed: root.loaded = true
+    }
+}

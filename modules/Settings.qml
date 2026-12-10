@@ -1,0 +1,1256 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import Quickshell.Widgets
+import Quickshell.Hyprland
+import qs
+import qs.services
+import qs.components
+
+// Daimler Settings: one place for the desktop and the system, in plain words.
+//   qs -c daimler ipc call settings open [page]     (or the "Settings" app in the library)
+// The window only exists while it's open (LazyLoader), so it costs nothing otherwise.
+Scope {
+    id: scope
+    property string page: "wifi"
+
+    Connections { target: Ui; function onSettingsPageChanged() { if (Ui.settingsPage) { scope.page = Ui.settingsPage; Ui.settingsPage = ""; } } }
+    IpcHandler {
+        target: "settings"
+        function open(page: string): void { if (page) scope.page = page; Ui.closeAll(); Ui.settings = true; }
+        function close(): void { Ui.settings = false; }
+        function start(): void { Ui.openSettings(""); }   // no page: the library's "Settings" app
+    }
+
+    LazyLoader {
+        active: Ui.settings
+        FloatingWindow {
+            id: win
+            title: "Daimler Settings"
+            implicitWidth: 1040; implicitHeight: 720
+            color: Theme.light ? Qt.rgba(0.95, 0.95, 0.97, 0.66) : Qt.rgba(0.07, 0.07, 0.09, 0.58)
+            onVisibleChanged: if (!visible) Ui.settings = false; else focusSearch.restart()
+            Timer { id: focusSearch; interval: 60; onTriggered: { sq.forceActiveFocus(); sq.selectAll(); } }
+
+            readonly property var pages: [
+                { id: "wifi", label: "Wi-Fi", icon: "wifi", group: "Connections" },
+                { id: "bt", label: "Bluetooth", icon: "bluetooth", group: "Connections" },
+                { id: "sound", label: "Sound", icon: "volume_up", group: "Connections" },
+                { id: "phone", label: "Phone", icon: "smartphone", group: "Connections" },
+                { id: "look", label: "Appearance", icon: "palette", group: "Desktop" },
+                { id: "notifications", label: "Notifications", icon: "notifications", group: "Desktop" },
+                { id: "mouse", label: "Mouse & touchpad", icon: "mouse", group: "Desktop" },
+                { id: "access", label: "Accessibility", icon: "accessibility_new", group: "Desktop" },
+                { id: "desktop", label: "Desktop & dock", icon: "dock_to_bottom", group: "Desktop" },
+                { id: "display", label: "Display", icon: "desktop_windows", group: "Desktop" },
+                { id: "atlas", label: "Atlas", icon: "graphic_eq", group: "Desktop" },
+                { id: "power", label: "Battery & power", icon: "battery_charging_full", group: "System" },
+                { id: "keyboard", label: "Keyboard", icon: "keyboard", group: "System" },
+                { id: "time", label: "Date & time", icon: "schedule", group: "System" },
+                { id: "privacy", label: "Privacy & security", icon: "shield_lock", group: "System" },
+                { id: "printers", label: "Printers", icon: "print", group: "System" },
+                { id: "apps", label: "Default apps", icon: "apps", group: "System" },
+                { id: "startup", label: "Startup apps", icon: "rocket_launch", group: "System" },
+                { id: "storage", label: "Storage", icon: "hard_drive", group: "System" },
+                { id: "health", label: "Health", icon: "health_and_safety", group: "System" },
+                { id: "backups", label: "Backups", icon: "settings_backup_restore", group: "System" },
+                { id: "about", label: "About", icon: "info", group: "System" }
+            ]
+
+            // search: what each page has, in plain words (the sidebar filters as you type)
+            readonly property var words: ({
+                wifi: "wifi wireless internet network password hotspot connect",
+                bt: "bluetooth headphones earbuds speaker mouse keyboard pair",
+                sound: "sound volume speakers microphone mic output input audio headphones",
+                phone: "phone samsung android kde connect mirror screen sms messages camera files share pair",
+                look: "appearance dark light mode wallpaper background colour color theme pointer cursor dock hide icons",
+                notifications: "notifications do not disturb dnd quiet pop-ups alerts apps",
+                mouse: "mouse touchpad trackpad pointer speed acceleration scroll natural tap click left-handed",
+                access: "accessibility zoom magnifier text size font bigger pointer cursor colour filter color blind grey invert motion animations",
+                desktop: "desktop dock bar island widgets workspaces",
+                display: "display screen monitor resolution refresh rate hz scale brightness night light hdmi external",
+                atlas: "atlas assistant voice ai gemini api key chat wake",
+                power: "battery power charging saver performance sleep lid",
+                keyboard: "keyboard layout language georgian english shortcuts key repeat typing",
+                time: "date time clock zone timezone 24-hour 12-hour region",
+                privacy: "privacy security camera microphone firewall encryption lock screen sleep idle clipboard history",
+                printers: "printers printing scanner cups",
+                apps: "default apps browser mail music video files open with",
+                startup: "startup login autostart apps",
+                storage: "storage disk space clean cleanup junk cache trash downloads",
+                health: "health disk smart battery wear temperature crashes",
+                backups: "backups snapshots time machine restore undo update versions deleted",
+                about: "about system version computer hardware cpu gpu memory ram update"
+            })
+            property string query: ""
+            readonly property var shown: {
+                const q = win.query.trim().toLowerCase();
+                if (!q) return win.pages;
+                const terms = q.split(/\s+/);
+                return win.pages.filter(p => { const hay = (p.label + " " + (win.words[p.id] ?? "")).toLowerCase(); return terms.every(t => hay.includes(t)); });
+            }
+
+            // ---------------------------------------------------------- building blocks
+            component Group: Rectangle {   // a rounded card of rows, like iOS settings
+                default property alias rows: groupCol.data
+                property string title: ""
+                Layout.fillWidth: true
+                implicitHeight: groupCol.implicitHeight + (title ? 30 : 0) + 8
+                radius: 22
+                color: Theme.tile
+                Txt { visible: parent.title !== ""; x: 18; y: 12; text: parent.title; font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.sub }
+                Column { id: groupCol; x: 6; y: parent.title ? 30 : 4; width: parent.width - 12 }
+            }
+            component Chip: Rectangle {   // a small on/off pill (which focus modes let an app through)
+                property string text
+                property bool on: false
+                signal clicked()
+                width: chT.implicitWidth + 22; height: 28; radius: 14
+                color: on ? Theme.accent : chM.containsMouse ? Theme.tileHover : Theme.tile
+                Txt { id: chT; anchors.centerIn: parent; text: parent.text; font.pixelSize: 12; font.weight: Font.DemiBold; color: parent.on ? Theme.onAccent : Theme.sub }
+                MouseArea { id: chM; anchors.fill: parent; hoverEnabled: true; onClicked: parent.clicked() }
+            }
+            component Row2: Item {   // icon, title + subtitle, something on the right
+                id: r2
+                property string icon: ""
+                property string title: ""
+                property string sub: ""
+                property bool clickable: false
+                default property alias trailing: trail.data
+                signal clicked()
+                width: parent ? parent.width : 300
+                implicitHeight: sub ? 58 : 48
+                Rectangle { anchors.fill: parent; radius: 12; color: r2.clickable && rh.containsMouse ? Theme.ink(0.08) : "transparent" }
+                Sym { id: ri; visible: r2.icon !== ""; x: 12; anchors.verticalCenter: parent.verticalCenter; icon: r2.icon; size: 20; color: Theme.sub }
+                Column {
+                    anchors.left: ri.visible ? ri.right : parent.left; anchors.leftMargin: 12
+                    anchors.right: trail.left; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                    Txt { width: parent.width; text: r2.title; font.pixelSize: 14 }
+                    Txt { visible: r2.sub !== ""; width: parent.width; text: r2.sub; font.pixelSize: 12; color: Theme.sub }
+                }
+                Row { id: trail; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 8 }
+                MouseArea { id: rh; anchors.fill: parent; z: -1; hoverEnabled: true; enabled: r2.clickable; onClicked: r2.clicked() }
+            }
+            component Toggle: Rectangle {
+                id: tg
+                property bool on: false
+                signal toggled()
+                width: 48; height: 28; radius: 14
+                color: on ? Theme.accent : Theme.ink(0.18)
+                Behavior on color { ColorAnimation { duration: 180 } }
+                Spring { id: tk; target: tg.on ? 1 : 0; k: 320; c: 24; precision: 0.002 }
+                Rectangle { width: 22; height: 22; radius: 11; y: 3; x: 3 + 20 * tk.value; color: "white" }
+                MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: tg.toggled() }
+            }
+            component Segments: Rectangle {   // pick one of a few
+                id: sg
+                property var options: []       // [[value, label]]
+                property string value: ""
+                signal picked(string v)
+                width: segRow.implicitWidth + 8; height: 34; radius: 17
+                color: Theme.tile
+                Row {
+                    id: segRow; x: 4; anchors.verticalCenter: parent.verticalCenter
+                    Repeater {
+                        model: sg.options
+                        Rectangle {
+                            required property var modelData
+                            width: segTxt.implicitWidth + 26; height: 28; radius: 14
+                            color: sg.value === modelData[0] ? Theme.text : "transparent"
+                            Behavior on color { ColorAnimation { duration: 160 } }
+                            Txt { id: segTxt; anchors.centerIn: parent; text: parent.modelData[1]; font.pixelSize: 13
+                                  color: sg.value === parent.modelData[0] ? Theme.inverse : Theme.sub; font.weight: Font.DemiBold }
+                            MouseArea { anchors.fill: parent; onClicked: sg.picked(parent.modelData[0]) }
+                        }
+                    }
+                }
+            }
+            component Slider: Item {
+                id: sl
+                property real value: 0
+                signal moved(real v)
+                width: 260; height: 28
+                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 8; radius: 4; color: Theme.ink(0.14)
+                    Rectangle { width: Math.max(8, parent.width * sl.value); height: parent.height; radius: 4; color: Theme.text } }
+                Rectangle { x: (sl.width - 22) * sl.value; anchors.verticalCenter: parent.verticalCenter; width: 22; height: 22; radius: 11; color: "white"; border.width: 1; border.color: Theme.ink(0.15) }
+                MouseArea { anchors.fill: parent
+                    function at(m) { sl.moved(Math.max(0, Math.min(1, m.x / width))); }
+                    onPressed: (m) => at(m); onPositionChanged: (m) => { if (pressed) at(m); } }
+            }
+            component Btn: Rectangle {
+                id: bt
+                property string text: ""
+                property bool danger: false
+                signal clicked()
+                width: btTxt.implicitWidth + 28; height: 32; radius: 16
+                color: bm2.pressed ? Theme.ink(0.26) : bm2.containsMouse ? Theme.tileHover : Theme.tile
+                Txt { id: btTxt; anchors.centerIn: parent; text: bt.text; font.pixelSize: 13; font.weight: Font.DemiBold; color: bt.danger ? "#ff453a" : Theme.text }
+                MouseArea { id: bm2; anchors.fill: parent; hoverEnabled: true; onClicked: bt.clicked() }
+            }
+            function gb(n) { return n >= 1e12 ? (n / 1e12).toFixed(1) + " TB" : n >= 1e9 ? (n / 1e9).toFixed(1) + " GB" : Math.round(n / 1e6) + " MB"; }
+
+            // ---------------------------------------------------------- data from scripts/sysinfo.py
+            property var about: ({})
+            property var defaults: []
+            property var startup: []
+            // ---- Display: screens as you arrange them before pressing Apply
+            property var dEdit: []
+            property int dSel: 0
+            property int confirmLeft: 0       // after Apply: seconds left to keep the new setup
+            property bool dDirty: false
+            function lw(m) { return Math.round(m.mode.w / m.scale); }
+            function lh(m) { return Math.round(m.mode.h / m.scale); }
+            function dLoad(list) {
+                win.dEdit = list.filter(m => !m.disabled).map(m => ({ name: m.name, desc: m.desc, laptop: m.laptop, modes: m.modes, scale: m.scale, x: m.x, y: m.y,
+                    mode: m.modes.slice().sort((a, b) => Math.abs(a.hz - m.hz) - Math.abs(b.hz - m.hz)).find(o => o.w === m.w && o.h === m.h) ?? { w: m.w, h: m.h, hz: m.hz, id: m.w + "x" + m.h + "@" + m.hz.toFixed(2) } }));
+                win.dDirty = false;
+            }
+            function dLabel(m) { return m.laptop ? "Laptop screen" : (m.desc || m.name).replace(/ [A-Z0-9]{6,}$/, "").replace(/^Dell Inc\. /, "").replace(/Corporation /, ""); }
+            // put screen i against the nearest edge of another one, tops / lefts lined up; then no gaps
+            function dSnap(list, i) {
+                const r = list[i]; let best = null, bd = 1e12;
+                for (let j = 0; j < list.length; j++) {
+                    if (j === i) continue;
+                    const f = list[j];
+                    for (const c of [{ x: f.x + lw(f), y: f.y }, { x: f.x - lw(r), y: f.y }, { x: f.x, y: f.y + lh(f) }, { x: f.x, y: f.y - lh(r) }]) {
+                        const d = (c.x - r.x) ** 2 + (c.y - r.y) ** 2;
+                        if (d < bd) { bd = d; best = c; }
+                    }
+                }
+                if (best) { r.x = best.x; r.y = best.y; }
+            }
+            function dTidy(list, moved) {
+                if (moved >= 0) dSnap(list, moved);
+                else { const order = list.map((m, i) => i).sort((a, b) => list[a].x - list[b].x); for (const i of order.slice(1)) dSnap(list, i); }
+                const mx = Math.min(...list.map(m => m.x)), my = Math.min(...list.map(m => m.y));
+                for (const m of list) { m.x -= mx; m.y -= my; }
+                win.dEdit = list.slice(); win.dDirty = true;
+            }
+            function dSet(i, change) { const l = win.dEdit.map(m => Object.assign({}, m)); Object.assign(l[i], change); win.dTidy(l, -1); }
+            Process { id: dGetP; running: true; command: ["python3", "-I", Quickshell.shellDir + "/scripts/display.py", "get"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.dLoad(JSON.parse(text)); } catch (e) {} } } }
+            Process { id: dApplyP; onExited: { win.confirmLeft = 15; confirmT.restart(); dGetP.running = true; } }
+            Process { id: dRevertP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/display.py", "revert"]; onExited: { win.confirmLeft = 0; dGetP.running = true; } }
+            Timer { id: confirmT; interval: 1000; repeat: true; running: win.confirmLeft > 0
+                    onTriggered: { win.confirmLeft -= 1; if (win.confirmLeft <= 0) dRevertP.running = true; } }
+            function dApply() {
+                const cfg = win.dEdit.map(m => ({ name: m.name, mode: m.mode.id, x: m.x, y: m.y, scale: m.scale }));
+                dApplyP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/display.py", "apply", JSON.stringify(cfg)];
+                dApplyP.running = true;
+            }
+            // ---- battery use per app today (scripts/drain.py)
+            property var drain: null
+            Process { id: drP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/drain.py", "report"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.drain = JSON.parse(text); } catch (e) {} } } }
+            // ---- Backups (desktop-snapshot)
+            property var backups: []
+            Process { id: bkP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/sysinfo.py", "backups"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.backups = JSON.parse(text); } catch (e) {} } } }
+            Process { id: bkSaveP; command: [Theme.home + "/.local/bin/desktop-snapshot", "saved-from-settings"]; onExited: bkP.running = true }
+            property string bkArmed: ""
+            property var storage: null
+            // new pages: Mouse & touchpad / Accessibility (scripts/hyprset.py), Date & time, Privacy & security,
+            // Printers (scripts/sysset.py)
+            property var hy: null
+            property var tinfo: null
+            property var sec: null
+            property var prn: null
+            property string zoneQuery: ""
+            property string sysMsg: ""
+            Process { id: hyP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/hyprset.py", "get"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.hy = JSON.parse(text); } catch (e) {} } } }
+            Process { id: hySetP; onExited: hyP.running = true }
+            function hset(opt, v) { const h = Object.assign({}, win.hy ?? {}); h[opt] = v; win.hy = h;
+                                    hySetP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/hyprset.py", "set", opt, String(v)]; hySetP.running = true; }
+            Process { id: timeP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/sysset.py", "time"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.tinfo = JSON.parse(text); } catch (e) {} } } }
+            Process { id: secP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/sysset.py", "security"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.sec = JSON.parse(text); } catch (e) {} } } }
+            Process { id: prnP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/sysset.py", "printers"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.prn = JSON.parse(text); } catch (e) {} } } }
+            Process { id: sysP
+                      onRunningChanged: if (running) win.sysMsg = ""
+                      onExited: (code) => { if (code === 126 || code === 127) win.sysMsg = "Cancelled"; else if (code !== 0) win.sysMsg = "That didn't work";
+                                            timeP.running = true; secP.running = true; prnP.running = true; } }
+            function sys2(args) { sysP.command = args; sysP.running = true; }
+            function loadPage(pg) {
+                if (pg === "mouse" || pg === "access" || pg === "keyboard") hyP.running = true;
+                if (pg === "time") timeP.running = true;
+                if (pg === "privacy") secP.running = true;
+                if (pg === "printers") prnP.running = true;
+            }
+            // Settings › Backups: Time Machine + undoing the last update (scripts/timemachine.py)
+            property var tmS: null
+            property var upd: null
+            property bool updArmed: false
+            property string updMsg: ""
+            Process { id: tmP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/timemachine.py", "status"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.tmS = JSON.parse(text); } catch (e) {} } } }
+            Process { id: updP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/timemachine.py", "update"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.upd = JSON.parse(text); } catch (e) {} } } }
+            Process { id: undoP
+                      onRunningChanged: if (running) win.updMsg = "Waiting for your password…"
+                      onExited: (code) => { win.updMsg = code === 0 ? "Done: the versions from before are back. Restart the apps that were updated (or the laptop, if the list had system parts)."
+                                                        : code === 126 || code === 127 ? "Cancelled" : "That didn't work (nothing was changed)";
+                                            win.updArmed = false; updP.running = true; } }
+            property bool atlasWake: true   // Settings › Atlas: wake word (off = ~/.config/atlas/wake-off exists)
+            // Settings › Atlas: on/off, voice, key (scripts/atlasctl.py; the key goes in through stdin, never shown)
+            property string keyMsg: ""
+            property string keyPending: ""
+            property bool keyForgetArmed: false
+            Timer { id: keyArmT; interval: 4000; onTriggered: win.keyForgetArmed = false }
+            Process { id: atlasCtlP; onExited: Atlas.refreshConf() }
+            function atlasCtl(args) { win.keyMsg = ""; atlasCtlP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/atlasctl.py", ...args]; atlasCtlP.running = true; }
+            Process {
+                id: keySetP
+                command: ["python3", "-I", Quickshell.shellDir + "/scripts/atlasctl.py", "set-key"]
+                stdinEnabled: true
+                onStarted: { write(win.keyPending + "\n"); win.keyPending = ""; }
+                stdout: StdioCollector { onStreamFinished: { try { const r = JSON.parse(text); win.keyMsg = r.ok ? "Saved. Atlas is restarting with it" : r.why; } catch (e) { win.keyMsg = "Couldn't save it"; } } }
+                onExited: { Atlas.refreshConf(); if (win.keyMsg.startsWith("Saved")) keyTestT.restart(); }
+            }
+            Timer { id: keyTestT; interval: 600; onTriggered: keyTestP.running = true }
+            Process {
+                id: keyTestP
+                command: ["python3", "-I", Quickshell.shellDir + "/scripts/atlasctl.py", "test"]
+                stdout: StdioCollector { onStreamFinished: { try { const r = JSON.parse(text); win.keyMsg = r.ok ? "The key works ✓" : r.why; } catch (e) {} } }
+            }
+            Process { running: true; command: ["test", "-e", Theme.home + "/.config/atlas/wake-off"]; onExited: (code) => win.atlasWake = code !== 0 }
+            // Settings › Storage › Clean up (scripts/cleanup.py)
+            property var junk: null
+            property string cleaning: ""
+            property string junkArmed: ""
+            Process { id: junkP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/cleanup.py", "scan"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.junk = JSON.parse(text); } catch (e) {} } } }
+            Process { id: cleanP
+                      onExited: (code) => { win.cleaning = ""; junkP.running = true; storP.running = true; } }
+            Process { id: aboutP; running: true; command: ["python3", "-I", Quickshell.shellDir + "/scripts/sysinfo.py", "about"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.about = JSON.parse(text); } catch (e) {} } } }
+            Process { id: defP; running: true; command: ["python3", "-I", Quickshell.shellDir + "/scripts/sysinfo.py", "defaults"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.defaults = JSON.parse(text); } catch (e) {} } } }
+            Process { id: autoP; running: true; command: ["python3", "-I", Quickshell.shellDir + "/scripts/sysinfo.py", "autostart"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.startup = JSON.parse(text); } catch (e) {} } } }
+            Process { id: storP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/sysinfo.py", "storage"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.storage = JSON.parse(text); } catch (e) {} } } }
+            Process { id: setP; onExited: { defP.running = true; autoP.running = true; } }
+            function sys(args) { setP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/sysinfo.py", ...args]; setP.running = true; }
+            Connections { target: scope; function onPageChanged() { if (scope.page === "storage") { if (!win.storage) storP.running = true; if (!junkP.running) junkP.running = true; win.junkArmed = ""; }
+                                                                    win.loadPage(scope.page); if (scope.page === "health") Health.refresh(); if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") drP.running = true; if (scope.page === "phone") Phone.camStatus(); } }
+            Component.onCompleted: { win.loadPage(scope.page); if (scope.page === "storage") { storP.running = true; junkP.running = true; } if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; } if (scope.page === "health") Health.refresh(); if (scope.page === "power") drP.running = true; }
+
+            // ---------------------------------------------------------- sidebar
+            Rectangle {
+                id: side
+                width: 250; height: parent.height
+                color: "transparent"
+                Column {
+                    anchors.fill: parent; anchors.margins: 14; anchors.topMargin: 20
+                    spacing: 2
+                    Row {
+                        spacing: 10; leftPadding: 6; bottomPadding: 14
+                        Rectangle { width: 36; height: 36; radius: 18; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter
+                            Sym { anchors.centerIn: parent; icon: "settings"; size: 20; fill: true; color: Theme.onAccent } }
+                        Txt { text: "Settings"; font.pixelSize: 22; font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
+                    }
+                    // search
+                    Rectangle {
+                        width: parent.width; height: 36; radius: 18
+                        color: Theme.tile; border.width: sq.activeFocus ? 1.5 : 0; border.color: Theme.accent
+                        Sym { id: sqIcon; x: 12; anchors.verticalCenter: parent.verticalCenter; icon: "search"; size: 18; color: Theme.sub }
+                        TextInput {
+                            id: sq
+                            anchors.left: sqIcon.right; anchors.right: parent.right; anchors.leftMargin: 8; anchors.rightMargin: 12
+                            height: parent.height; verticalAlignment: TextInput.AlignVCenter
+                            color: Theme.text; font.family: Theme.font; font.pixelSize: 14; clip: true; selectByMouse: true
+                            onTextChanged: win.query = text
+                            Keys.onReturnPressed: if (win.shown.length) { scope.page = win.shown[0].id; }
+                            Keys.onEscapePressed: (e) => { if (text) { text = ""; e.accepted = true; } else e.accepted = false; }
+                            Txt { visible: !sq.text; text: "Search"; color: Theme.sub; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter }
+                        }
+                    }
+                    Item { width: 1; height: 8 }
+                    Txt { visible: win.query && !win.shown.length; leftPadding: 12; topPadding: 8; color: Theme.sub; font.pixelSize: 13; text: "Nothing matches" }
+                    Flickable {
+                        width: parent.width; height: parent.height - y
+                        contentHeight: sideCol.height; clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        Column {
+                    id: sideCol
+                    width: parent.width
+                    Repeater {
+                        model: win.shown
+                        Column {
+                            required property var modelData
+                            required property int index
+                            width: parent.width
+                            Txt { visible: parent.index === 0 || win.shown[parent.index - 1].group !== parent.modelData.group
+                                  text: parent.modelData.group; leftPadding: 12; topPadding: parent.index === 0 ? 0 : 12; bottomPadding: 4
+                                  font.pixelSize: 11; font.weight: Font.DemiBold; color: Theme.sub }
+                            Rectangle {
+                                width: parent.width; height: 40; radius: 20
+                                readonly property bool here: scope.page === parent.modelData.id
+                                color: here ? Theme.text : sm.containsMouse ? Theme.tile : "transparent"
+                                Behavior on color { ColorAnimation { duration: 140 } }
+                                Row {
+                                    anchors.verticalCenter: parent.verticalCenter; x: 12; spacing: 12
+                                    Sym { icon: parent.parent.parent.modelData.icon; size: 19; fill: parent.parent.here
+                                          color: parent.parent.here ? Theme.inverse : Theme.text; anchors.verticalCenter: parent.verticalCenter }
+                                    Txt { text: parent.parent.parent.modelData.label; font.pixelSize: 14; font.weight: parent.parent.here ? Font.DemiBold : Font.Normal
+                                          color: parent.parent.here ? Theme.inverse : Theme.text; anchors.verticalCenter: parent.verticalCenter }
+                                }
+                                MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; onClicked: scope.page = parent.parent.modelData.id }
+                            }
+                        }
+                    }
+                        }
+                    }
+                }
+            }
+
+            Rectangle { x: side.width; y: 20; width: 1; height: parent.height - 40; color: Theme.line; opacity: 0.6 }
+
+            // ---------------------------------------------------------- pages
+            // each page slides in a little and fades up (spring), like iOS settings
+            Spring { id: pageIn; target: 1; k: 300; c: 28; precision: 0.002 }
+            Connections { target: scope; function onPageChanged() { pageIn.jump(0); } }
+            Item {
+                id: content
+                anchors { left: side.right; right: parent.right; top: parent.top; bottom: parent.bottom }
+                opacity: 0.2 + 0.8 * pageIn.value
+                transform: Translate { x: 22 * (1 - pageIn.value) }
+
+                // Wi-Fi, Bluetooth, Sound, Appearance: the Control Center's own pages, given more room
+                CcDetail {
+                    visible: ["wifi", "bt", "sound", "look"].includes(scope.page)
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 28 }
+                    embedded: true
+                    listMax: content.height - 120
+                    page: visible ? scope.page : ""
+                    active: visible && Ui.settings
+                }
+
+                Flickable {
+                    visible: !["wifi", "bt", "sound", "look"].includes(scope.page)
+                    anchors.fill: parent; anchors.margins: 28
+                    contentHeight: pageCol.implicitHeight + 20
+                    clip: true; boundsBehavior: Flickable.StopAtBounds
+                    ColumnLayout {
+                        id: pageCol
+                        width: parent.width
+                        spacing: 16
+                        Txt { text: (win.pages.find(p => p.id === scope.page) ?? {}).label ?? ""; font.pixelSize: 26; font.weight: Font.Bold; Layout.bottomMargin: 4 }
+
+                        // ------------------------------------------------ desktop & dock
+                        Group {
+                            visible: scope.page === "desktop"; title: "Dock"
+                            Row2 { icon: "dock_to_bottom"; title: "Hide the dock"; sub: "It slides away; move the pointer to the bottom edge to bring it back"
+                                   Toggle { on: Ui.dockAutoHide; onToggled: Ui.setDockAutoHide(!Ui.dockAutoHide) } }
+                        }
+                        Group {
+                            visible: scope.page === "desktop"; title: "When you log in"
+                            Row2 { icon: "history"; title: "Your apps from last time"
+                                   sub: Ui.sessionRestore === "always" ? "Reopened by themselves, on their workspaces"
+                                      : Ui.sessionRestore === "ask" ? "The island asks whether to reopen them" : "Start with an empty desktop"
+                                   Segments { options: [["always", "Reopen"], ["ask", "Ask"], ["never", "Don't"]]
+                                              value: Ui.sessionRestore; onPicked: (v) => { Ui.sessionRestore = v; Ui.save(); } } }
+                            Row2 { visible: Recall.lastApps.length > 0; icon: "restore"; title: "Reopen them now"
+                                   sub: Recall.lastApps.slice(0, 5).join(", ") + (Recall.lastApps.length > 5 ? " +" + (Recall.lastApps.length - 5) : "")
+                                   Btn { text: "Reopen"; onClicked: Recall.restore() } }
+                            Row2 { icon: "aspect_ratio"; title: "Windows remember their size"; sub: "A floating window opens where you left it, the size you made it" }
+                        }
+                        Group {
+                            visible: scope.page === "desktop"; title: "Login screen"
+                            Row2 { icon: "login"; title: "Daimler login screen"; sub: sddmP.status || "The screen where you type your password after turning the laptop on. Asks for your password to change it."
+                                   Btn { text: "Undo"; onClicked: { sddmP.command = ["pkexec", Quickshell.shellDir + "/sddm/install.sh", "remove"]; sddmP.running = true; } }
+                                   Btn { text: "Use Daimler"; onClicked: { sddmP.command = ["pkexec", Quickshell.shellDir + "/sddm/install.sh", "install", Theme.wallpaper]; sddmP.running = true; } } }
+                            Process { id: sddmP; property string status: ""
+                                      onRunningChanged: if (running) status = "Waiting for your password…"
+                                      onExited: (code) => status = code === 0 ? "Done. You'll see it next time you log in." : code === 126 || code === 127 ? "Cancelled" : "That didn't work" }
+                        }
+                        Group {
+                            visible: scope.page === "desktop"; title: "Island"
+                            Row2 { icon: "lyrics"; title: "Song lyrics"; sub: "The words of what's playing, line by line (looked up on lrclib.net)"
+                                   Toggle { on: Ui.lyrics; onToggled: Ui.lyrics = !Ui.lyrics } }
+                            Row2 { icon: "download"; title: "Downloads on the shelf"; sub: "Every finished download lands on the island's shelf, ready to drag into a chat or folder"
+                                   Toggle { on: Ui.shelfDownloads; onToggled: Ui.shelfDownloads = !Ui.shelfDownloads } }
+                            Row2 { icon: "screenshot_monitor"; title: "Phone screenshots"; sub: "A screenshot you take on " + Phone.name + " shows up on the island, ready to drag"
+                                   Toggle { on: Ui.phoneShots; onToggled: Ui.phoneShots = !Ui.phoneShots } }
+                            Row2 { icon: "sports_score"; title: "Teams you follow"
+                                   sub: Follow.teams.length ? Follow.teams.map(t => t.name).join(", ") + " · type “unfollow …” in search to stop" : "Type “follow arsenal” in search: kick-off, goals and the result on the island" }
+                        }
+                        Group {
+                            visible: scope.page === "desktop"; title: "Notifications"
+                            Row2 { icon: "do_not_disturb_on"; title: "Do not disturb"; sub: "Silence pop-ups; they still go to the notification list"
+                                   Toggle { on: Ui.dnd; onToggled: Ui.dnd = !Ui.dnd } }
+                        }
+                        Group {
+                            visible: scope.page === "desktop"; title: "Windows"
+                            Row2 { icon: "view_week"; title: "Scrolling row"; sub: "New windows open beside the current one at half width; Super + arrows move along the row" }
+                            Row2 { icon: "swipe"; title: "Touchpad"; sub: "3 fingers: move a window · 4 fingers left/right: workspaces · 4 fingers up: app library, down: Control Center" }
+                        }
+
+                        // ------------------------------------------------ display
+                        Group {
+                            visible: scope.page === "display"; title: "Brightness & colour"
+                            Row2 { icon: "brightness_6"; title: "Brightness"; sub: Math.round(Bright.value * 100) + "%"
+                                   Slider { value: Bright.value; onMoved: (v) => Bright.set(Math.max(0.02, v)) } }
+                            Row2 { icon: "nightlight"; title: "Night light"; sub: "Warmer colours, easier on the eyes at night"
+                                   Toggle { on: Sys.night; onToggled: Sys.toggleNight() } }
+                        }
+                        Group {
+                            visible: scope.page === "display"; title: win.dEdit.length > 1 ? "Screens · drag them to match your desk" : "Screen"
+                            Item {   // the arrangement
+                                id: arrange
+                                width: parent.width; height: win.dEdit.length > 1 ? 230 : 0
+                                visible: win.dEdit.length > 1
+                                readonly property real bw: Math.max(1, Math.max(...win.dEdit.map(m => m.x + win.lw(m))))
+                                readonly property real bh: Math.max(1, Math.max(...win.dEdit.map(m => m.y + win.lh(m))))
+                                readonly property real k: Math.min((width - 60) / bw, (height - 40) / bh)
+                                readonly property real ox: (width - bw * k) / 2
+                                readonly property real oy: (height - bh * k) / 2
+                                Repeater {
+                                    model: win.dEdit
+                                    Rectangle {
+                                        id: scr
+                                        required property var modelData
+                                        required property int index
+                                        property real dx: 0
+                                        property real dy: 0
+                                        x: arrange.ox + modelData.x * arrange.k + dx
+                                        y: arrange.oy + modelData.y * arrange.k + dy
+                                        width: win.lw(modelData) * arrange.k - 4; height: win.lh(modelData) * arrange.k - 4
+                                        radius: 12
+                                        color: win.dSel === index ? Theme.text : Theme.ink(0.12)
+                                        border.width: 1; border.color: Theme.ink(0.2)
+                                        z: sm2.pressed ? 2 : 1
+                                        Column {
+                                            anchors.centerIn: parent; spacing: 2
+                                            Sym { anchors.horizontalCenter: parent.horizontalCenter; icon: scr.modelData.laptop ? "laptop" : "desktop_windows"; size: 26
+                                                  color: win.dSel === scr.index ? Theme.inverse : Theme.text }
+                                            Txt { anchors.horizontalCenter: parent.horizontalCenter; text: win.dLabel(scr.modelData); font.pixelSize: 12; font.weight: Font.DemiBold
+                                                  color: win.dSel === scr.index ? Theme.inverse : Theme.text }
+                                            Txt { anchors.horizontalCenter: parent.horizontalCenter; text: scr.modelData.mode.w + " × " + scr.modelData.mode.h; font.pixelSize: 11
+                                                  color: win.dSel === scr.index ? Theme.inverse : Theme.sub }
+                                        }
+                                        MouseArea {
+                                            id: sm2
+                                            anchors.fill: parent; cursorShape: Qt.OpenHandCursor
+                                            property point p0
+                                            onPressed: (m) => { win.dSel = scr.index; p0 = mapToItem(arrange, m.x, m.y); }
+                                            onPositionChanged: (m) => { const p = mapToItem(arrange, m.x, m.y); scr.dx = p.x - p0.x; scr.dy = p.y - p0.y; }
+                                            onReleased: {
+                                                if (Math.abs(scr.dx) + Math.abs(scr.dy) > 4) {
+                                                    const l = win.dEdit.map(m => Object.assign({}, m));
+                                                    l[scr.index].x = Math.round(scr.modelData.x + scr.dx / arrange.k);
+                                                    l[scr.index].y = Math.round(scr.modelData.y + scr.dy / arrange.k);
+                                                    scr.dx = 0; scr.dy = 0;
+                                                    win.dTidy(l, scr.index);
+                                                } else { scr.dx = 0; scr.dy = 0; }
+                                            }
+                                        }
+                                        Behavior on x { enabled: !sm2.pressed; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                        Behavior on y { enabled: !sm2.pressed; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                    }
+                                }
+                            }
+                            // the chosen screen's settings
+                            Repeater {
+                                model: win.dEdit.length ? [win.dEdit[Math.min(win.dSel, win.dEdit.length - 1)]] : []
+                                Column {
+                                    id: dsc
+                                    required property var modelData
+                                    readonly property int i: Math.min(win.dSel, win.dEdit.length - 1)
+                                    width: parent.width
+                                    readonly property var resList: [...new Set(modelData.modes.map(o => o.w + "x" + o.h))]
+                                    readonly property var hzList: modelData.modes.filter(o => o.w === modelData.mode.w && o.h === modelData.mode.h)
+                                    Row2 { icon: dsc.modelData.laptop ? "laptop" : "desktop_windows"; title: win.dLabel(dsc.modelData); sub: dsc.modelData.name + (dsc.modelData.desc ? " · " + dsc.modelData.desc : "") }
+                                    Item {
+                                        width: parent.width; height: resFlow.implicitHeight + 16
+                                        Txt { x: 12; y: 6; text: "Resolution"; font.pixelSize: 13; color: Theme.sub; width: 110 }
+                                        Flow {
+                                            id: resFlow
+                                            x: 130; y: 2; width: parent.width - 140; spacing: 6
+                                            Repeater {
+                                                model: dsc.resList
+                                                Rectangle {
+                                                    required property string modelData
+                                                    readonly property bool chosen: modelData === dsc.modelData.mode.w + "x" + dsc.modelData.mode.h
+                                                    width: rl.implicitWidth + 20; height: 28; radius: 14
+                                                    color: chosen ? Theme.text : rlm.containsMouse ? Theme.tileHover : Theme.ink(0.08)
+                                                    Txt { id: rl; anchors.centerIn: parent; text: parent.modelData.replace("x", " × ") + (parent.modelData === dsc.resList[0] ? "  (best)" : "")
+                                                          font.pixelSize: 12; color: parent.chosen ? Theme.inverse : Theme.text }
+                                                    MouseArea { id: rlm; anchors.fill: parent; hoverEnabled: true
+                                                        onClicked: { const [w, h] = parent.modelData.split("x").map(Number);
+                                                                     const best = dsc.modelData.modes.filter(o => o.w === w && o.h === h).sort((a, b) => b.hz - a.hz)[0];
+                                                                     win.dSet(dsc.i, { mode: best }); } }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Item {
+                                        width: parent.width; height: 40
+                                        Txt { x: 12; anchors.verticalCenter: parent.verticalCenter; text: "Refresh rate"; font.pixelSize: 13; color: Theme.sub }
+                                        Segments { x: 130; anchors.verticalCenter: parent.verticalCenter
+                                                   options: dsc.hzList.map(o => [o.id, Math.round(o.hz) + " Hz"]).filter((o, k, a) => a.findIndex(z => z[1] === o[1]) === k)
+                                                   value: dsc.modelData.mode.id
+                                                   onPicked: (v) => win.dSet(dsc.i, { mode: dsc.hzList.find(o => o.id === v) }) }
+                                    }
+                                    Item {
+                                        width: parent.width; height: 44
+                                        Txt { x: 12; anchors.verticalCenter: parent.verticalCenter; text: "Size of things"; font.pixelSize: 13; color: Theme.sub }
+                                        Segments { x: 130; anchors.verticalCenter: parent.verticalCenter
+                                                   options: [["1", "100%"], ["1.25", "125%"], ["1.5", "150%"], ["2", "200%"]]
+                                                   value: String(dsc.modelData.scale)
+                                                   onPicked: (v) => win.dSet(dsc.i, { scale: Number(v) }) }
+                                    }
+                                }
+                            }
+                            Row2 {
+                                visible: win.dDirty || win.confirmLeft > 0
+                                icon: win.confirmLeft > 0 ? "help" : "check_circle"
+                                title: win.confirmLeft > 0 ? "Keep these display settings?" : "Ready to apply"
+                                sub: win.confirmLeft > 0 ? "Going back to the old ones in " + win.confirmLeft + " s" : "If the screen goes wrong, it goes back by itself after 15 seconds"
+                                Btn { visible: win.confirmLeft > 0; text: "Go back"; onClicked: { confirmT.stop(); dRevertP.running = true; } }
+                                Btn { visible: win.confirmLeft > 0; text: "Keep"; onClicked: { confirmT.stop(); win.confirmLeft = 0; } }
+                                Btn { visible: win.confirmLeft === 0; text: "Reset"; onClicked: dGetP.running = true }
+                                Btn { visible: win.confirmLeft === 0; text: "Apply"; onClicked: win.dApply() }
+                            }
+                        }
+                        Group {
+                            visible: scope.page === "display" && Quickshell.screens.length > 1; title: "Dock"
+                            Row2 { icon: "dock_to_bottom"; title: "Show the dock on"; sub: "The top bar is on every screen"
+                                   Segments { options: [["all", "All screens"], ...Quickshell.screens.map(s => [s.name, s.name.startsWith("eDP") ? "Laptop" : (win.dEdit.find(m => m.name === s.name) ? win.dLabel(win.dEdit.find(m => m.name === s.name)).split(" ")[0] : s.name)])]
+                                              value: Ui.dockOn; onPicked: (v) => Ui.dockOn = v } }
+                        }
+
+                        // ------------------------------------------------ phone
+                        component Field: Rectangle {
+                            property alias text: fin.text
+                            property string hint: ""
+                            width: 150; height: 32; radius: 10
+                            color: Theme.tile; border.width: fin.activeFocus ? 1.5 : 0; border.color: Theme.accent
+                            TextInput { id: fin; anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10; verticalAlignment: TextInput.AlignVCenter
+                                        color: Theme.text; font.family: Theme.font; font.pixelSize: 13; clip: true; selectByMouse: true
+                                        Txt { visible: !fin.text; text: parent.parent.hint; color: Theme.sub; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter } }
+                        }
+                        Group {
+                            visible: scope.page === "phone"; title: "Your phone"
+                            Row2 { icon: "smartphone"; title: Phone.paired ? Phone.name : "No phone yet"
+                                   sub: !Phone.paired ? "Install KDE Connect on your phone and pair it" : Phone.near ? "Connected" + (Phone.info.battery >= 0 ? " · " + Phone.info.battery + "%" + (Phone.info.charging ? ", charging" : "") : "") + (Phone.info.net ? " · " + Phone.info.net : "") : "Not nearby"
+                                   Btn { visible: Phone.near; text: "Find it"; onClicked: Phone.ring() }
+                                   Btn { visible: Phone.paired; text: "Open on the island"; onClicked: { Ui.settings = false; Ui.closeAll(); Ui.shelfTab = "phone"; Ui.shelf = true; } } }
+                            Row2 { icon: "screenshot_monitor"; title: "Screenshots on the island"; sub: "A screenshot you take on the phone shows up on the island, saved in Pictures › Phone"
+                                   Toggle { on: Ui.phoneShots; onToggled: Ui.phoneShots = !Ui.phoneShots } }
+                        }
+                        Group {
+                            visible: scope.page === "phone"; title: "Hotspot"
+                            Row2 { icon: "wifi_tethering"; title: Phone.hotspotName || "Your phone's hotspot"
+                                   sub: Phone.hotspotName ? "When Wi-Fi drops, the island offers it. Turn the hotspot on on your phone first." : "Turn on the hotspot on your phone and join it once in Wi-Fi: Daimler remembers it"
+                                   Btn { visible: !!Phone.hotspotName; text: Phone.joining ? "Connecting…" : Sys.ssid === Phone.hotspotName ? "Connected" : "Connect"; onClicked: Phone.hotspot() } }
+                        }
+                        Group {
+                            visible: scope.page === "phone"; title: "Phone screen, camera and microphone"
+                            Row2 { icon: "download"; title: "1 · The tools"; sub: Phone.cam.deps ? "Installed (scrcpy and Android tools)" : "scrcpy and Android tools, from your system's software (asks for your password)"
+                                   Btn { visible: !Phone.cam.deps; text: "Install"; onClicked: Phone.camInstall() } }
+                            Row2 { icon: "link"; title: "2 · Connect the phone"
+                                   sub: Phone.cam.device ? "Connected" : "Once: let this computer use the phone (steps below)" }
+                            Txt {
+                                visible: !Phone.cam.device
+                                x: 46; width: parent.width - 62; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.sub; lineHeight: 1.25
+                                text: "On the phone: Settings › About phone › Software information › tap “Build number” 7 times.\nThen Settings › Developer options › turn on “Wireless debugging” › tap it › “Pair device with pairing code”, and type the IP address & port and the code it shows here:"
+                            }
+                            Row {
+                                visible: !Phone.cam.device && Phone.cam.deps
+                                x: 46; spacing: 8
+                                Field { id: pAddr; hint: "IP address:port"; width: 180 }
+                                Field { id: pCode; hint: "Code"; width: 90 }
+                                Btn { text: "Pair"; onClicked: Phone.camPair(pAddr.text, pCode.text) }
+                                Btn { text: "Check again"; onClicked: Phone.camStatus() }
+                            }
+                            Row2 { icon: "cast"; title: "Phone screen"; sub: "Your phone in a window: click, type, scroll. Also the phone button next to Control Center"
+                                   Btn { text: Phone.mirroring ? "Close" : "Show"; onClicked: Phone.mirror() } }
+                            Row2 { icon: "videocam"; title: "Phone camera"; sub: "Shows up as “Phone camera” in Discord, Meet, OBS…"
+                                   Segments { options: [["front", "Front"], ["back", "Back"]]; value: Phone.camFacing; onPicked: (v) => { Phone.camFacing = v; if (Phone.camLive) { Phone.camOff(); restartCam.restart(); } } }
+                                   Toggle { on: Phone.camLive; onToggled: Phone.camLive ? Phone.camOff() : Phone.camOn(Phone.camFacing) } }
+                            Timer { id: restartCam; interval: 700; onTriggered: Phone.camOn(Phone.camFacing) }
+                            Row2 { icon: "mic"; title: "Phone microphone"; sub: "Shows up as “Phone microphone” in the sound settings and in apps"
+                                   Toggle { on: Phone.micLive; onToggled: Phone.micLive ? Phone.micOff() : Phone.micOn() } }
+                            Row2 { visible: Phone.camMsg !== ""; icon: "info"; title: Phone.camMsg }
+                        }
+
+                        // ------------------------------------------------ atlas
+                        Group {
+                            visible: scope.page === "atlas"; title: "Atlas"
+                            Row2 { icon: "power_settings_new"; title: "Atlas"
+                                   sub: !Atlas.conf.installed ? "Not installed. Atlas is an optional voice assistant for Daimler"
+                                      : Atlas.conf.enabled ? "Your assistant: ask him to do things on this computer, by typing or talking"
+                                      : "Off: not running, not in the dock, nothing is sent anywhere"
+                                   Toggle { visible: Atlas.conf.installed; on: Atlas.conf.enabled
+                                            onToggled: win.atlasCtl(["enable", Atlas.conf.enabled ? "off" : "on"]) } }
+                            Row2 { visible: Atlas.enabled; icon: "record_voice_over"; title: "Voice (Google Gemini Live)"
+                                   sub: Atlas.conf.voice ? "Talk to him and he answers out loud. Your voice goes to Google while he's awake"
+                                                         : "Off: typing only. Clicking him opens the chat; the microphone is never used"
+                                   Toggle { on: Atlas.conf.voice; onToggled: win.atlasCtl(["voice", Atlas.conf.voice ? "off" : "on"]) } }
+                        }
+                        Group {
+                            visible: scope.page === "atlas" && Atlas.conf.installed; title: "Gemini API key"
+                            Row2 { icon: Atlas.conf.key === "none" ? "key_off" : "key"
+                                   title: Atlas.conf.key === "saved" ? "Saved on this computer" : Atlas.conf.key === "old" ? "Saved in the old place (Atlas's folder)" : "No key yet"
+                                   sub: win.keyMsg || (Atlas.conf.key === "none" ? "Atlas needs one to think. It's free: aistudio.google.com/apikey"
+                                        : Atlas.conf.key === "old" ? "Paste it (or a new one) below to move it to a private file outside the code"
+                                        : "Only you can read it. It's never shown, logged or sent anywhere except Google")
+                                   Btn { visible: Atlas.conf.key !== "none"; text: keyTestP.running ? "Testing…" : "Test"; onClicked: if (!keyTestP.running) keyTestP.running = true }
+                                   Btn { visible: Atlas.conf.key === "saved"; text: win.keyForgetArmed ? "Sure?" : "Remove"; danger: true
+                                         onClicked: { if (!win.keyForgetArmed) { win.keyForgetArmed = true; keyArmT.restart(); return; }
+                                                      win.keyForgetArmed = false; win.atlasCtl(["forget-key"]); win.keyMsg = "Removed"; } } }
+                            Item {
+                                width: parent.width; height: 48
+                                Rectangle {
+                                    x: 12; width: parent.width - 24 - keySave.width - 8; height: 36; anchors.verticalCenter: parent.verticalCenter; radius: 12
+                                    color: Theme.tile; border.width: keyIn.activeFocus ? 1.5 : 0; border.color: Theme.accent
+                                    TextInput { id: keyIn; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter
+                                                color: Theme.text; font.family: Theme.font; font.pixelSize: 13; clip: true
+                                                echoMode: TextInput.Password; passwordCharacter: "•"
+                                                Keys.onReturnPressed: keySave.save()
+                                                Txt { visible: !keyIn.text; text: Atlas.conf.key === "none" ? "Paste your key here" : "Paste a new key to replace it"; color: Theme.sub; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter } }
+                                }
+                                Btn { id: keySave; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
+                                      text: keySetP.running ? "Saving…" : "Save"; enabled: keyIn.text.length > 0
+                                      function save() { if (!keyIn.text || keySetP.running) return; win.keyPending = keyIn.text; keyIn.text = ""; keySetP.running = true; }
+                                      onClicked: save() }
+                            }
+                        }
+                        Group {
+                            visible: scope.page === "atlas" && Atlas.enabled; title: "Talking"
+                            Row2 { icon: "graphic_eq"; title: Atlas.conf.voice ? "Talk to Atlas" : "Type to Atlas"
+                                   sub: Atlas.mode !== "" ? "Listening now" : Atlas.conf.voice ? (win.atlasWake ? "Say “Atlas”, click him in the dock" : "Click him in the dock") + ", press Super+F12, or type in the library"
+                                                                                               : "Click him in the dock, press Super+F12, or type in the library (Super)"
+                                   Btn { text: Atlas.mode !== "" ? "Stop" : Atlas.conf.voice ? "Talk" : "Open"; onClicked: Quickshell.execDetached([Theme.home + "/.local/bin/atlas", "--toggle"]) } }
+                            Row2 { visible: Atlas.conf.voice; icon: "hearing"; title: "Wake up when I say “Atlas”"
+                                   sub: win.atlasWake ? "The microphone stays on to listen for his name (on this laptop only). Uses more battery"
+                                                      : "Off: the microphone is fully off while he sleeps, the most battery-friendly"
+                                   Toggle { on: win.atlasWake
+                                            onToggled: {
+                                                win.atlasWake = !win.atlasWake;
+                                                // he reads it when he starts: restart him quietly (no greeting)
+                                                const f = Theme.home + "/.config/atlas/wake-off", a = Theme.home + "/.local/bin/atlas";
+                                                Quickshell.execDetached(["sh", "-c", (win.atlasWake ? "rm -f '" + f + "'" : "mkdir -p \"$(dirname '" + f + "')\" && touch '" + f + "'")
+                                                    + "; '" + a + "' --stop; sleep 1; ATLAS_BOOT_BRIEF=0 '" + a + "' --background"]);
+                                            } } }
+                            Row2 { icon: "forum"; title: "Chat history"; sub: Atlas.chat.length + " messages · saved only on this computer"
+                                   Btn { text: "Open"; onClicked: { Ui.settings = false; Ui.open("cc"); Ui.atlasChat = true; } }
+                                   Btn { text: "Clear"; danger: true; enabled: Atlas.chat.length > 0; onClicked: Atlas.clearChat() } }
+                        }
+                        Group {
+                            visible: scope.page === "atlas"; title: "Instant commands (no internet, no AI)"
+                            Row2 { icon: "bolt"; title: "volume 50 · brightness 70 · wifi off · bluetooth on"; sub: "Georgian works too: ხმა 30 · ჩართე ვაიფაი · სიკაშკაშე დაუწიე" }
+                            Row2 { icon: "bolt"; title: "dark mode on · night light on · do not disturb on"; sub: "timer 10 · 5 minutes tea · ტაიმერი 10 წუთი" }
+                            Row2 { icon: "bolt"; title: "next · pause · play · screenshot · lock · open steam"; sub: "Type them in the library (Super) or Atlas's box; anything else goes to Atlas" }
+                        }
+
+                        // ------------------------------------------------ power
+                        Group {
+                            visible: scope.page === "power"; title: "Battery"
+                            Row2 { icon: Sys.charging ? "battery_charging_full" : "battery_5_bar"; title: Math.round(Sys.battery * 100) + "%"
+                                   sub: Sys.charging ? "Charging" : "On battery" }
+                        }
+                        Group {
+                            visible: scope.page === "power"; title: "Power mode"
+                            Row2 { icon: "speed"; title: "Performance"; sub: Sys.profile === "power-saver" ? "Longest battery life" : Sys.profile === "performance" ? "Fastest, uses more power" : "Balanced"
+                                   Segments { options: [["power-saver", "Quiet"], ["balanced", "Balanced"], ["performance", "Performance"]]; value: Sys.profile; onPicked: (v) => Sys.setProfile(v) } }
+                            Row2 { icon: "coffee"; title: "Keep awake"; sub: "Don't dim, lock or sleep while this is on"
+                                   Toggle { on: Sys.awake; onToggled: Sys.awake = !Sys.awake } }
+                        }
+                        Group {
+                            visible: scope.page === "power"; title: "Battery use today"
+                            Row2 { visible: !(win.drain?.apps?.length); icon: "insights"; title: "Nothing yet"
+                                   sub: "Unplug for a while: apps that use the battery show up here (counted every 5 minutes)" }
+                            Repeater {
+                                model: win.drain?.apps ?? []
+                                Row2 {
+                                    id: drow
+                                    required property var modelData
+                                    icon: ""
+                                    title: modelData.name
+                                    Row {
+                                        spacing: 10
+                                        Rectangle { width: 120; height: 6; radius: 3; color: Theme.ink(0.1); anchors.verticalCenter: parent.verticalCenter
+                                            Rectangle { width: Math.max(4, parent.width * drow.modelData.share / 100); height: 6; radius: 3; color: Theme.accent } }
+                                        Txt { text: Math.round(drow.modelData.share) + "%"; width: 38; horizontalAlignment: Text.AlignRight; font.pixelSize: 13; color: Theme.sub; anchors.verticalCenter: parent.verticalCenter }
+                                    }
+                                }
+                            }
+                            Row2 { visible: (win.drain?.apps?.length ?? 0) > 0; icon: "info"; title: "An estimate"
+                                   sub: "Share of processor time while on battery" + (win.drain?.minutes ? ", over " + (win.drain.minutes >= 60 ? Math.floor(win.drain.minutes / 60) + " h " : "") + (win.drain.minutes % 60) + " min" : "") + ". The screen and Wi-Fi aren't counted." }
+                        }
+                        Group {
+                            visible: scope.page === "power"; title: "Game mode"
+                            Row2 { icon: "sports_esports"; title: "Automatic game mode"
+                                   sub: "When a game goes fullscreen: Performance, and notifications wait. All back when you stop."
+                                   Toggle { on: Ui.gameAuto; onToggled: Ui.gameAuto = !Ui.gameAuto } }
+                            Row2 { icon: GameMode.active ? "bolt" : "sports_esports"; title: GameMode.active ? "Game mode is on" : "Game mode now"
+                                   sub: GameMode.active ? (GameMode.game ? (GameMode.game.title || GameMode.game.class) : "Turned on by hand") : "Turn it on yourself, e.g. for a game in a window"
+                                   Toggle { on: GameMode.manual; onToggled: GameMode.manual = !GameMode.manual } }
+                        }
+
+                        // ------------------------------------------------ keyboard
+                        Group {
+                            visible: scope.page === "keyboard"; title: "Languages"
+                            Row2 { icon: "language"; title: Sys.keyboard.layouts.map(l => l.name).join(" · ") || Sys.layout || "—"
+                                   sub: (Sys.keyboard.switch ? "Switch with " + Sys.keyboard.switch + " · " : "") + "now: " + (Sys.layout || "—") }
+                        }
+                        Group {
+                            visible: scope.page === "keyboard"; title: "Language per app"
+                            Row2 { icon: "translate"; title: "Each app keeps its language"
+                                   sub: "Type one language in one app and another elsewhere: switching apps switches the language back"
+                                   Toggle { on: Ui.layoutPerApp; onToggled: { Ui.layoutPerApp = !Ui.layoutPerApp; Ui.save(); } } }
+                            Row2 { visible: Object.keys(Ui.appLayouts).length > 0; icon: "restart_alt"; title: "Forget what each app uses"
+                                   sub: Object.keys(Ui.appLayouts).length + " apps remembered"
+                                   Btn { text: "Forget"; onClicked: { Ui.appLayouts = ({}); Ui.save(); } } }
+                        }
+                        Group {
+                            visible: scope.page === "keyboard"; title: "Key repeat"
+                            Row2 { icon: "timer"; title: "Before a held key repeats"
+                                   Segments { options: [["200", "Short"], ["250", "Normal"], ["400", "Long"], ["600", "Longer"]]
+                                              value: String(win.hy?.["input:repeat_delay"] ?? 250); onPicked: (v) => win.hset("input:repeat_delay", Number(v)) } }
+                            Row2 { icon: "speed"; title: "Repeat speed"
+                                   Segments { options: [["20", "Slow"], ["35", "Normal"], ["50", "Fast"]]
+                                              value: String(win.hy?.["input:repeat_rate"] ?? 35); onPicked: (v) => win.hset("input:repeat_rate", Number(v)) } }
+                        }
+                        Group {
+                            visible: scope.page === "keyboard"; title: "Shortcuts"
+                            Row2 { icon: "keyboard_command_key"; title: "All keyboard shortcuts"; sub: "Tap Super for the app library · Super + / for this list"; clickable: true
+                                   onClicked: { Ui.settings = false; Ui.picker = "keys"; }
+                                   Sym { icon: "chevron_right"; size: 20; color: Theme.sub } }
+                        }
+
+                        // ------------------------------------------------ default apps
+                        Txt { visible: scope.page === "apps"; text: "Which app opens each kind of file or link."; color: Theme.sub; font.pixelSize: 13 }
+                        Group {
+                            visible: scope.page === "apps"
+                            Repeater {
+                                model: scope.page === "apps" ? win.defaults : []
+                                Row2 {
+                                    id: dr
+                                    required property var modelData
+                                    icon: modelData.icon; title: modelData.label
+                                    readonly property var cur: modelData.options.find(o => o.id === modelData.current)
+                                    sub: cur ? cur.name : modelData.current ? modelData.current.replace(/\.desktop$/, "") : "Not set"
+                                    Repeater {   // the apps that can do it: tap one to make it the default
+                                        model: dr.modelData.options.slice(0, 5)
+                                        Rectangle {
+                                            required property var modelData
+                                            readonly property bool chosen: modelData.id === dr.modelData.current
+                                            width: chip.implicitWidth + 20; height: 32; radius: 16
+                                            color: chosen ? Theme.text : cm3.containsMouse ? Theme.tileHover : Theme.ink(0.08)
+                                            Row {
+                                                id: chip; anchors.centerIn: parent; spacing: 6
+                                                IconImage { implicitSize: 16; source: Quickshell.iconPath(parent.parent.modelData.icon, "application-x-executable"); anchors.verticalCenter: parent.verticalCenter }
+                                                Txt { text: parent.parent.modelData.name; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter
+                                                      color: parent.parent.chosen ? Theme.inverse : Theme.text }
+                                            }
+                                            MouseArea { id: cm3; anchors.fill: parent; hoverEnabled: true
+                                                        onClicked: if (!parent.chosen) win.sys(["setdefault", dr.modelData.kind, parent.modelData.id]) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ------------------------------------------------ startup apps
+                        Txt { visible: scope.page === "startup"; text: "Apps that start by themselves when you log in."; color: Theme.sub; font.pixelSize: 13 }
+                        Group {
+                            visible: scope.page === "startup"
+                            Repeater {
+                                model: scope.page === "startup" ? win.startup : []
+                                Row2 {
+                                    id: sr
+                                    required property var modelData
+                                    icon: "rocket_launch"; title: modelData.name; sub: modelData.comment
+                                    Toggle { on: sr.modelData.on; onToggled: win.sys(["setautostart", sr.modelData.id, sr.modelData.on ? "off" : "on"]) }
+                                }
+                            }
+                        }
+
+                        // ------------------------------------------------ storage
+                        Group {
+                            visible: scope.page === "storage"; title: "Disk"
+                            Repeater {
+                                model: win.storage?.disks ?? []
+                                Item {
+                                    required property var modelData
+                                    width: parent.width; height: 74
+                                    Txt { x: 12; y: 8; text: (modelData.mount === "/" ? "Main disk" : modelData.mount) + " · " + win.gb(modelData.size - modelData.used) + " free of " + win.gb(modelData.size); font.pixelSize: 14 }
+                                    Rectangle { x: 12; y: 36; width: parent.width - 24; height: 14; radius: 7; color: Theme.ink(0.12)
+                                        Rectangle { width: parent.width * parent.parent.modelData.used / parent.parent.modelData.size; height: parent.height; radius: 7
+                                                    color: parent.parent.modelData.used / parent.parent.modelData.size > 0.9 ? "#ff453a" : Theme.accent } }
+                                    Txt { x: 12; y: 54; text: win.gb(modelData.used) + " used"; font.pixelSize: 12; color: Theme.sub }
+                                }
+                            }
+                            Txt { visible: !win.storage; x: 12; text: "Measuring…"; color: Theme.sub; font.pixelSize: 13; height: 36; verticalAlignment: Text.AlignVCenter }
+                        }
+                        Group {
+                            visible: scope.page === "storage"
+                            title: !win.junk ? "Clean up · looking…" : "Clean up · " + win.gb(win.junk.reduce((a, j) => a + j.bytes, 0)) + " can be freed"
+                            Repeater {
+                                model: scope.page === "storage" ? (win.junk ?? []) : []
+                                Row2 {
+                                    required property var modelData
+                                    icon: modelData.icon; title: modelData.title + (modelData.bytes > 0 ? " · " + win.gb(modelData.bytes) : "")
+                                    sub: win.cleaning === modelData.id ? (modelData.root ? "Waiting for your password…" : "Cleaning…") : modelData.sub
+                                    clickable: modelData.id === "downloads" || modelData.id === "trash"
+                                    onClicked: Quickshell.execDetached(["xdg-open", modelData.id === "trash" ? "trash:///" : Theme.home + "/Downloads"])
+                                    Btn {
+                                        readonly property var j: parent.parent.modelData
+                                        visible: j.bytes > 0 && win.cleaning !== j.id
+                                        // the Trash is deleted for good: ask twice
+                                        text: win.junkArmed === j.id ? "Delete for good?" : j.id === "downloads" ? "Move to Trash" : j.id === "trash" ? "Empty" : "Free " + win.gb(j.bytes)
+                                        danger: win.junkArmed === j.id
+                                        onClicked: {
+                                            if (j.perm && win.junkArmed !== j.id) { win.junkArmed = j.id; return; }
+                                            win.junkArmed = ""; win.cleaning = j.id;
+                                            cleanP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/cleanup.py", "clean", j.id]; cleanP.running = true;
+                                        }
+                                    }
+                                }
+                            }
+                            Txt { visible: !win.junk; x: 12; text: "Measuring…"; color: Theme.sub; font.pixelSize: 13; height: 36; verticalAlignment: Text.AlignVCenter }
+                        }
+                        Group {
+                            visible: scope.page === "storage" && !!win.storage; title: "Biggest folders in your home"
+                            Repeater {
+                                model: win.storage?.folders ?? []
+                                Row2 {
+                                    required property var modelData
+                                    icon: modelData.name.startsWith(".") ? "folder_special" : "folder"
+                                    title: modelData.name; sub: win.gb(modelData.size) + (modelData.name === ".cache" ? " · app caches, safe to clear from each app" : modelData.name === ".local" ? " · apps, games and their data" : "")
+                                    clickable: true; onClicked: Quickshell.execDetached(["xdg-open", modelData.path])
+                                    Sym { icon: "open_in_new"; size: 18; color: Theme.sub }
+                                }
+                            }
+                        }
+
+                        // ------------------------------------------------ notifications
+                        Group {
+                            visible: scope.page === "notifications"; title: "Focus · hold the Focus button in Control Center to switch"
+                            Row2 { icon: "do_not_disturb_off"; title: "Off"; sub: "Every notification pops up"; clickable: true; onClicked: Ui.setFocus("")
+                                   Sym { visible: !Ui.dnd; icon: "check"; size: 20; color: Theme.accent } }
+                            Row2 { icon: "do_not_disturb_on"; title: "Do not disturb"; sub: "Nothing pops up (urgent ones still do). Everything waits in Control Center"
+                                   clickable: true; onClicked: Ui.setFocus("dnd")
+                                   Sym { visible: Ui.dnd && (Ui.focus === "dnd" || Ui.focus === ""); icon: "check"; size: 20; color: Theme.accent } }
+                            Row2 { icon: "work"; title: "Work"; sub: "Only the apps you allow below pop up"; clickable: true; onClicked: Ui.setFocus("work")
+                                   Sym { visible: Ui.focus === "work"; icon: "check"; size: 20; color: Theme.accent } }
+                            Row2 { icon: "bedtime"; title: "Sleep"; sub: "Night light on; only the apps you allow below pop up"; clickable: true; onClicked: Ui.setFocus("sleep")
+                                   Sym { visible: Ui.focus === "sleep"; icon: "check"; size: 20; color: Theme.accent } }
+                            Row2 { icon: "schedule"; title: "Sleep by itself at night"
+                                   sub: Ui.sleepAuto.on ? "From " + Ui.sleepAuto.from + ":00 to " + Ui.sleepAuto.to + ":00" : "Off"
+                                   Segments { visible: Ui.sleepAuto.on; options: [["22", "22:00"], ["23", "23:00"], ["0", "0:00"], ["1", "1:00"]]
+                                              value: String(Ui.sleepAuto.from); onPicked: (v) => { Ui.sleepAuto = Object.assign({}, Ui.sleepAuto, { from: Number(v) }); Ui.save(); } }
+                                   Segments { visible: Ui.sleepAuto.on; options: [["6", "6:00"], ["7", "7:00"], ["8", "8:00"], ["9", "9:00"]]
+                                              value: String(Ui.sleepAuto.to); onPicked: (v) => { Ui.sleepAuto = Object.assign({}, Ui.sleepAuto, { to: Number(v) }); Ui.save(); } }
+                                   Toggle { on: Ui.sleepAuto.on; onToggled: { Ui.sleepAuto = Object.assign({}, Ui.sleepAuto, { on: !Ui.sleepAuto.on }); Ui.save(); } } }
+                        }
+                        Group {
+                            visible: scope.page === "notifications"; title: "History"
+                            Row2 { icon: "history"; title: "Keep notifications after a restart"; sub: "For a week, in Control Center (saved only on this laptop)"
+                                   Toggle { on: Ui.notifHistory; onToggled: { Ui.notifHistory = !Ui.notifHistory; Ui.save(); } } }
+                        }
+                        Group {
+                            visible: scope.page === "notifications"
+                            title: Ui.notifApps.length ? "Apps · show, quietly (kept without a pop-up) or off" : "Apps"
+                            Repeater {
+                                model: scope.page === "notifications" ? Ui.notifApps.slice().sort((a, b) => a.localeCompare(b)) : []
+                                Row2 {
+                                    required property var modelData
+                                    icon: "apps"; title: modelData
+                                    sub: ["work", "sleep"].filter(m => (Ui.focusAllow[m] ?? []).includes(modelData)).map(m => m === "work" ? "Allowed in Work" : "Allowed in Sleep").join(" · ")
+                                    Chip { text: "Work"; on: (Ui.focusAllow.work ?? []).includes(parent.parent.modelData)
+                                           onClicked: Ui.setFocusAllow("work", parent.parent.modelData, !on) }
+                                    Chip { text: "Sleep"; on: (Ui.focusAllow.sleep ?? []).includes(parent.parent.modelData)
+                                           onClicked: Ui.setFocusAllow("sleep", parent.parent.modelData, !on) }
+                                    Segments { options: [["show", "Show"], ["quiet", "Quietly"], ["off", "Off"]]
+                                               value: Ui.notifRules[parent.parent.modelData] ?? "show"; onPicked: (v) => Ui.setNotifRule(parent.parent.modelData, v) }
+                                }
+                            }
+                            Txt { visible: !Ui.notifApps.length; x: 12; height: 40; verticalAlignment: Text.AlignVCenter; color: Theme.sub; font.pixelSize: 13
+                                  text: "Apps show up here after their first notification" }
+                        }
+
+                        // ------------------------------------------------ mouse & touchpad
+                        Group {
+                            visible: scope.page === "mouse"; title: "Mouse"
+                            Row2 { icon: "speed"; title: "Pointer speed"
+                                   Segments { options: [["-0.5", "Slower"], ["-0.25", "Slow"], ["0", "Normal"], ["0.25", "Fast"], ["0.5", "Faster"]]
+                                              value: String(win.hy?.["input:sensitivity"] ?? 0); onPicked: (v) => win.hset("input:sensitivity", Number(v)) } }
+                            Row2 { icon: "trending_up"; title: "Pointer acceleration"; sub: "Faster movements go further. Off: the same distance at any speed"
+                                   Toggle { on: (win.hy?.["input:accel_profile"] ?? "flat") !== "flat"
+                                            onToggled: win.hset("input:accel_profile", (win.hy?.["input:accel_profile"] ?? "flat") === "flat" ? "adaptive" : "flat") } }
+                            Row2 { icon: "swap_vert"; title: "Natural scrolling"; sub: "The content moves with the wheel, like on a phone"
+                                   Toggle { on: !!win.hy?.["input:natural_scroll"]; onToggled: win.hset("input:natural_scroll", !win.hy?.["input:natural_scroll"]) } }
+                            Row2 { icon: "mouse"; title: "Scroll speed"
+                                   Segments { options: [["0.5", "Slow"], ["1", "Normal"], ["1.5", "Fast"], ["2", "Faster"]]
+                                              value: String(win.hy?.["input:scroll_factor"] ?? 1); onPicked: (v) => win.hset("input:scroll_factor", Number(v)) } }
+                            Row2 { icon: "front_hand"; title: "Left-handed"; sub: "Swaps the left and right buttons"
+                                   Toggle { on: !!win.hy?.["input:left_handed"]; onToggled: win.hset("input:left_handed", !win.hy?.["input:left_handed"]) } }
+                        }
+                        Group {
+                            visible: scope.page === "mouse"; title: "Touchpad"
+                            Row2 { icon: "touch_app"; title: "Tap to click"
+                                   Toggle { on: !!win.hy?.["input:touchpad:tap-to-click"]; onToggled: win.hset("input:touchpad:tap-to-click", !win.hy?.["input:touchpad:tap-to-click"]) } }
+                            Row2 { icon: "swap_vert"; title: "Natural scrolling"
+                                   Toggle { on: !!win.hy?.["input:touchpad:natural_scroll"]; onToggled: win.hset("input:touchpad:natural_scroll", !win.hy?.["input:touchpad:natural_scroll"]) } }
+                            Row2 { icon: "ads_click"; title: "Two-finger click is right-click"
+                                   Toggle { on: !!win.hy?.["input:touchpad:clickfinger_behavior"]; onToggled: win.hset("input:touchpad:clickfinger_behavior", !win.hy?.["input:touchpad:clickfinger_behavior"]) } }
+                            Row2 { icon: "keyboard_hide"; title: "Ignore the touchpad while typing"
+                                   Toggle { on: !!win.hy?.["input:touchpad:disable_while_typing"]; onToggled: win.hset("input:touchpad:disable_while_typing", !win.hy?.["input:touchpad:disable_while_typing"]) } }
+                            Row2 { icon: "swipe_vertical"; title: "Scroll speed"
+                                   Segments { options: [["0.4", "Slow"], ["0.7", "Normal"], ["1", "Fast"], ["1.4", "Faster"]]
+                                              value: String(win.hy?.["input:touchpad:scroll_factor"] ?? 0.7); onPicked: (v) => win.hset("input:touchpad:scroll_factor", Number(v)) } }
+                        }
+
+                        // ------------------------------------------------ accessibility
+                        Group {
+                            visible: scope.page === "access"; title: "Seeing"
+                            Row2 { icon: "format_size"; title: "Text size in apps"
+                                   Segments { options: [["1", "Normal"], ["1.15", "Large"], ["1.3", "Larger"]]
+                                              value: String(Ui.textScale); onPicked: (v) => { Ui.textScale = Number(v); Ui.save();
+                                                  Quickshell.execDetached(["sh", Quickshell.shellDir + "/scripts/appearance.sh", "text", v]); } } }
+                            Row2 { icon: "zoom_in"; title: "Zoom"; sub: "Magnifies the screen around the pointer"
+                                   Segments { options: [["1", "Off"], ["1.5", "1.5×"], ["2", "2×"], ["3", "3×"]]
+                                              value: String(win.hy?.["cursor:zoom_factor"] ?? 1); onPicked: (v) => win.hset("cursor:zoom_factor", Number(v)) } }
+                            Row2 { icon: "arrow_selector_tool"; title: "Bigger pointer"
+                                   Toggle { on: Ui.cursorSize > 24; onToggled: Ui.setCursor(Ui.cursor, Ui.cursorSize > 24 ? 24 : 32) } }
+                            Row2 { icon: "filter_b_and_w"; title: "Colour filter"
+                                   readonly property string sh: win.hy?.["decoration:screen_shader"] ?? ""
+                                   Segments { options: [["", "None"], ["grayscale", "Grey"], ["invert", "Invert"], ["deutan", "Red-green"], ["protan", "Red-weak"], ["tritan", "Blue-yellow"]]
+                                              value: (parent.parent.sh.match(/shaders\/(\w+)\.frag/) ?? ["", ""])[1]
+                                              onPicked: (v) => win.hset("decoration:screen_shader", v ? Theme.home + "/.config/quickshell/daimler/hypr/shaders/" + v + ".frag" : "") } }
+                        }
+                        Group {
+                            visible: scope.page === "access"; title: "Motion"
+                            Row2 { icon: "animation"; title: "Reduce motion"; sub: "Panels and the island settle quickly, without bouncing"
+                                   Toggle { on: Ui.reduceMotion; onToggled: { Ui.reduceMotion = !Ui.reduceMotion; Ui.save(); } } }
+                            Row2 { icon: "slide_library"; title: "Window animations"
+                                   Toggle { on: win.hy?.["animations:enabled"] ?? true; onToggled: win.hset("animations:enabled", !(win.hy?.["animations:enabled"] ?? true)) } }
+                        }
+
+                        // ------------------------------------------------ date & time
+                        Group {
+                            visible: scope.page === "time"; title: "Date & time"
+                            Row2 { icon: "update"; title: "Set the time automatically"; sub: win.tinfo ? (win.tinfo.synced ? "In sync with the internet's clock" : "Not in sync yet") : ""
+                                   Toggle { on: !!win.tinfo?.ntp; onToggled: win.sys2(["python3", "-I", Quickshell.shellDir + "/scripts/sysset.py", "set-ntp", win.tinfo?.ntp ? "off" : "on"]) } }
+                            Row2 { icon: "schedule"; title: "24-hour clock"; sub: Qt.formatTime(new Date(), Ui.timeFmt)
+                                   Toggle { on: Ui.clock24; onToggled: { Ui.clock24 = !Ui.clock24; Ui.save(); } } }
+                            Row2 { icon: "public"; title: "Time zone · " + (win.tinfo?.zone ?? "…").replace(/_/g, " "); sub: win.sysMsg || "Type a city below to change it (asks for your password)" }
+                            Rectangle {
+                                x: 12; width: parent.width - 24; height: 36; radius: 12
+                                color: Theme.tile; border.width: zq.activeFocus ? 1.5 : 0; border.color: Theme.accent
+                                TextInput { id: zq; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter
+                                            color: Theme.text; font.family: Theme.font; font.pixelSize: 13; clip: true; selectByMouse: true
+                                            onTextChanged: win.zoneQuery = text
+                                            Txt { visible: !zq.text; text: "City, e.g. Tbilisi, London, New York"; color: Theme.sub; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter } }
+                            }
+                            Repeater {
+                                model: scope.page === "time" && win.zoneQuery.length >= 2 && win.tinfo
+                                       ? win.tinfo.zones.filter(z => z.toLowerCase().replace(/_/g, " ").includes(win.zoneQuery.toLowerCase())).slice(0, 8) : []
+                                Row2 {
+                                    required property var modelData
+                                    icon: "location_on"; title: modelData.replace(/_/g, " ")
+                                    clickable: true
+                                    onClicked: { win.zoneQuery = ""; zq.text = ""; win.sys2(["python3", "-I", Quickshell.shellDir + "/scripts/sysset.py", "set-zone", modelData]); }
+                                }
+                            }
+                        }
+
+                        // ------------------------------------------------ privacy & security
+                        Group {
+                            visible: scope.page === "privacy"
+                            title: Privacy.history.length ? "Camera and microphone · this week" : "Camera and microphone"
+                            Repeater {
+                                model: scope.page === "privacy" ? Privacy.history.slice(0, 25) : []
+                                Row2 {
+                                    required property var modelData
+                                    icon: modelData.what === "cam" ? "videocam" : "mic"
+                                    title: modelData.app + " used the " + (modelData.what === "cam" ? "camera" : "microphone")
+                                    sub: new Date(modelData.t).toLocaleString(Qt.locale(), "ddd d MMM, ") + Qt.formatTime(new Date(modelData.t), Ui.timeFmt)
+                                }
+                            }
+                            Row2 { visible: !Privacy.history.length; icon: "verified_user"; title: "Nothing has used them yet"; sub: "Every app that turns on the camera or the microphone is listed here (kept on this laptop)" }
+                            Row2 { visible: Privacy.history.length > 0; icon: "delete_sweep"; title: "Clear this list"
+                                   Btn { text: "Clear"; onClicked: Privacy.clearHistory() } }
+                        }
+                        Group {
+                            visible: scope.page === "privacy"; title: "Security"
+                            Row2 { icon: win.sec?.firewall ? "security" : "gpp_bad"; title: "Firewall · " + (win.sec?.firewall ? "on" : "off")
+                                   sub: win.sysMsg || (win.sec?.firewall ? "Other computers can't connect to this one unless an app asks for it" : "Turn it on, especially on public Wi-Fi (asks for your password)")
+                                   Toggle { visible: !!win.sec?.ufw; on: !!win.sec?.firewall
+                                            onToggled: win.sys2(["pkexec", "ufw", win.sec?.firewall ? "disable" : "enable"]) } }
+                            Row2 { icon: win.sec?.encrypted ? "lock" : "lock_open"; title: "Disk encryption · " + (win.sec?.encrypted ? "on" : "off")
+                                   sub: win.sec?.encrypted ? "Your files can't be read without your password, even if the disk is taken out"
+                                                           : "Anyone who takes the disk out can read your files. It can only be turned on when installing the system" }
+                        }
+                        Group {
+                            visible: scope.page === "privacy"; title: "When you step away"
+                            Row2 { icon: "lock_clock"; title: "Lock the screen after"
+                                   Segments { options: [["2", "2 min"], ["5", "5 min"], ["10", "10 min"], ["15", "15 min"], ["0", "Never"]]
+                                              value: String(win.sec?.lockAfter >= 100000 ? 0 : win.sec?.lockAfter ?? 5)
+                                              onPicked: (v) => win.sys2(["python3", "-I", Quickshell.shellDir + "/scripts/sysset.py", "idle", "lock", v]) } }
+                            Row2 { icon: "monitor"; title: "Turn the screen off after"
+                                   Segments { options: [["5", "5 min"], ["10", "10 min"], ["20", "20 min"], ["0", "Never"]]
+                                              value: String(win.sec?.screenOff >= 100000 ? 0 : win.sec?.screenOff ?? 10)
+                                              onPicked: (v) => win.sys2(["python3", "-I", Quickshell.shellDir + "/scripts/sysset.py", "idle", "screen", v]) } }
+                            Row2 { icon: "bedtime"; title: "Sleep after"
+                                   Segments { options: [["15", "15 min"], ["30", "30 min"], ["60", "1 hour"], ["0", "Never"]]
+                                              value: String(win.sec?.sleepAfter >= 100000 ? 0 : win.sec?.sleepAfter ?? 15)
+                                              onPicked: (v) => win.sys2(["python3", "-I", Quickshell.shellDir + "/scripts/sysset.py", "idle", "sleep", v]) } }
+                        }
+                        Group {
+                            visible: scope.page === "privacy"; title: "History"
+                            Row2 { icon: "content_paste"; title: "Clipboard history"; sub: "What you copied, kept for the island's Clipboard tab"
+                                   Btn { text: "Clear"; onClicked: { Quickshell.execDetached(["cliphist", "wipe"]); Shelf.loadClips(); } } }
+                            Row2 { icon: "history"; title: "Recently opened files"; sub: "The list apps show under Recent"
+                                   Btn { text: "Clear"; onClicked: Quickshell.execDetached(["sh", "-c", "printf '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n<xbel version=\"1.0\"/>\\n' > \"$HOME/.local/share/recently-used.xbel\""]) } }
+                            Row2 { icon: "forum"; title: "Atlas chat history"; sub: Atlas.chat.length + " messages"
+                                   Btn { text: "Clear"; danger: true; enabled: Atlas.chat.length > 0; onClicked: Atlas.clearChat() } }
+                        }
+
+                        // ------------------------------------------------ printers
+                        Group {
+                            visible: scope.page === "printers"; title: "Printers"
+                            Row2 { visible: !!win.prn && !win.prn.cups; icon: "print_disabled"; title: "Printing isn't installed"
+                                   sub: win.sysMsg || "Adds the printing system; printers on your Wi-Fi then appear by themselves (asks for your password)"
+                                   Btn { text: sysP.running ? "Installing…" : "Install"
+                                         onClicked: if (!sysP.running) win.sys2(["pkexec", "sh", "-c", "pacman -S --needed --noconfirm cups cups-pdf system-config-printer && systemctl enable --now cups.socket && (systemctl enable --now avahi-daemon 2>/dev/null; true)"]) } }
+                            Repeater {
+                                model: scope.page === "printers" ? (win.prn?.printers ?? []) : []
+                                Row2 {
+                                    required property var modelData
+                                    icon: modelData.default ? "print_connect" : "print"
+                                    title: modelData.name.replace(/_/g, " ") + (modelData.default ? " · default" : "")
+                                    sub: modelData.state
+                                    Btn { text: "Test page"; onClicked: Quickshell.execDetached(["lp", "-d", parent.parent.modelData.name, "/usr/share/cups/data/testprint"]) }
+                                    Btn { visible: !parent.parent.modelData.default; text: "Make default"
+                                          onClicked: { Quickshell.execDetached(["lpoptions", "-d", parent.parent.modelData.name]); prnT.restart(); } }
+                                }
+                            }
+                            Timer { id: prnT; interval: 800; onTriggered: prnP.running = true }
+                            Row2 { visible: !!win.prn?.cups && !(win.prn?.printers ?? []).length; icon: "search"; title: "No printers found"
+                                   sub: "Turn the printer on and connect it to the same Wi-Fi, or plug it in with USB" }
+                            Row2 { visible: !!win.prn?.cups; icon: "add"; title: "Add a printer"; sub: "For printers that don't show up by themselves"
+                                   Btn { text: "Add…"; onClicked: Quickshell.execDetached(["system-config-printer"]) } }
+                        }
+
+                        // ------------------------------------------------ health
+                        Group {
+                            visible: scope.page === "health"; title: "Disks"
+                            Repeater {
+                                model: scope.page === "health" ? (Health.data?.disks ?? []) : []
+                                Row2 {
+                                    required property var modelData
+                                    icon: modelData.warn ? "warning" : "hard_drive"
+                                    title: modelData.model + " · " + (modelData.warn ? "needs attention" : "healthy")
+                                    sub: modelData.health + "% life left · " + (modelData.errors ? modelData.errors + " read errors · " : "no errors · ")
+                                         + modelData.temp + " °C · used " + Math.round(modelData.hours / 24) + " days in total"
+                                }
+                            }
+                            Txt { visible: !Health.data; x: 12; text: "Checking…"; color: Theme.sub; font.pixelSize: 13; height: 36; verticalAlignment: Text.AlignVCenter }
+                        }
+                        Group {
+                            visible: scope.page === "health" && !!Health.data; title: "Battery and temperatures"
+                            Row2 { icon: (Health.data?.battery?.health ?? 100) < 60 ? "battery_alert" : "battery_full"
+                                   title: Health.data?.battery ? "Battery holds " + Health.data.battery.health + "% of its original charge" : "No battery"
+                                   sub: (Health.data?.battery?.health ?? 100) >= 80 ? "Healthy" + (Health.data?.battery?.cycles ? " · " + Health.data.battery.cycles + " charge cycles" : "")
+                                        : "Worn: it lasts less than it used to. Keeping it between 20 and 80% slows this down" }
+                            Row2 { icon: "device_thermostat"
+                                   readonly property var t: Health.data?.temps ?? ({})
+                                   title: "Processor " + (t.cpu ?? "–") + " °C" + (t.gpu !== undefined ? " · graphics " + t.gpu + " °C" : "") + (t.nvidia !== undefined ? " · NVIDIA " + t.nvidia + " °C" : "")
+                                   sub: (t.cpu ?? 0) >= 90 ? "Hot. Check the vents aren't blocked" : (t.cpu ?? 0) >= 75 ? "Warm: something is working hard" : "Cool" }
+                        }
+                        Group {
+                            visible: scope.page === "health" && !!Health.data
+                            title: (Health.data?.crashes ?? []).length ? "Apps that crashed this week" : "Apps that crashed this week · none"
+                            Repeater {
+                                model: scope.page === "health" ? (Health.data?.crashes ?? []) : []
+                                Row2 {
+                                    required property var modelData
+                                    icon: modelData.day >= 3 ? "warning" : "bug_report"
+                                    title: modelData.app + " · " + modelData.count + (modelData.count === 1 ? " time" : " times")
+                                    sub: "Last: " + new Date(modelData.last * 1000).toLocaleString(Qt.locale(), "ddd d MMM, HH:mm") + (modelData.day >= 3 ? " · keeps crashing today" : "")
+                                }
+                            }
+                        }
+
+                        // ------------------------------------------------ backups
+                        Group {
+                            visible: scope.page === "backups"; title: "Time Machine"
+                            Row2 { icon: "history"; title: "Your files, every hour"
+                                   sub: !win.tmS ? "Looking…" : win.tmS.home.count + " snapshots of your home folder, back to " + win.tmS.home.oldest
+                                        + " · kept " + win.tmS.home.hourly + " hours, " + win.tmS.home.daily + " days, " + win.tmS.home.weekly + " weeks"
+                                   Btn { text: "Deleted files"; onClicked: { Ui.settings = false; Ui.versionsOf = Theme.home + "/Downloads"; } }
+                                   Btn { text: "Browse home"; onClicked: { Ui.settings = false; Ui.versionsOf = Theme.home; } } }
+                            Row2 { icon: "ads_click"; title: "Earlier versions of any file"
+                                   sub: "Right-click it in Dolphin › Earlier versions, or press Earlier versions in Quick Look (Space on a file)" }
+                        }
+                        Group {
+                            visible: scope.page === "backups"; title: "System updates"
+                            Row2 { icon: "system_update_alt"
+                                   title: !win.upd ? "Looking…" : win.upd.none ? "No update to undo" : "Last update · " + win.upd.when
+                                   sub: win.updMsg || (!win.upd || win.upd.none ? "" :
+                                        win.upd.upgraded.slice(0, 6).map(p => p.name + " " + p.old.replace(/-\d+$/, "") + " → " + p.new.replace(/-\d+$/, "")).join(", ")
+                                        + (win.upd.upgraded.length > 6 ? " and " + (win.upd.upgraded.length - 6) + " more" : "")
+                                        + (win.upd.missing.length ? " · " + win.upd.missing.length + " can't go back (old version no longer saved)" : "")
+                                        + (win.upd.core.length ? " · includes system parts (" + win.upd.core.join(", ") + "): restart after undoing" : ""))
+                                   Btn { visible: !!win.upd && !win.upd.none && win.upd.files.length > 0 && !undoP.running
+                                         text: win.updArmed ? "Undo it — sure?" : "Undo update"; danger: win.updArmed
+                                         onClicked: {
+                                             if (!win.updArmed) { win.updArmed = true; return; }
+                                             undoP.command = ["pkexec", Quickshell.shellDir + "/scripts/tm-root.sh", "undo", ...win.upd.files]; undoP.running = true;
+                                         } } }
+                            Row2 { icon: "restart_alt"; title: "If the laptop won't start after an update"
+                                   sub: "In the boot menu, pick “Snapshots” and start the one from before the update. Every update saves one (" + (win.tmS?.root.count ?? "…") + " kept)" }
+                        }
+                        Group {
+                            visible: scope.page === "backups"; title: "Your desktop"
+                            Row2 { icon: "settings_backup_restore"; title: "Back up the desktop"
+                                   sub: "Daimler, its settings, Hyprland's settings and Atlas. Restoring saves the current state first, so it can be undone too."
+                                   Btn { text: bkSaveP.running ? "Saving…" : "Back up now"; onClicked: if (!bkSaveP.running) bkSaveP.running = true } }
+                        }
+                        Group {
+                            visible: scope.page === "backups"; title: win.backups.length + " saved · the newest 20 are kept"
+                            Repeater {
+                                model: scope.page === "backups" ? win.backups : []
+                                Row2 {
+                                    required property var modelData
+                                    required property int index
+                                    icon: index === 0 ? "history" : "schedule"
+                                    title: modelData.note.charAt(0).toUpperCase() + modelData.note.slice(1)
+                                    sub: modelData.date + " · " + modelData.size
+                                    Btn {
+                                        text: win.bkArmed === parent.parent.modelData.file ? "Restore — sure?" : "Restore"
+                                        danger: win.bkArmed === parent.parent.modelData.file
+                                        onClicked: {
+                                            const f = parent.parent.modelData.file;
+                                            if (win.bkArmed !== f) { win.bkArmed = f; return; }
+                                            Quickshell.execDetached(["setsid", Theme.home + "/.local/bin/desktop-snapshot", "restore", f]);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ------------------------------------------------ about
+                        Group {
+                            visible: scope.page === "about"
+                            Row2 { icon: "laptop"; title: win.about.model || "This computer"; sub: win.about.host ?? "" }
+                            Row2 { icon: "deployed_code"; title: win.about.os ?? ""; sub: "Linux " + (win.about.kernel ?? "") + " · Hyprland " + (win.about.hyprland ?? "") }
+                            Row2 { icon: "memory"; title: win.about.cpu ?? ""; sub: (win.about.gpus ?? []).join(" · ") }
+                            Row2 { icon: "memory_alt"; title: win.gb(win.about.memory ?? 0) + " memory"; sub: "Storage: " + win.gb(win.about.disk?.[1] ?? 0) + " (" + win.gb((win.about.disk?.[1] ?? 0) - (win.about.disk?.[0] ?? 0)) + " free)" }
+                            Row2 { icon: "auto_awesome"; title: "Daimler desktop"; sub: "Version " + (win.about.daimler ?? "") + " · up " + Math.floor((win.about.uptime ?? 0) / 3600) + " h " + Math.floor((win.about.uptime ?? 0) % 3600 / 60) + " min" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

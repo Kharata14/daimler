@@ -1,0 +1,10 @@
+[SddmGreeterTheme]
+Name=Daimler
+Description=The Daimler desktop's login screen
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=daimler
+Theme-API=2.0
+QtVersion=6

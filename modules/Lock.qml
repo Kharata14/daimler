@@ -1,0 +1,185 @@
+import QtQuick
+import QtQuick.Effects
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Io
+import Quickshell.Services.Pam
+import qs
+import qs.services
+import qs.components
+
+// The lock screen (Super+L, idle, lid). Uses the Wayland session-lock protocol: if this shell ever
+// crashed while locked, Hyprland keeps the session locked (it does not fall open).
+Scope {
+
+    component DTxt: Txt { color: "#ffffff" }   // the island / lock screen stay dark in light mode too
+    component DSym: Sym { color: "#ffffff" }
+    id: root
+    property string pw: ""
+    property bool checking: false
+    property bool failed: false
+    property bool leaving: false
+    signal shake()
+
+    function tryUnlock() {
+        if (!pw || checking) return;
+        checking = true; failed = false;
+        pam.start();
+    }
+    PamContext {
+        id: pam
+        onPamMessage: { if (responseRequired) respond(root.pw); }
+        onCompleted: (result) => {
+            root.checking = false;
+            if (result === PamResult.Success) { root.leaving = true; leaveTimer.start(); }
+            else { root.pw = ""; root.failed = true; root.shake(); }
+        }
+    }
+    Timer { id: leaveTimer; interval: 450; onTriggered: { Ui.locked = false; root.leaving = false; root.pw = ""; root.failed = false; } }
+    Connections { target: Ui; function onLockedChanged() {
+        if (Ui.locked) { Ui.closeAll(); root.pw = ""; root.failed = false; root.leaving = false; }
+        Quickshell.execDetached(Ui.locked ? ["touch", root.flag] : ["rm", "-f", root.flag]);
+    } }
+    // Remember "locked" across a crash: if the shell dies while locked, Hyprland keeps the session
+    // locked, the watchdog restarts the shell, and this file makes it lock again straight away, so
+    // you just type your password instead of needing a text console. It lives in /run (gone on
+    // reboot/logout), so it can never lock you out of a fresh login.
+    readonly property string flag: Quickshell.env("XDG_RUNTIME_DIR") + (Theme.test ? "/daimler-locked-test" : "/daimler-locked")
+    FileView { path: root.flag; onLoaded: Ui.locked = true }
+
+    WlSessionLock {
+        locked: Ui.locked
+        WlSessionLockSurface {
+            id: surf
+            color: "black"
+
+            Image {
+                id: wall
+                anchors.fill: parent
+                source: Theme.wallpaper && width > 0 ? "file://" + Theme.wallpaper : ""
+                fillMode: Image.PreserveAspectCrop
+                sourceSize: Qt.size(width, height)   // it's blurred: the screen's size is plenty
+                asynchronous: true
+                cache: false
+                visible: false
+            }
+            MultiEffect {
+                anchors.fill: parent
+                source: wall
+                blurEnabled: true; blur: 1.0; blurMax: 64
+                brightness: -0.18; saturation: 0.15
+                opacity: root.leaving ? 0 : 1
+                Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+            }
+
+            Item {
+                id: content
+                anchors.fill: parent
+                opacity: root.leaving ? 0 : 1
+                scale: root.leaving ? 1.06 : 1
+                Behavior on opacity { NumberAnimation { duration: 320 } }
+                Behavior on scale { SoftSpr {} }
+                transform: Translate { y: root.leaving ? -30 : 0; Behavior on y { SoftSpr {} } }
+
+                Column {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: parent.height * 0.16
+                    spacing: 4
+                    DTxt { id: date; anchors.horizontalCenter: parent.horizontalCenter; font.pixelSize: 22; font.weight: Font.Medium; color: Qt.rgba(1, 1, 1, 0.85) }
+                    DTxt { id: time; anchors.horizontalCenter: parent.horizontalCenter; font.pixelSize: 132; font.weight: Font.DemiBold; font.letterSpacing: -4 }
+                    Timer { running: Ui.locked; repeat: true; interval: 1000; triggeredOnStart: true
+                        onTriggered: { const d = new Date(); time.text = Qt.formatTime(d, Ui.timeFmt); date.text = Qt.formatDate(d, "dddd, d MMMM"); } }
+                }
+
+                // your day at a glance: weather, the next reminder, what came in, your phone
+                Row {
+                    id: glance
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: parent.height * 0.16 + 196
+                    spacing: 10
+                    readonly property var w: Weather.now
+                    Connections { target: Ui; function onLockedChanged() { if (Ui.locked) Weather.refresh(); } }
+                    Component.onCompleted: if (Ui.locked) Weather.refresh()
+                    component Chip: Glass {
+                        dark: true
+                        property string icon; property string text; property color tint: "#ffffff"
+                        width: chipRow.implicitWidth + 28; height: 36; radius: 18
+                        visible: text !== ""
+                        Row { id: chipRow; anchors.centerIn: parent; spacing: 7
+                            DSym { icon: parent.parent.icon; size: 17; fill: true; color: parent.parent.tint; anchors.verticalCenter: parent.verticalCenter }
+                            DTxt { text: parent.parent.text; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter } }
+                    }
+                    Chip { icon: glance.w.icon ?? "partly_cloudy_day"; tint: "#ffd60a"; text: glance.w.temp !== undefined ? glance.w.temp + "° · " + (glance.w.desc ?? "") : "" }
+                    Chip { icon: "alarm"; tint: "#ff9f0a"; text: Atlas.nextMinutes > 0 ? "Reminder in " + (Atlas.nextMinutes >= 60 ? Math.round(Atlas.nextMinutes / 60) + " h" : Atlas.nextMinutes + " min") : "" }
+                    Chip { icon: "notifications"; text: Notifs.list.length ? Notifs.list.length + (Notifs.list.length === 1 ? " notification" : " notifications") : "" }
+                    Chip { icon: "smartphone"; text: Phone.near ? (Phone.unread ? Phone.unread + " from phone · " : "") + (Phone.info.battery >= 0 ? Phone.info.battery + "%" : "nearby") : "" }
+                }
+
+                Glass {
+                    dark: true
+                    id: capsule
+                    width: 320; height: 54; radius: 27
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: parent.height * 0.68
+                    border.width: root.failed ? 1.5 : 0               // red ring after a wrong password
+                    border.color: "#ff6b6b"
+                    transform: Translate { id: sx }
+                    Connections { target: root; function onShake() { shakeAnim.restart(); } }
+                    SequentialAnimation {
+                        id: shakeAnim
+                        NumberAnimation { target: sx; property: "x"; to: -16; duration: 55 }
+                        NumberAnimation { target: sx; property: "x"; to: 14; duration: 65 }
+                        NumberAnimation { target: sx; property: "x"; to: -9; duration: 65 }
+                        SpringAnimation { target: sx; property: "x"; to: 0; spring: 4; damping: 0.22 }
+                    }
+                    TextInput {
+                        id: input
+                        anchors.fill: parent
+                        opacity: 0          // the dots below show what's typed
+                        focus: true
+                        text: root.pw
+                        onTextChanged: if (text !== root.pw) root.pw = text
+                        echoMode: TextInput.Password
+                        enabled: !root.checking && !root.leaving
+                        Keys.onReturnPressed: root.tryUnlock()
+                        Keys.onEnterPressed: root.tryUnlock()
+                        Keys.onEscapePressed: root.pw = ""
+                        Component.onCompleted: forceActiveFocus()
+                        Connections { target: Ui; function onRefocusLock() { input.forceActiveFocus(); } }
+                    }
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 9
+                        visible: root.pw.length > 0
+                        Repeater {
+                            model: Math.min(root.pw.length, 20)
+                            Rectangle {
+                                width: 10; height: 10; radius: 5; color: "#ffffff"
+                                scale: 0
+                                Component.onCompleted: scale = 1
+                                Behavior on scale { Spr {} }
+                            }
+                        }
+                    }
+                    DTxt {
+                        visible: root.pw.length === 0
+                        anchors.centerIn: parent
+                        text: root.checking ? "Checking…" : root.failed ? "Wrong password, try again" : "Enter password"
+                        color: root.failed ? "#ff9a9a" : Qt.rgba(1, 1, 1, 0.66)
+                        font.pixelSize: 15
+                    }
+                    MouseArea { anchors.fill: parent; onClicked: input.forceActiveFocus() }
+                }
+
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: 36
+                    spacing: 8
+                    visible: Sys.hasBattery
+                    DSym { icon: Sys.charging ? "battery_charging_full" : "battery_full"; size: 18; color: Qt.rgba(1, 1, 1, 0.66) }
+                    DTxt { text: Math.round(Sys.battery * 100) + "%"; color: Qt.rgba(1, 1, 1, 0.66) }
+                }
+            }
+        }
+    }
+}
