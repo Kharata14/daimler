@@ -105,6 +105,8 @@ def shot_loop():
     date only changes when something is added), then copy the new picture."""
     seen = {}
     first = True
+    retry_at, fails = 0.0, 0   # the phone won't share its files: back off instead of trying (and KDE Connect
+                               # announcing "Failed to mount filesystem") every few seconds
     while True:
         time.sleep(4 if first else 12)
         s = state.get("s") or {}
@@ -113,13 +115,22 @@ def shot_loop():
             continue
         if os.path.exists(LOCKED):   # nobody at the laptop: leave the phone alone (checks resume on unlock)
             continue
+        if time.time() < retry_at:
+            continue
         sftp = f"{ROOT}{dev}/sftp"
         try:
             c = Gio.bus_get_sync(Gio.BusType.SESSION)
-            c.call_sync(SVC, sftp, "org.kde.kdeconnect.device.sftp", "mountAndWait", None, None, Gio.DBusCallFlags.NONE, 15000, None)
-            mp = c.call_sync(SVC, sftp, "org.kde.kdeconnect.device.sftp", "mountPoint", None, None, Gio.DBusCallFlags.NONE, 4000, None).unpack()[0]
-        except GLib.Error:
+            def sf(method, timeout=4000):
+                return c.call_sync(SVC, sftp, "org.kde.kdeconnect.device.sftp", method, None, None,
+                                   Gio.DBusCallFlags.NONE, timeout, None).unpack()[0]
+            if not sf("isMounted") and not sf("mountAndWait", 15000):
+                raise RuntimeError("not mounted")
+            mp = sf("mountPoint")
+        except (GLib.Error, RuntimeError):
+            fails += 1
+            retry_at = time.time() + min(7200, 600 * 2 ** (fails - 1))   # 10 min, 20, 40, 80, then every 2 h
             continue
+        fails, retry_at = 0, 0.0
         for sub in ("DCIM/Screenshots", "Pictures/Screenshots"):
             d = os.path.join(mp, "storage/emulated/0", sub)
             try:
