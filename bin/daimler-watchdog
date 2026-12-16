@@ -10,8 +10,14 @@ LOG="${XDG_STATE_HOME:-$HOME/.local/state}/daimler-watchdog.log"
 rm -f "$STOP"
 deaths=()
 alive() { pgrep -f "qs -c daimler$" >/dev/null || pgrep -f "quickshell -c daimler$" >/dev/null; }
-# its bar is actually on screen (not just the process sitting there with a broken config)
-showing() { hyprctl layers 2>/dev/null | grep -q "namespace: daimler-top"; }
+# its bar is actually on screen (not just the process sitting there with a broken config).
+# While the screen is locked the bar is hidden on purpose: then it's enough that Daimler loaded and
+# answers (restarting it would kill the lock screen)
+LOCKED="${XDG_RUNTIME_DIR:-/tmp}/daimler-locked"
+showing() {
+  hyprctl layers 2>/dev/null | grep -q "namespace: daimler-top" && return 0
+  [[ -e "$LOCKED" ]] && timeout 4 qs -c daimler ipc show 2>/dev/null | grep -q "^target lock"
+}
 Q="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell"
 DEPLOY="${XDG_RUNTIME_DIR:-/tmp}/daimler-watchdog.deploy"   # daimler-deploy touches it: restarts on purpose
 blank=0
