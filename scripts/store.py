@@ -290,7 +290,27 @@ def island(op: str, *args: str):
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+LAST = []   # the last lines of the last command, to explain a failure in plain words
+
+
+def why(lines: list) -> str:
+    t = "\n".join(lines)
+    m = re.search(r"unable to satisfy dependency '([^']+)' required by (\S+)", t)
+    if m:
+        return f"The package servers are out of step right now ({m.group(2)} needs {m.group(1)}). It usually sorts itself out within a day"
+    if "conflicting files" in t or "exists in filesystem" in t:
+        return "Two packages want the same file. Updating from a terminal (sudo pacman -Syu) shows which"
+    if re.search(r"failed (retrieving file|to synchronize)|could not resolve host|Operation too slow", t, re.I):
+        return "Couldn't download the updates: no internet, or the package server is down. Try again later"
+    if re.search(r"signature|unknown trust|keyring", t, re.I):
+        return "A package's signature couldn't be checked: update archlinux-keyring first, then try again"
+    if re.search(r"unable to lock database", t):
+        return "Another update is already running. Try again when it's finished"
+    return ""
+
+
 def stream(cmd: list, env=None) -> int:
+    LAST.clear()
     emit(op="log", text="$ " + " ".join(cmd))
     try:
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env, stdin=subprocess.DEVNULL)
@@ -300,6 +320,8 @@ def stream(cmd: list, env=None) -> int:
     for line in p.stdout:
         line = line.rstrip()
         if line:
+            LAST.append(line)
+            del LAST[:-40]
             emit(op="log", text=line[-300:])
     return p.wait()
 
@@ -374,10 +396,33 @@ def run(args: list) -> None:
     elif what == "update":
         label = "Updating everything"
         island("progress", "store", label, "-1")
-        rc = stream(["pkexec", "pacman", "-Syu", "--noconfirm"])
+        # A dry run first, on checkupdates' own copy of the package lists (no password needed): if one
+        # package is out of step with the servers, update everything else and leave it for next time.
+        # pacman still checks that everything else fits together.
+        held = ""
+        sh("checkupdates", timeout=120)
+        db = f"{os.environ.get('CHECKUPDATES_DB') or os.path.join(tempfile.gettempdir(), f'checkup-db-{os.getuid()}')}"
+        if os.path.isdir(os.path.join(db, "sync")):
+            try:   # the problem is split over stdout and stderr
+                dry = subprocess.run(["pacman", "-Sup", "--noconfirm", "--dbpath", db, "--logfile", "/dev/null"], text=True, timeout=120,
+                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=dict(os.environ, LC_ALL="C")).stdout
+            except (OSError, subprocess.SubprocessError):
+                dry = ""
+            m = re.search(r"unable to satisfy dependency '[^']+' required by (\S+)", dry)
+            if m:
+                held = m.group(1)
+                emit(op="log", text=f"Updating everything except {held}, which waits for the package servers to catch up")
+        rc = stream(["pkexec", "pacman", "-Syu", "--noconfirm"] + (["--ignore", held] if held else []))
+        reason = why(LAST) if rc else ""
         if rc == 0 and sh("paru", "-Qua")[1].strip():
             rc = stream(paru + ["-Sua"])
+            reason = why(LAST) if rc else ""
         stream(["flatpak", "update", "-y", "--noninteractive"])
+        if rc == 0 and held:
+            label = f"Updated everything except {held}"
+            emit(op="log", text=f"{held} waits for the package servers to catch up; it updates next time")
+        elif rc not in (0, 126, 127):
+            emit(op="log", text=reason or "The system update stopped: the details above say why")
     ok = rc == 0
     island("finish", "store", (label.replace("Installing", "Installed").replace("Removing", "Removed").replace("Updating everything", "Everything is up to date")
                                if ok else label + " didn't work"), "Store")

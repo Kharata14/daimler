@@ -122,7 +122,7 @@ Scope {
                     if (win.query.length >= 2) findSoon.restart();
                 }
             }
-            Timer { id: doneT; interval: win.jobResult === "ok" ? 1800 : 6000
+            Timer { id: doneT; interval: win.jobResult === "ok" ? 1800 : 15000
                     onTriggered: { win.job = null; if (win.queue.length) { const n = win.queue[0]; win.queue = win.queue.slice(1); win.start(n); } } }
 
             // ---------------------------------------------------------- building blocks
