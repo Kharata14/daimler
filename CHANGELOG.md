@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2
 
 - **Island settings** (Settings › Island): turn each thing the island shows on or off, in one place
 - **Weather on the island**: the temperature when nothing else is there, and a warning before it rains
