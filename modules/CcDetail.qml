@@ -524,15 +524,26 @@ Item {
                 }
                 SectionLabel { visible: root.page === "sound"; text: "Input" }
                 Repeater {
-                    model: root.page === "sound" ? list.inputs : []
+                    model: root.page === "sound" ? list.inputs.filter(n => n.name !== CleanMic.node) : []
                     Entry {
                         required property var modelData
-                        readonly property bool cur: modelData === Pipewire.defaultAudioSource
+                        readonly property bool cur: modelData === Pipewire.defaultAudioSource || (CleanMic.on && CleanMic.st.mic === (modelData.description || modelData.name))
                         icon: "mic"; iconOn: cur; hot: cur
                         title: modelData.description || modelData.nickname || modelData.name
-                        onClicked: Pipewire.preferredDefaultAudioSource = modelData
+                        onClicked: CleanMic.on ? CleanMic.use(modelData.name) : Pipewire.preferredDefaultAudioSource = modelData
                         Sym { visible: cur; icon: "check"; size: 18; color: Theme.accent }
                     }
+                }
+                Entry {
+                    visible: root.page === "sound"
+                    icon: "graphic_eq"; iconOn: CleanMic.on; hot: CleanMic.on
+                    title: "Clean microphone"
+                    sub: CleanMic.busy ? (CleanMic.st.installed ? "Starting…" : "Installing the noise filter (about 21 MB)…")
+                       : CleanMic.msg || (CleanMic.on ? "Keyboard clicks, fans and background sound are filtered out"
+                       : CleanMic.st.installed ? "Filters out keyboard clicks, fan noise and background sound"
+                       : "Filters out keyboard clicks, fan noise and background sound. Turning it on installs a small filter (asks for your password)")
+                    onClicked: if (!CleanMic.busy) CleanMic.set(!CleanMic.on)
+                    Switch { on: CleanMic.on; onToggled: if (!CleanMic.busy) CleanMic.set(!CleanMic.on) }
                 }
                 SectionLabel { visible: root.page === "sound" && list.apps.length > 0; text: "Apps" }
                 Repeater {

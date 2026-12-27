@@ -376,8 +376,8 @@ Scope {
             Process { id: setP; onExited: { defP.running = true; autoP.running = true; } }
             function sys(args) { setP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/sysinfo.py", ...args]; setP.running = true; }
             Connections { target: scope; function onPageChanged() { if (scope.page === "storage") { if (!win.storage) storP.running = true; if (!junkP.running) junkP.running = true; win.junkArmed = ""; }
-                                                                    win.loadPage(scope.page); if (scope.page === "health") Health.refresh(); if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") drP.running = true; if (scope.page === "phone") Phone.camStatus(); if (scope.page === "style") Looks.refresh(); } }
-            Component.onCompleted: { win.loadPage(scope.page); if (scope.page === "storage") { storP.running = true; junkP.running = true; } if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; } if (scope.page === "health") Health.refresh(); if (scope.page === "power") drP.running = true; }
+                                                                    win.loadPage(scope.page); if (scope.page === "health") Health.refresh(); if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "privacy") Finger.refresh(); if (scope.page === "phone") Phone.camStatus(); if (scope.page === "style") Looks.refresh(); } }
+            Component.onCompleted: { win.loadPage(scope.page); if (scope.page === "storage") { storP.running = true; junkP.running = true; } if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; } if (scope.page === "health") Health.refresh(); if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "privacy") Finger.refresh(); }
 
             // ---------------------------------------------------------- sidebar
             Rectangle {
@@ -894,6 +894,16 @@ Scope {
                             Row2 { icon: "downloading"; title: "Stay awake while copying or downloading"
                                    sub: Sys.busyAwake ? "Staying awake until " + Activities.busyWhat + " finishes" : "No dimming, locking or sleeping until a file copy, download or install is done. Closing the lid still sleeps"
                                    Toggle { on: Ui.opt("awakeBusy"); onToggled: Ui.setOpt("awakeBusy", !Ui.opt("awakeBusy")) } }
+                            Row2 { visible: Sys.hasBattery; icon: "battery_alert"; title: "When the battery is almost empty"
+                                   sub: (LowBatt.action === "off" ? "Nothing: the laptop turns off at 2%, and unsaved work is lost"
+                                       : LowBatt.action === "sleep" ? "At " + LowBatt.at + "% it goes to sleep: your work is kept while the battery lasts"
+                                       : LowBatt.hib.ready ? "At " + LowBatt.at + "% it saves everything to the disk and turns off. Switch on: every window is back"
+                                       : "At " + LowBatt.at + "% it goes to sleep: set up hibernation below to save to the disk instead")
+                                   Segments { options: [["save", "Save my work"], ["sleep", "Sleep"], ["off", "Nothing"]]; value: LowBatt.action; onPicked: (v) => Ui.setOpt("lowBattAction", v) } }
+                            Row2 { visible: Sys.hasBattery && LowBatt.action === "save"; icon: LowBatt.hib.ready ? "check_circle" : "save"; title: "Hibernation"
+                                   sub: LowBatt.busy ? "Setting it up… (making the swap file can take a minute)" : LowBatt.msg || LowBatt.hib.text || "Checking…"
+                                   Btn { visible: LowBatt.hib.reason === "setup" && !LowBatt.busy; primary: true; text: "Set up"; onClicked: LowBatt.setup(false) }
+                                   Btn { visible: !!LowBatt.hib.file && !LowBatt.busy; text: "Remove"; onClicked: LowBatt.setup(true) } }
                             Row2 { visible: Sys.hasBattery; icon: "eco"; title: "Slower screen on battery"
                                    sub: "The laptop screen at 60 Hz while unplugged (not during games), back when you plug in. Saves battery"
                                    Toggle { on: Ui.opt("lowHzOnBattery"); onToggled: Ui.setOpt("lowHzOnBattery", !Ui.opt("lowHzOnBattery")) } }
@@ -1571,6 +1581,21 @@ Scope {
                         }
 
                         // ------------------------------------------------ privacy & security
+                        Group {
+                            visible: scope.page === "privacy" && (Finger.st.reader || Finger.st.installed); title: "Fingerprint"
+                            Row2 { visible: !Finger.st.installed; icon: "fingerprint"; title: "Use your fingerprint"
+                                   sub: Finger.busy ? "Installing the fingerprint service…" : Finger.msg || "Unlock the screen and approve password prompts with a finger (installs fprintd: asks for your password)"
+                                   Btn { visible: !Finger.busy; primary: true; text: "Install"; onClicked: Finger.install() } }
+                            Row2 { visible: Finger.st.installed; icon: "fingerprint"; title: Finger.enrolling ? "Adding your fingerprint" : Finger.ready ? "Fingerprint added" : "Add your fingerprint"
+                                   sub: Finger.enrolling ? (Finger.msg || "Touch the fingerprint reader") : Finger.msg || (Finger.ready ? "Your right index finger" : "Touch the reader several times when asked")
+                                   Btn { visible: !Finger.busy; primary: !Finger.ready; text: Finger.ready ? "Add again" : "Add"; onClicked: Finger.enroll() }
+                                   Btn { visible: Finger.ready && !Finger.busy; danger: true; text: "Remove"; onClicked: Finger.remove() } }
+                            Row2 { visible: Finger.ready; icon: "lock"; title: "Unlock the screen"; sub: "Touch the reader on the lock screen instead of typing your password"
+                                   Toggle { on: Ui.opt("fingerLock"); onToggled: Ui.setOpt("fingerLock", !Ui.opt("fingerLock")) } }
+                            Row2 { visible: Finger.ready; icon: "admin_panel_settings"; title: "Password prompts"
+                                   sub: "When an app asks for your password (installing, system settings), a finger works too. Changing this asks for your password once"
+                                   Toggle { on: Finger.st.prompts; onToggled: if (!Finger.busy) Finger.prompts(!Finger.st.prompts) } }
+                        }
                         Group {
                             visible: scope.page === "privacy"; title: "When something is watching or listening"
                             Row2 { icon: "radio_button_checked"; title: "Dots in the top bar"; sub: "Green: camera · orange: microphone · blue: screen sharing. Click them to see which app"

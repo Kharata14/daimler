@@ -27,6 +27,7 @@ Scope {
         { label: "Terminal", icon: "terminal", run: () => Quickshell.execDetached(["sh", "-c", "exec ${TERMINAL:-kitty}"]) },
         { sep: true },
         { label: "Change wallpaper", icon: "wallpaper", run: () => Ui.openSettings("look") },
+        { label: (Ui.opt("deskWidgets") || []).length ? "Edit widgets" : "Add widgets", icon: "widgets", run: () => { Ui.closeAll(); Ui.deskEdit = true; } },
         { label: Theme.light ? "Dark mode" : "Light mode", icon: Theme.light ? "dark_mode" : "light_mode", run: () => Theme.setLight(!Theme.light) },
         { label: "Display", icon: "desktop_windows", run: () => Ui.openSettings("display") },
         { sep: true },

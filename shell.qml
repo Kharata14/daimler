@@ -77,6 +77,7 @@ ShellRoot {
 
     // tools
     Key { name: "screenshotRegion"; action: () => root.sh("pidof slurp || hyprshot --freeze --clipboard-only --mode region --silent") }
+    Key { name: "longScreenshot"; action: () => LongShot.toggle() }
     Key { name: "voiceType"; action: () => Dictate.toggle() }
     Key { name: "reopenClosed"; action: () => Closed.reopen() }
     Key { name: "scanQr"; action: () => { if (Ui.opt("qrScan")) Qr.scan(); } }
@@ -98,6 +99,8 @@ ShellRoot {
     IpcHandler { target: "daimler"
         function toggle(which: string): void { Ui.open(which); }
         function closeAll(): void { Ui.closeAll(); }
+        function editWidgets(): void { Ui.closeAll(); Ui.deskEdit = true; }
+        function longScreenshot(): void { LongShot.toggle(); }
         function state(): string { return JSON.stringify({ cc: Ui.cc, search: Ui.search, overview: Ui.overview, picker: Ui.picker, session: Ui.session }); } }
 
     // what Atlas (and scripts) can change: the Control Center switches, plus panels and actions

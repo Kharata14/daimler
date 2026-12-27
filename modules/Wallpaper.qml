@@ -18,6 +18,8 @@ Variants {
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Background
         WlrLayershell.namespace: "daimler-wallpaper"
+        // keys only while editing desktop widgets (to type a note, Escape to finish)
+        WlrLayershell.keyboardFocus: Ui.deskEdit ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: "black"
         readonly property real travel: 18                       // px per workspace
         // right-click on the empty desktop: the desktop menu
@@ -40,6 +42,13 @@ Variants {
             cache: false
             opacity: status === Image.Ready ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+        }
+        DesktopWidgets {
+            anchors.fill: parent
+            screen: w.modelData
+            backdrop: img
+            focus: Ui.deskEdit
+            Keys.onEscapePressed: Ui.deskEdit = false
         }
     }
 }

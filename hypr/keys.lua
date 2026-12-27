@@ -80,6 +80,7 @@ key("XF86AudioLowerVolume", run("wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-"), { 
 
 ---------------------------------------------------------------- tools
 key("SUPER + SHIFT + S", desktop("screenshotRegion"), { description = "Tools: Screenshot a part of the screen" })
+key("CTRL + SUPER + SHIFT + S", desktop("longScreenshot"), { description = "Tools: Long screenshot (scroll through an area)" })
 key("SUPER + SHIFT + A", desktop("searchScreen"), { description = "Tools: Search the screen (Google Lens)" })
 key("SUPER + SHIFT + X", desktop("copyText"), { description = "Tools: Copy text from the screen" })
 key("SUPER + SHIFT + T", desktop("translateScreen"), { description = "Tools: Translate the screen" })

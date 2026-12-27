@@ -198,6 +198,18 @@ Rectangle {
     Connections { target: Closed
         function onReopened(name) { root.showFlash("info", "undo", "Opening " + name + " again", "", -1, 2500); }
         function onNothing(why) { root.showFlash("info", "undo", "Reopen", why, -1, 3000); } }
+    Connections { target: LowBatt
+        function onTick() {
+            if (LowBatt.left > 0) root.showFlash("info", "battery_alert", (LowBatt.hibernates ? "Saving your work and turning off in " : "Going to sleep in ") + LowBatt.left + " s",
+                "Battery " + Math.round(Sys.battery * 100) + "% · plug in or click to cancel", -1, 3000, () => LowBatt.cancel());
+            else if (root.flash === "info" && root.flashIcon === "battery_alert") root.flash = "";
+        } }
+    Connections { target: LongShot
+        function onChanged() {
+            if (LongShot.capturing) root.showFlash("info", "swipe_down", LongShot.hint || "Scroll down slowly",
+                (LongShot.height > 0 ? LongShot.height + " px so far · " : "") + "click here when done", -1, 125000, () => LongShot.stop());
+            else if (root.flash === "info" && root.flashIcon === "swipe_down") root.flash = "";
+        } }
     Connections { target: Wifi5
         function onNeedsCountry(name) { root.showFlash("info", "wifi_channel", "5 GHz Wi-Fi may be hidden", "Set the Wi-Fi country to " + name + " · click", -1, 9000, () => Ui.openSettings("wifi")); } }
     Connections { target: Looks

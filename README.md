@@ -20,6 +20,8 @@ everything, so you never need a terminal or a config file to change something.
 - **App library** (tap Super): search apps, files, settings, quick answers and commands.
 - **Settings** (Super+I): appearance, wallpaper colours, mouse and touchpad, displays, keyboard,
   notifications, battery and power, privacy, default and startup apps, and more.
+- **Desktop widgets** (clock, weather, calendar, system, note), long screenshots, a noise filter for
+  your mic, fingerprint unlock, and hibernating instead of dying when the battery runs out.
 - **Store**: install apps (Arch packages, Flatpak, AppImage) in a window.
 - **Session restore**, per-app keyboard language, window positions remembered, Time Machine (Snapper).
 - **Tools**: voice typing anywhere (Super+H, Georgian or English, with your Gemini key), QR codes

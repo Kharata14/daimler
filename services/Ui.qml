@@ -23,6 +23,7 @@ Singleton {
     property bool settings: false    // the Daimler Settings window
     property string settingsPage: "" // ask it to open on a page
     property bool store: false       // the Daimler Store window
+    property bool deskEdit: false    // desktop widgets: moving, adding, removing (right-click the desktop)
     property bool shelf: false       // the island, opened into the shelf
     property string shelfScreen: ""  // which screen's island it opened on ("" = the focused one)
     property string quickLook: ""    // a file shown in Quick Look
@@ -114,7 +115,7 @@ Singleton {
     IdleMonitor { id: idle; timeout: 30; respectInhibitors: false }
     readonly property bool anyPanel: cc || search || overview || picker !== "" || session
 
-    function closeAll() { shelf = false; cc = false; search = false; overview = false; picker = ""; session = false; mediaBig = false; timerBig = false; }
+    function closeAll() { deskEdit = false; shelf = false; cc = false; search = false; overview = false; picker = ""; session = false; mediaBig = false; timerBig = false; }
     function open(which) {
         const was = which === "cc" ? cc : which === "search" ? search : which === "overview" ? overview
                   : which === "session" ? session : picker === which;
@@ -137,6 +138,11 @@ Singleton {
     onLyricsChanged: save()
     // newer on/off switches and choices, all in one map (Settings): Ui.opt("name"), Ui.setOpt("name", v)
     readonly property var optDefaults: ({
+        deskWidgets: [],
+        lowBattAction: "save",       // battery almost empty: save (hibernate, else sleep) | sleep | off (services/LowBatt.qml)
+        lowBattAt: 3,
+        cleanMic: false,
+        fingerLock: true,            // the lock screen also takes a finger, once one is added (services/Finger.qml)             // noise filter on the microphone (services/CleanMic.qml)             // desktop widgets [{ k, x, y, scr, text }] (modules/DesktopWidgets.qml)
         actDownloads: true, actSteam: true, actApps: true, actCommands: true, actCopies: true, actStore: true,   // live progress on the island
         weatherIsland: true, weatherRain: true, weatherRainLead: 15, weatherUnit: "auto", weatherPlace: "",      // weather
         privacyDots: true, privacyScreen: true, privacyAlert: false,                                              // camera / mic / screen

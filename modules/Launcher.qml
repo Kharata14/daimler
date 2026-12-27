@@ -36,6 +36,7 @@ Overlay {
         { name: Theme.light ? "Dark mode" : "Light mode", keys: "dark light theme mode appearance", sub: "Switch the whole desktop", icon: Theme.light ? "dark_mode" : "light_mode", run: () => Theme.setLight(!Theme.light) },
         { name: "Keep awake", keys: "caffeine awake sleep idle coffee", sub: Sys.awake ? "On · turn off" : "Off · no sleep or lock", icon: "coffee", run: () => Sys.awake = !Sys.awake },
         { name: "Screenshot", keys: "screenshot snip capture print", sub: "Select an area, copied", icon: "screenshot_region", run: () => Sys.screenshot() },
+        { name: "Long screenshot", keys: "long screenshot scrolling scroll capture whole page full page", sub: "Select an area, then scroll through it · Ctrl+Super+Shift+S", icon: "vertical_align_bottom", run: () => LongShot.start() },
         { name: Sys.recording ? "Stop recording" : "Record screen", keys: "record video screencast capture", sub: "Select an area", icon: "screen_record", run: () => Sys.toggleRecording() },
         { name: "Workspace overview", keys: "overview windows workspaces", sub: "Super+Tab", icon: "grid_view", run: () => Ui.open("overview") },
         { name: "Clipboard history", keys: "clipboard paste copy history", sub: "Super+V", icon: "content_paste", run: () => Ui.open("clipboard") },

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0
+
+- **Desktop widgets**: a clock, weather, calendar, system load and a note on your wallpaper, under
+  your windows, in frosted glass. Right-click the desktop › Add widgets, then drag them anywhere;
+  × removes one and the note is typed right there. Done (or Escape) when you're happy
+- **Long screenshots**: press Ctrl+Super+Shift+S (or search "long screenshot"), pick an area and
+  scroll down through it: the frames are joined into one tall picture, with a fixed header or chat
+  box kept once. Click the island to finish; it's saved and copied like any screenshot
+- **Save your work before the battery dies**: at 3% a 30-second countdown on the island, then the
+  laptop saves everything to the disk and turns off, and switching it on brings every window back.
+  Plug in or click to cancel. Without hibernation it sleeps instead; Daimler can set hibernation up
+  for you (Settings › Battery & power)
+- **Clean microphone**: one switch filters keyboard clicks, fan noise and background sound out of
+  your mic in calls. The first time, it installs a small filter, about 21 MB, and asks for your password
+  (Settings › Sound)
+- **Fingerprint login**: on laptops with a fingerprint reader, unlock the screen with a finger, and
+  optionally approve password prompts with it too. Settings installs the fingerprint service and
+  walks you through adding a finger (Settings › Privacy & security)
+
 ## 0.2.9
 
 - **5 GHz Wi-Fi**: a laptop with no Wi-Fi country set (common on a fresh install) often doesn't see 5 GHz

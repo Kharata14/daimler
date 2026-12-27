@@ -31,10 +31,31 @@ Scope {
         onPamMessage: { if (responseRequired) respond(root.pw); }
         onCompleted: (result) => {
             root.checking = false;
-            if (result === PamResult.Success) { root.leaving = true; leaveTimer.start(); }
+            if (result === PamResult.Success) { if (fp.active) fp.abort(); root.leaving = true; leaveTimer.start(); }
             else { root.pw = ""; root.failed = true; root.shake(); }
         }
     }
+    // Fingerprint, at the same time as the password box (Settings › Privacy & security): its own
+    // PAM file in Daimler (pam/fingerprint), so the system's login settings stay as they are.
+    readonly property bool fpOn: Ui.locked && !root.leaving && Ui.opt("fingerLock") && Finger.ready
+    property int fpErrors: 0
+    property bool fpBad: false            // the last touch didn't match
+    PamContext {
+        id: fp
+        configDirectory: Quickshell.shellDir + "/pam"
+        config: "fingerprint"
+        property string last: ""
+        onPamMessage: { last = message; if (responseRequired) respond(""); }
+        onCompleted: (result) => {
+            if (result === PamResult.Success) { root.fpErrors = 0; root.leaving = true; leaveTimer.start(); return; }
+            if (/time/i.test(last)) { fpAgain.restart(); return; }   // nobody touched it for 30 s: just listen again
+            root.fpBad = true; root.fpErrors += 1; root.shake();
+            if (root.fpOn && root.fpErrors < 6) fpAgain.restart();   // try again (it times out after 30 s without a touch, too)
+        }
+        onError: (e) => { root.fpErrors += 2; if (root.fpOn && root.fpErrors < 6) fpAgain.restart(); }
+    }
+    Timer { id: fpAgain; interval: 1200; onTriggered: if (root.fpOn && !fp.active) fp.start() }
+    onFpOnChanged: { if (fpOn) { fpErrors = 0; fpBad = false; fpAgain.restart(); } else if (fp.active) fp.abort(); }
     Timer { id: leaveTimer; interval: 450; onTriggered: { Ui.locked = false; root.leaving = false; root.pw = ""; root.failed = false; } }
     Connections { target: Ui; function onLockedChanged() {
         if (Ui.locked) { Ui.closeAll(); root.pw = ""; root.failed = false; root.leaving = false; }
@@ -164,7 +185,9 @@ Scope {
                     DTxt {
                         visible: root.pw.length === 0
                         anchors.centerIn: parent
-                        text: root.checking ? "Checking…" : root.failed ? "Wrong password, try again" : "Enter password"
+                        text: root.checking ? "Checking…" : root.failed ? "Wrong password, try again"
+                            : root.fpBad && fp.active ? "Not recognised: touch the reader again or enter your password"
+                            : fp.active ? "Enter password or touch the fingerprint reader" : "Enter password"
                         color: root.failed ? "#ff9a9a" : Qt.rgba(1, 1, 1, 0.66)
                         font.pixelSize: 15
                     }

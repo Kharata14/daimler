@@ -1,0 +1,5 @@
+#%PAM-1.0
+# Daimler's lock screen: the fingerprint half (the password half uses the system's own "login").
+# Read from here, not /etc/pam.d, so installing Daimler changes nothing in the system for it.
+auth       required     pam_fprintd.so max-tries=3 timeout=30
+account    required     pam_permit.so
