@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.8
+
+- Fixed: updating from Settings › About could leave Hyprland saying "cannot open hyprland.lua" (the file
+  was replaced in two steps and Hyprland looked in between); it's now swapped in at once
+- Fixed: after updating from Settings, Daimler now really restarts as the new version a few seconds
+  later, so new pages and features show up without logging out
+
 ## 0.2.7
 
 - **Your own colours**: pick the accent from the wallpaper's own colours, from nine ready ones, or from

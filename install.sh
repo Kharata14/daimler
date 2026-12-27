@@ -93,7 +93,11 @@ if ! grep -q "set up by the Daimler desktop" "$H/hyprland.lua" 2>/dev/null; then
   keep "$H/hyprland.lua"; keep "$H/hyprland.conf"
   [[ -f "$H/hyprland.lua" ]] && note "your old hyprland.lua is kept in $KEEP (move your own settings to $H/custom/)"
 fi
-install -m644 "$SRC/hypr/hyprland.lua" "$H/hyprland.lua"
+# swapped in in one step: Hyprland reloads the moment this file changes, and a moment without it
+# ("cannot open hyprland.lua") left it showing an error until the next reload
+if ! cmp -s "$SRC/hypr/hyprland.lua" "$H/hyprland.lua"; then
+  install -m644 "$SRC/hypr/hyprland.lua" "$H/.hyprland.lua.new" && mv -f "$H/.hyprland.lua.new" "$H/hyprland.lua"
+fi
 for f in env variables execs general rules keybinds; do
   [[ -f "$H/custom/$f.lua" ]] || printf -- '-- Your own Hyprland %s. Loaded after Daimler'"'"'s, never changed by updates.\n' "$f" > "$H/custom/$f.lua"
 done
@@ -140,7 +144,17 @@ fi
 python3 -I "$Q/daimler/scripts/theme.py" init >/dev/null 2>&1 || note "colours: they'll be made when Daimler starts"
 [[ -d "$KEEP" ]] && note "replaced files are kept in $KEEP"
 bold "Done."
-if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+if [[ -n "${DAIMLER_UPDATE:-}" && -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+  # updating from Settings: Hyprland reads its config again, and a few seconds later (once Settings
+  # has said "Updated") Daimler restarts as the new version. daimler-watchdog knows it's on purpose,
+  # and puts the previous version back if the new one doesn't show up.
+  hyprctl reload >/dev/null 2>&1 || true
+  setsid -f bash -c 'sleep 4
+    touch "${XDG_RUNTIME_DIR:-/tmp}/daimler-watchdog.deploy"
+    pkill -f "qs -c daimler$"; sleep 5
+    pgrep -f "qs -c daimler$" >/dev/null || { cd "$HOME" && exec setsid qs -c daimler; }' >/dev/null 2>&1 < /dev/null
+  note "Daimler restarts as the new version in a few seconds."
+elif [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
   note "Log out and back in to start Daimler (or now: hyprctl reload; qs -c daimler & disown)."
 else
   note "Log in to Hyprland to start Daimler."
