@@ -8,6 +8,8 @@
     hyprset.py keys                 JSON {name: on} of the Windows-style shortcuts (Settings › Keyboard)
     hyprset.py key <name> <on|off>  turn one on or off: ~/.config/hypr/custom/daimler-keys.lua, read by
                                     Daimler's keys.lua; Hyprland reloads its config to use it right away
+    hyprset.py mouse                JSON {findCursor, findCursorScale} (shake to find the cursor)
+    hyprset.py mouse-set <name> <value>   ~/.config/hypr/custom/daimler-mouse.lua, then a reload
 
 Only options in OPTIONS can be set. Your own config files are never edited.
 """
@@ -113,6 +115,33 @@ def coerce(opt, raw):
         return float(raw)
     return raw
 
+MOUSE_LUA = os.path.join(HOME, ".config/hypr/custom/daimler-mouse.lua")
+MOUSE = {"findCursor": True, "findCursorScale": 3}        # the defaults (see the end of hypr/keys.lua)
+
+
+def mouse_load():
+    out = dict(MOUSE)
+    try:
+        text = open(MOUSE_LUA).read()
+    except OSError:
+        return out
+    m = re.search(r"\bfindCursor\s*=\s*(true|false)\b", text)
+    if m:
+        out["findCursor"] = m.group(1) == "true"
+    m = re.search(r"\bfindCursorScale\s*=\s*([\d.]+)", text)
+    if m:
+        out["findCursorScale"] = max(1.5, min(5.0, float(m.group(1))))
+    return out
+
+
+def mouse_save(o):
+    os.makedirs(os.path.dirname(MOUSE_LUA), exist_ok=True)
+    tmp = MOUSE_LUA + ".new"
+    with open(tmp, "w") as f:
+        f.write("-- Written by Daimler Settings › Mouse & touchpad. Edit there, not here.\n")
+        f.write("return { findCursor = %s, findCursorScale = %g }\n" % ("true" if o["findCursor"] else "false", o["findCursorScale"]))
+    os.replace(tmp, MOUSE_LUA)
+
 
 def keys_load():
     try:
@@ -143,6 +172,22 @@ if __name__ == "__main__":
         keys_save(on)
         out = hyprctl("reload").strip()
         print(json.dumps({"ok": out == "ok", **{k: on.get(k, False) for k in KEYS}}))
+        sys.exit(0)
+    if a[:1] == ["mouse"]:
+        print(json.dumps(mouse_load()))
+        sys.exit(0)
+    if a[:1] == ["mouse-set"] and len(a) == 3 and a[1] in MOUSE:
+        o = mouse_load()
+        if a[1] == "findCursor":
+            o[a[1]] = a[2] in ("1", "true", "on")
+        else:
+            try:
+                o[a[1]] = max(1.5, min(5.0, float(a[2])))
+            except ValueError:
+                sys.exit(2)
+        mouse_save(o)
+        out = hyprctl("reload").strip()
+        print(json.dumps({"ok": out == "ok", **o}))
         sys.exit(0)
     if a[:1] == ["get"]:
         print(json.dumps({o: get(o) for o in OPTIONS}))

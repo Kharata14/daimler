@@ -24,7 +24,7 @@ everything, so you never need a terminal or a config file to change something.
 - **Session restore**, per-app keyboard language, window positions remembered, Time Machine (Snapper).
 - **Tools**: voice typing anywhere (Super+H, Georgian or English, with your Gemini key), QR codes
   (share Wi-Fi with a phone, read one off the screen with Super+Shift+Q), reopen a closed window
-  (Super+Shift+Z), VPN (WireGuard and OpenVPN files), eye-break reminders.
+  (Super+Shift+Z), VPN (WireGuard and OpenVPN files), eye-break reminders, shake the mouse to find the pointer.
 - Frosted "liquid glass" look and spring animations; colours follow your wallpaper (apps and terminal too).
 - Optional: the **Atlas** voice assistant add-on.
 

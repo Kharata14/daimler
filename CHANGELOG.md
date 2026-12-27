@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.4
+
+- **Shake to find the pointer**: move the mouse or touchpad quickly back and forth and the pointer grows for
+  a moment, handy on two screens. Choose how big, or turn it off (Settings › Mouse & touchpad)
+
 ## 0.2.3
 
 - **Voice typing**: press Super+H, talk, press it again, and the words are typed where you are, in Georgian

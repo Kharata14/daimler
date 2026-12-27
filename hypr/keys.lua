@@ -299,3 +299,61 @@ do
         key("SUPER + Print", run(saveScreen), { locked = true, description = "Tools: Screenshot (saved)" })
     end
 end
+
+-- Shake to find the cursor (Settings › Mouse & touchpad): a quick back-and-forth with the mouse or
+-- touchpad makes the pointer big for a moment, then it shrinks back. Off in fullscreen (games, video).
+-- Kept in ~/.config/hypr/custom/daimler-mouse.lua: return { findCursor = true, findCursorScale = 3 }
+do
+    local config = os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")
+    local ok, o = pcall(dofile, config .. "/hypr/custom/daimler-mouse.lua")
+    o = (ok and type(o) == "table") and o or {}
+    if o.findCursor ~= false then
+        local theme = os.getenv("HYPRCURSOR_THEME") or os.getenv("XCURSOR_THEME") or "default"
+        theme = theme:gsub("[^%w%._%-]", "")
+        local base = tonumber(os.getenv("HYPRCURSOR_SIZE") or os.getenv("XCURSOR_SIZE") or "") or 24
+        local big = math.floor(base * (tonumber(o.findCursorScale) or 3) + 0.5)
+        local STEP, WINDOW, FLIPS, MIN_SEG, HOLD = 40, 900, 4, 70, 1000   -- ms, ms, direction changes, px, ms
+        local now, last, grown, hold, steps = 0, nil, false, 0, {}
+        local axis = { x = { dir = 0, seg = 0, flips = {} }, y = { dir = 0, seg = 0, flips = {} } }
+        local function cursor(s) hl.exec_cmd("hyprctl setcursor " .. theme .. " " .. s) end
+        local function shaken(a, d)
+            if math.abs(d) < 5 then return false end
+            local s = d > 0 and 1 or -1
+            if s ~= a.dir then
+                if a.dir ~= 0 and a.seg >= MIN_SEG then a.flips[#a.flips + 1] = now end
+                a.dir, a.seg = s, 0
+            end
+            a.seg = a.seg + math.abs(d)
+            while a.flips[1] and now - a.flips[1] > WINDOW do table.remove(a.flips, 1) end
+            return #a.flips >= FLIPS
+        end
+        hl.timer(function()
+            now = now + STEP
+            if #steps > 0 then cursor(table.remove(steps, 1)) end          -- the grow / shrink animation
+            local p = hl.get_cursor_pos()
+            if not p then return end
+            if last then
+                local sx, sy = shaken(axis.x, p.x - last.x), shaken(axis.y, p.y - last.y)
+                if sx or sy then
+                    local w = hl.get_active_window()
+                    if not (w and w.fullscreen and w.fullscreen > 0) then
+                        if not grown then
+                            grown = true
+                            steps = { math.floor((base + big) / 2), big }
+                        end
+                        hold = HOLD
+                    end
+                end
+            end
+            last = { x = p.x, y = p.y }
+            if grown then
+                hold = hold - STEP
+                if hold <= 0 then
+                    grown = false
+                    axis.x.flips, axis.y.flips = {}, {}
+                    steps = { math.floor((base + big) / 2), base }
+                end
+            end
+        end, { timeout = STEP, type = "repeat" })
+    end
+end

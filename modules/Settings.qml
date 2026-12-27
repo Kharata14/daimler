@@ -74,7 +74,7 @@ Scope {
                 island: "island live progress downloads copies copying files steam store weather temperature rain umbrella celsius fahrenheit place city lyrics eye breaks rest 20",
                 layouts: "layouts workspaces apps open together work games save arrange windows",
                 calendar: "calendar google outlook icloud events meetings ics ical webcal reminders schedule agenda join zoom meet teams",
-                mouse: "mouse touchpad trackpad pointer speed acceleration scroll natural tap click left-handed",
+                mouse: "mouse touchpad shake find cursor pointer big trackpad pointer speed acceleration scroll natural tap click left-handed",
                 access: "accessibility zoom magnifier text size font bigger pointer cursor colour filter color blind grey invert motion animations",
                 desktop: "desktop dock bar island widgets workspaces control center buttons vpn qr",
                 display: "display screen monitor resolution refresh rate hz scale brightness night light hdmi external",
@@ -289,6 +289,13 @@ Scope {
             Process { id: wkP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/hyprset.py", "keys"]
                       stdout: StdioCollector { onStreamFinished: { try { win.wk = JSON.parse(text); } catch (e) {} } } }
             Process { id: wkSetP; onExited: wkP.running = true }
+            // shake to find the cursor (hypr/keys.lua reads it; hyprset.py keeps it)
+            property var ms: ({ findCursor: true, findCursorScale: 3 })
+            Process { id: msP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/hyprset.py", "mouse"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.ms = JSON.parse(text); } catch (e) {} } } }
+            Process { id: msSetP; onExited: msP.running = true }
+            function mset(name, v) { const m = Object.assign({}, win.ms); m[name] = v; win.ms = m;
+                                     msSetP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/hyprset.py", "mouse-set", name, String(v)]; msSetP.running = true; }
             function wkey(name, on) { const w = Object.assign({}, win.wk); if (name === "all") { for (const k in w) w[k] = on; } else w[name] = on; win.wk = w;
                                       wkSetP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/hyprset.py", "key", name, on ? "on" : "off"]; wkSetP.running = true; }
             function loadPage(pg) {
@@ -299,6 +306,7 @@ Scope {
                 if (pg === "about") Updates.checkDaimler(false);
                 if (pg === "mouse" || pg === "access" || pg === "keyboard") hyP.running = true;
                 if (pg === "keyboard") wkP.running = true;
+                if (pg === "mouse") msP.running = true;
                 if (pg === "time") timeP.running = true;
                 if (pg === "privacy") secP.running = true;
                 if (pg === "printers") prnP.running = true;
@@ -1288,6 +1296,13 @@ Scope {
                                               value: String(win.hy?.["input:scroll_factor"] ?? 1); onPicked: (v) => win.hset("input:scroll_factor", Number(v)) } }
                             Row2 { icon: "front_hand"; title: "Left-handed"; sub: "Swaps the left and right buttons"
                                    Toggle { on: !!win.hy?.["input:left_handed"]; onToggled: win.hset("input:left_handed", !win.hy?.["input:left_handed"]) } }
+                        }
+                        Group {
+                            visible: scope.page === "mouse"; title: "Finding the pointer"
+                            Row2 { icon: "arrow_selector_tool"; title: "Shake to find it"; sub: "Quickly back and forth: the pointer grows for a moment (not in fullscreen)"
+                                   Segments { visible: win.ms.findCursor !== false; options: [["2", "Big"], ["3", "Bigger"], ["4", "Huge"]]
+                                              value: String(win.ms.findCursorScale ?? 3); onPicked: (v) => win.mset("findCursorScale", Number(v)) }
+                                   Toggle { on: win.ms.findCursor !== false; onToggled: win.mset("findCursor", win.ms.findCursor === false) } }
                         }
                         Group {
                             visible: scope.page === "mouse"; title: "Touchpad"
