@@ -7,7 +7,7 @@
 - **New-version reminder**: the island says when a new Daimler is out; Settings › About shows what's new
   and updates when you press Update (never by itself)
 - **iPhone notifications and calls** on the island, over Bluetooth (Settings › Phone › iPhone)
-- **Light mode**: highlights in the wallpaper's colour, no white wash behind panels, clearer edges and switches
+- **Light mode**: highlights in the wallpaper's colour, no white wash behind panels, clearer edges and switches (Settings › Appearance)
 - Fixed: after an update that didn't start, the previous version now really comes back
 - Fixed: Settings › About showed no version on other computers
 - Phone: no more repeated "couldn't mount" messages; Store: "Update all" works when one package is held back

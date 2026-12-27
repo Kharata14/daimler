@@ -37,14 +37,14 @@ Singleton {
         id: dcProc
         stdout: StdioCollector { onStreamFinished: {
             try { root.daimler = JSON.parse(text); } catch (e) { return; }
-            if (root.daimler.newer && toldFile.loaded && toldFile.text().trim() !== root.daimler.latest) {
+            if (root.daimler.newer && toldFile.done && toldFile.text().trim() !== root.daimler.latest) {
                 toldFile.setText(root.daimler.latest);
                 root.newVersion(root.daimler.latest);
             }
         } }
     }
     FileView { id: toldFile; path: Quickshell.env("HOME") + "/.local/state/daimler/update-told"; printErrors: false
-               property bool loaded: false; onLoaded: loaded = true; onLoadFailed: { loaded = true; } }
+               property bool done: false; onLoaded: done = true; onLoadFailed: { done = true; } }
     Process {
         id: upProc
         command: ["python3", "-I", Quickshell.shellDir + "/scripts/update.py", "update"]

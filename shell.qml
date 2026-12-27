@@ -25,6 +25,7 @@ ShellRoot {
     Session {}
     Polkit {}
     Cheatsheet {}
+    WhatsNew {}
     Lock {}
     Settings {}
     Store {}

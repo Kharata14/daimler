@@ -1311,7 +1311,8 @@ Scope {
                             Row2 { icon: "deployed_code"; title: win.about.os ?? ""; sub: "Linux " + (win.about.kernel ?? "") + " · Hyprland " + (win.about.hyprland ?? "") }
                             Row2 { icon: "memory"; title: win.about.cpu ?? ""; sub: (win.about.gpus ?? []).join(" · ") }
                             Row2 { icon: "memory_alt"; title: win.gb(win.about.memory ?? 0) + " memory"; sub: "Storage: " + win.gb(win.about.disk?.[1] ?? 0) + " (" + win.gb((win.about.disk?.[1] ?? 0) - (win.about.disk?.[0] ?? 0)) + " free)" }
-                            Row2 { icon: "auto_awesome"; title: "Daimler desktop"; sub: "Version " + (win.about.daimler ?? "") + " · up " + Math.floor((win.about.uptime ?? 0) / 3600) + " h " + Math.floor((win.about.uptime ?? 0) % 3600 / 60) + " min" }
+                            Row2 { icon: "auto_awesome"; title: "Daimler desktop"; sub: "Version " + (win.about.daimler ?? "") + " · up " + Math.floor((win.about.uptime ?? 0) / 3600) + " h " + Math.floor((win.about.uptime ?? 0) % 3600 / 60) + " min"
+                                   Btn { text: "What's new"; onClicked: { Ui.settings = false; Ui.open("whatsnew"); } } }
                         }
                         Group {
                             visible: scope.page === "about"; title: "Updates"
