@@ -9,15 +9,21 @@ the terminal and window borders. Needs matugen (for the Material colour maths).
     theme.py mode light|dark     switch light / dark (apps follow too)
     theme.py apply               recolour from the saved wallpaper again
     theme.py init                first run: pick a wallpaper, make the colours
+    theme.py accent <how>        where the accent comes from: wallpaper (its main colour), wallpaper:N
+                                 (its Nth colour, 0-3), or a colour of your own, #rrggbb
+    theme.py pickcolor           pick the accent from anything on screen (hyprpicker)
+    theme.py style <style>       auto, soft, vivid, playful, muted or grey
+    theme.py sources             JSON: the wallpaper's own colours, to choose from (remembered)
+    theme.py look <key> <value>  island black|tinted, glass clear|normal|solid (no recolouring)
 
 Wallpapers: yours in ~/Pictures/Wallpapers, Daimler's in ~/.local/share/wallpapers/Daimler.
 name-dark.jpg / name-light.jpg pairs follow light and dark mode.
 
-Saved: ~/.local/state/quickshell/daimler-theme.json (wallpaper, mode)
+Saved: ~/.local/state/quickshell/daimler-theme.json (wallpaper, mode, accent, style, island, glass)
 Made:  ~/.local/state/quickshell/daimler-colors/ (colors.json for the desktop, hyprland.lua,
        kitty.conf, sequences.txt for other terminals) and ~/.config/gtk-{3,4}.0/gtk.css
 """
-import colorsys, glob, json, os, random, subprocess, sys, tempfile
+import colorsys, glob, json, os, random, re, subprocess, sys, tempfile
 
 HOME = os.path.expanduser("~")
 STATE = os.path.join((os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state"), "quickshell")
@@ -117,15 +123,30 @@ def colorfulness(path):
     return (srg ** 2 + syb ** 2) ** 0.5 + 0.3 * (mrg ** 2 + myb ** 2) ** 0.5
 
 
-def palette(image):
-    scheme = "scheme-neutral" if colorfulness(image) < 40 else "scheme-tonal-spot"
+STYLES = {"soft": "scheme-tonal-spot", "vivid": "scheme-vibrant", "playful": "scheme-expressive",
+          "muted": "scheme-neutral", "grey": "scheme-monochrome"}
+HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def matugen(*args, timeout=60):
     with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as t:
         t.write("[config]\nversion_check = false\n[templates]\n")
     try:
-        r = run("matugen", "image", image, "-m", "dark", "-t", scheme, "--source-color-index", "0",
-                "--dry-run", "-j", "hex", "-c", t.name, timeout=60)
+        return run("matugen", *args, "-c", t.name, timeout=timeout)
     finally:
         os.unlink(t.name)
+
+
+def palette(image, accent="wallpaper", style="auto"):
+    """The colours, from the wallpaper (its main colour, or the Nth of its own) or from a colour you chose."""
+    scheme = STYLES.get(style) or ("scheme-neutral" if image and colorfulness(image) < 40 and not HEX.match(accent)
+                                   else "scheme-tonal-spot")
+    if HEX.match(accent or ""):
+        r = matugen("color", "hex", accent, "-m", "dark", "-t", scheme, "--dry-run", "-j", "hex")
+    else:
+        n = accent.split(":", 1)[1] if accent.startswith("wallpaper:") else "0"
+        n = n if n in ("0", "1", "2", "3") else "0"
+        r = matugen("image", image, "-m", "dark", "-t", scheme, "--source-color-index", n, "--dry-run", "-j", "hex")
     if r.returncode != 0:
         raise RuntimeError(r.stderr.strip().splitlines()[-1] if r.stderr.strip() else "matugen failed")
     c = json.loads(r.stdout)["colors"]
@@ -321,8 +342,11 @@ def apply(wallpaper=None, mode=None):
     if not wallpaper or not os.path.isfile(wallpaper):
         save(dict(s, mode=mode))
         return {"ok": False, "error": "no wallpaper"}
-    pal = palette(wallpaper)
-    save(dict(s, wallpaper=wallpaper, mode=mode))
+    accent = s.get("accent") or "wallpaper"
+    if accent.startswith("wallpaper:") and pair_key(wallpaper) != pair_key(s.get("wallpaper", "")):
+        accent = "wallpaper"          # the Nth colour of the old wallpaper means nothing for a new one
+    pal = palette(wallpaper, accent, s.get("style") or "auto")
+    save(dict(load(), wallpaper=wallpaper, mode=mode, accent=accent))
     tell_apps(write_all(pal, mode, wallpaper))
     return {"ok": True, "wallpaper": wallpaper, "mode": mode, "accent": pal[mode]["primary"]}
 
@@ -384,6 +408,34 @@ def main(a):
         return wallpapers()
     if cmd == "init":
         return init()
+    if cmd == "accent" and len(a) > 1 and (a[1] == "wallpaper" or re.match(r"^wallpaper:[0-3]$", a[1]) or HEX.match(a[1])):
+        save(dict(load(), accent=a[1].lower()))
+        return apply()
+    if cmd == "pickcolor":
+        r = run("hyprpicker", "-f", "hex", timeout=120)
+        c = (r.stdout.strip().splitlines() or [""])[-1].strip()
+        if not HEX.match(c):
+            return {"ok": False, "error": "cancelled"}
+        return main(["accent", c])
+    if cmd == "style" and len(a) > 1 and (a[1] == "auto" or a[1] in STYLES):
+        save(dict(load(), style=a[1]))
+        return apply()
+    if cmd == "sources":
+        s = load()
+        w = variant(s.get("wallpaper", ""), system_mode()) if s.get("wallpaper") else ""
+        if not w or not os.path.isfile(w):
+            return []
+        key = w + "|" + str(int(os.path.getmtime(w)))
+        if s.get("sourcesFor") == key:
+            return s.get("sources", [])
+        r = matugen("image", w, "--show-source-colors", timeout=60)
+        cols = [c.strip().lower() for c in r.stdout.split() if HEX.match(c.strip())][:4]
+        save(dict(load(), sources=cols, sourcesFor=key))
+        return cols
+    if cmd == "look" and len(a) > 2 and (a[1], a[2]) in {("island", "black"), ("island", "tinted"),
+                                                          ("glass", "clear"), ("glass", "normal"), ("glass", "solid")}:
+        save(dict(load(), **{a[1]: a[2]}))
+        return {"ok": True}
     if cmd == "apply":
         return apply()
     print(__doc__)

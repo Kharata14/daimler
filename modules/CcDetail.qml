@@ -21,7 +21,13 @@ Item {
     property var walls: []
     Process { id: wallList; command: ["python3", "-I", Quickshell.shellDir + "/scripts/theme.py", "list"]
         stdout: StdioCollector { onStreamFinished: { try { root.walls = JSON.parse(text); } catch (e) {} } } }
-    function listWalls() { if (root.page === "look") { wallList.running = false; wallList.running = true; } }
+    function listWalls() { if (root.page === "look") { wallList.running = false; wallList.running = true; srcList.running = false; srcList.running = true; } }
+    // the wallpaper's own colours, to pick the accent from (theme.py remembers them per wallpaper)
+    property var wallColors: []
+    Process { id: srcList; command: ["python3", "-I", Quickshell.shellDir + "/scripts/theme.py", "sources"]
+        stdout: StdioCollector { onStreamFinished: { try { root.wallColors = JSON.parse(text); } catch (e) {} } } }
+    function theme(...args) { Quickshell.execDetached(["python3", "-I", Quickshell.shellDir + "/scripts/theme.py", ...args]); }
+    readonly property var presets: ["#e5484d", "#f76b15", "#ffc53d", "#30a46c", "#12a594", "#0090ff", "#3e63dd", "#8e4ec6", "#d6409f"]
     Connections { target: Theme; function onWallpaperChanged() { root.listWalls(); } function onLightChanged() { root.listWalls(); } }
     property bool active: false          // the page is on screen (scan only then)
     property bool embedded: false        // inside Daimler Settings: no back button, taller list
@@ -40,6 +46,36 @@ Item {
         Spring { id: knob; target: sw.on ? 1 : 0; k: 320; c: 24; precision: 0.002 }
         Rectangle { width: 22; height: 22; radius: 11; y: 3; x: 3 + 20 * knob.value; color: "white" }
         MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: sw.toggled() }
+    }
+    component Swatch: Item {        // a round colour to pick the accent from
+        id: swt
+        property color fill: "transparent"
+        property bool cur: false
+        property string img: ""
+        property string icon: ""
+        property string tip: ""
+        signal picked()
+        width: 34; height: 34
+        Rectangle { anchors.fill: parent; radius: width / 2; color: "transparent"; border.width: swt.cur ? 2.5 : swm.containsMouse ? 1.5 : 0
+                    border.color: swt.cur ? Theme.accent : Theme.ink(0.5) }
+        ClippingRectangle {
+            anchors.fill: parent; anchors.margins: 4; radius: width / 2
+            color: swt.icon ? Theme.tile : swt.fill
+            Image { anchors.fill: parent; visible: swt.img !== ""; source: swt.img ? "file://" + swt.img : ""; fillMode: Image.PreserveAspectCrop; sourceSize.width: 64; asynchronous: true }
+        }
+        Sym { anchors.centerIn: parent; visible: swt.icon !== "" || swt.cur; icon: swt.icon || "check"; size: 16
+              color: swt.icon ? Theme.text : swt.img ? "#ffffff" : (swt.fill.hslLightness > 0.6 ? "#111111" : "#ffffff") }
+        MouseArea { id: swm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: swt.picked() }
+    }
+    component Choice: Rectangle {   // one of a few options, in a row
+        id: chc
+        property string text
+        property bool cur: false
+        signal picked()
+        Layout.fillWidth: true; Layout.preferredHeight: 36; radius: 12
+        color: cur ? Theme.accent : chm.containsMouse ? Theme.tileHover : Theme.tile
+        Txt { anchors.centerIn: parent; text: chc.text; font.pixelSize: 13; font.weight: Font.DemiBold; color: chc.cur ? Theme.onAccent : Theme.text }
+        MouseArea { id: chm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: chc.picked() }
     }
     component SectionLabel: Txt {
         Layout.fillWidth: true; Layout.topMargin: 6; leftPadding: 6
@@ -172,6 +208,59 @@ Item {
                                   text: modeCard.modelData[1]; font.weight: modeCard.cur ? Font.DemiBold : Font.Normal; color: modeCard.cur ? Theme.text : Theme.sub }
                             MouseArea { anchors.fill: parent; onClicked: Theme.setLight(modeCard.modelData[0]) }
                         }
+                    }
+                }
+                // ---- colours: where the accent comes from, how strong, the island and the panels
+                SectionLabel { visible: root.page === "look"; text: "Accent colour" }
+                Flow {
+                    visible: root.page === "look"
+                    Layout.fillWidth: true; spacing: 4
+                    Swatch { img: Theme.wallpaper; cur: Theme.accentFrom === "wallpaper"; onPicked: root.theme("accent", "wallpaper") }
+                    Repeater {      // the wallpaper's other colours
+                        model: root.page === "look" ? root.wallColors.slice(1, 4) : []
+                        Swatch { required property var modelData; required property int index
+                                 fill: modelData; cur: Theme.accentFrom === "wallpaper:" + (index + 1); onPicked: root.theme("accent", "wallpaper:" + (index + 1)) }
+                    }
+                    Rectangle { width: 1; height: 34; color: "transparent" }
+                    Repeater {
+                        model: root.page === "look" ? root.presets : []
+                        Swatch { required property var modelData; fill: modelData; cur: Theme.accentFrom === modelData; onPicked: root.theme("accent", modelData) }
+                    }
+                    Swatch {        // your own colour (picked from anything on screen); shown filled once chosen
+                        readonly property bool own: /^#/.test(Theme.accentFrom) && !root.presets.includes(Theme.accentFrom)
+                        icon: own ? "" : "colorize"; fill: own ? Theme.accentFrom : "transparent"; cur: own
+                        onPicked: { Ui.closeAll(); Ui.settings = false; pickT.restart(); }
+                        Timer { id: pickT; interval: 350; onTriggered: root.theme("pickcolor") }
+                    }
+                }
+                Txt { visible: root.page === "look"; Layout.fillWidth: true; leftPadding: 6; font.pixelSize: 12; color: Theme.sub; wrapMode: Text.WordWrap
+                      text: Theme.accentFrom === "wallpaper" ? "From the wallpaper: it changes with it"
+                          : /^wallpaper:/.test(Theme.accentFrom) ? "Another colour from this wallpaper"
+                          : "Your colour: it stays when the wallpaper changes" }
+                SectionLabel { visible: root.page === "look"; text: "Colour style" }
+                GridLayout {
+                    visible: root.page === "look"
+                    Layout.fillWidth: true; columns: 3; rowSpacing: 6; columnSpacing: 6
+                    Repeater {
+                        model: [["auto", "Automatic"], ["soft", "Soft"], ["vivid", "Vivid"], ["playful", "Playful"], ["muted", "Muted"], ["grey", "Grey"]]
+                        Choice { required property var modelData; text: modelData[1]; cur: Theme.colorStyle === modelData[0]; onPicked: root.theme("style", modelData[0]) }
+                    }
+                }
+                SectionLabel { visible: root.page === "look"; text: "Island" }
+                RowLayout {
+                    visible: root.page === "look"
+                    Layout.fillWidth: true; spacing: 6
+                    Choice { text: "Black"; cur: Theme.islandStyle === "black"; onPicked: { Theme.islandStyle = "black"; root.theme("look", "island", "black"); } }
+                    Choice { text: "Tinted"; cur: Theme.islandStyle === "tinted"; onPicked: { Theme.islandStyle = "tinted"; root.theme("look", "island", "tinted"); } }
+                }
+                SectionLabel { visible: root.page === "look"; text: "Panels" }
+                RowLayout {
+                    visible: root.page === "look"
+                    Layout.fillWidth: true; spacing: 6
+                    Repeater {
+                        model: [["clear", "Clear"], ["normal", "Normal"], ["solid", "Solid"]]
+                        Choice { required property var modelData; text: modelData[1]; cur: Theme.glassLevel === modelData[0]
+                                 onPicked: { Theme.glassLevel = modelData[0]; root.theme("look", "glass", modelData[0]); } }
                     }
                 }
                 SectionLabel { visible: root.page === "look"; text: "Wallpaper" }

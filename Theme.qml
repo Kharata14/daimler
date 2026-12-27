@@ -12,6 +12,7 @@ Singleton {
 
     // accent follows the wallpaper: scripts/theme.py writes this file (Ctrl+Super+T picks a wallpaper)
     property color accent: "#ffb4a9"
+    Behavior on accent { ColorAnimation { duration: 450; easing.type: Easing.OutCubic } }   // a new colour fades in
 
     // Light / dark. The system's colour scheme (gsettings) is the truth: apps follow it too.
     // setLight() recolours everything (GTK, terminal, accent): scripts/theme.py.
@@ -39,12 +40,14 @@ Singleton {
     // ink at some strength: tracks, rings, faint fills. White on dark glass, black on light glass.
     function ink(a) { return light ? Qt.rgba(0, 0, 0, a * 0.62) : Qt.rgba(1, 1, 1, a); }
     // the glass: a thin tint the blur behind does the work through
-    readonly property color glass: light ? Qt.rgba(0.97, 0.97, 0.99, 0.62) : Qt.rgba(0.17, 0.17, 0.2, 0.46)
-    readonly property color glassStrong: light ? Qt.rgba(0.97, 0.97, 0.99, 0.84) : Qt.rgba(0.12, 0.12, 0.15, 0.7)
+    // how see-through panels are (Appearance › Panels): clear, normal or solid
+    readonly property real glassK: glassLevel === "clear" ? 0.62 : glassLevel === "solid" ? 1.5 : 1
+    readonly property color glass: light ? Qt.rgba(0.97, 0.97, 0.99, Math.min(0.96, 0.62 * glassK)) : Qt.rgba(0.17, 0.17, 0.2, Math.min(0.94, 0.46 * glassK))
+    readonly property color glassStrong: light ? Qt.rgba(0.97, 0.97, 0.99, Math.min(0.97, 0.84 * glassK)) : Qt.rgba(0.12, 0.12, 0.15, Math.min(0.96, 0.7 * glassK))
     readonly property color line: light ? Qt.rgba(0, 0, 0, 0.13) : Qt.rgba(1, 1, 1, 0.17)
     readonly property color tile: light ? Qt.rgba(1, 1, 1, 0.62) : Qt.rgba(1, 1, 1, 0.11)
     readonly property color tileHover: light ? Qt.rgba(1, 1, 1, 0.85) : Qt.rgba(1, 1, 1, 0.19)
-    readonly property color island: "#000000"     // the island stays black in both, like a phone's
+    readonly property color island: islandStyle === "tinted" ? Qt.hsla(accent.hslHue, Math.min(0.45, accent.hslSaturation * 0.6), 0.12, 1) : "#000000"     // the island stays black in both, like a phone's
     // the accent on the black island: in light mode the accent is dark, so a light shade of it there
     readonly property color islandAccent: light ? Qt.hsla(accent.hslHue, Math.min(1, accent.hslSaturation + 0.1), 0.76, 1) : accent
 
@@ -54,6 +57,11 @@ Singleton {
     readonly property string home: Quickshell.env("HOME")
 
     property string wallpaper: ""
+    // Appearance choices (scripts/theme.py keeps them with the wallpaper)
+    property string accentFrom: "wallpaper"      // wallpaper | wallpaper:N | #rrggbb
+    property string colorStyle: "auto"           // auto | soft | vivid | playful | muted | grey
+    property string islandStyle: "black"         // black | tinted
+    property string glassLevel: "normal"         // clear | normal | solid
 
     FileView {
         path: root.home + "/.local/state/quickshell/daimler-colors/colors.json"
@@ -65,6 +73,7 @@ Singleton {
         path: root.home + "/.local/state/quickshell/daimler-theme.json"     // the wallpaper you chose
         watchChanges: true
         onFileChanged: reload()
-        onLoaded: { try { root.wallpaper = JSON.parse(text()).wallpaper || ""; } catch (e) {} }
+        onLoaded: { try { const t = JSON.parse(text()); root.wallpaper = t.wallpaper || ""; root.accentFrom = t.accent || "wallpaper";
+                          root.colorStyle = t.style || "auto"; root.islandStyle = t.island || "black"; root.glassLevel = t.glass || "normal"; } catch (e) {} }
     }
 }

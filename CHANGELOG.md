@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.7
+
+- **Your own colours**: pick the accent from the wallpaper's own colours, from nine ready ones, or from
+  anything on screen with the colour picker. A colour you choose stays when the wallpaper changes; apps,
+  the terminal and window borders follow, and it fades in (Settings › Appearance)
+- **Colour style**: Soft, Vivid, Playful, Muted or Grey, or Automatic as before (Settings › Appearance)
+- **A tinted island**: dark in your accent colour instead of black, if you like (Settings › Appearance)
+- **Clearer or more solid panels** for the Control Center, Settings, the dock and the rest (Settings › Appearance)
+
 ## 0.2.6
 
 - **Screens you plug in**: choose, once per screen, whether your workspaces move to it and which layout
