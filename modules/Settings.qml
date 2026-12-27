@@ -74,7 +74,7 @@ Scope {
                 display: "display screen monitor resolution refresh rate hz scale brightness night light hdmi external",
                 atlas: "atlas assistant voice ai gemini api key chat wake",
                 power: "battery power charging saver performance sleep lid",
-                keyboard: "keyboard layout language georgian english shortcuts key repeat typing",
+                keyboard: "keyboard layout language georgian english shortcuts key repeat typing windows alt tab alt+tab f4 snap win",
                 time: "date time clock zone timezone 24-hour 12-hour region",
                 privacy: "privacy security camera microphone firewall encryption lock screen sleep idle clipboard history",
                 printers: "printers printing scanner cups",
@@ -277,10 +277,18 @@ Scope {
                       onExited: (code) => { if (code === 126 || code === 127) win.sysMsg = "Cancelled"; else if (code !== 0) win.sysMsg = "That didn't work";
                                             timeP.running = true; secP.running = true; prnP.running = true; } }
             function sys2(args) { sysP.command = args; sysP.running = true; }
+            // Settings › Keyboard › Windows-style shortcuts (scripts/hyprset.py keys / key; end of hypr/keys.lua)
+            property var wk: ({})
+            Process { id: wkP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/hyprset.py", "keys"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.wk = JSON.parse(text); } catch (e) {} } } }
+            Process { id: wkSetP; onExited: wkP.running = true }
+            function wkey(name, on) { const w = Object.assign({}, win.wk); if (name === "all") { for (const k in w) w[k] = on; } else w[name] = on; win.wk = w;
+                                      wkSetP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/hyprset.py", "key", name, on ? "on" : "off"]; wkSetP.running = true; }
             function loadPage(pg) {
                 if (pg === "calendar") Agenda.refresh(false);
                 if (pg === "about") Updates.checkDaimler(false);
                 if (pg === "mouse" || pg === "access" || pg === "keyboard") hyP.running = true;
+                if (pg === "keyboard") wkP.running = true;
                 if (pg === "time") timeP.running = true;
                 if (pg === "privacy") secP.running = true;
                 if (pg === "printers") prnP.running = true;
@@ -888,6 +896,26 @@ Scope {
                             Row2 { icon: "keyboard_command_key"; title: "All keyboard shortcuts"; sub: "Tap Super for the app library · Super + / for this list"; clickable: true
                                    onClicked: { Ui.settings = false; Ui.picker = "keys"; }
                                    Sym { icon: "chevron_right"; size: 20; color: Theme.sub } }
+                        }
+                        Group {
+                            visible: scope.page === "keyboard"; title: "Windows-style shortcuts"
+                            Txt { x: 16; width: parent.width - 32; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.sub; lineHeight: 1.25; bottomPadding: 4
+                                  text: "For hands used to Windows. Each one is off until you turn it on; Daimler's other shortcuts stay as they are." }
+                            Row2 { icon: "tab"; title: "Alt + Tab switches windows"; sub: "Hold Alt and tap Tab to go further back · Alt+Shift+Tab the other way"
+                                   Toggle { on: !!win.wk.altTab; onToggled: win.wkey("altTab", !win.wk.altTab) } }
+                            Row2 { icon: "close"; title: "Alt + F4 closes the window"; sub: "Otherwise Alt+F4 goes to the app and Super+Q closes"
+                                   Toggle { on: !!win.wk.altF4; onToggled: win.wkey("altF4", !win.wk.altF4) } }
+                            Row2 { icon: "splitscreen_left"; title: "Super + arrows snap windows"; sub: "↑ maximize · ↓ restore · Super+D desktop · Super+Shift+arrows: next window"
+                                   Toggle { on: !!win.wk.windowKeys; onToggled: win.wkey("windowKeys", !win.wk.windowKeys) } }
+                            Row2 { icon: "search"; title: "Super + S searches"; sub: "So does Super+R · Super+A: Control Center · scratchpad: Ctrl+Super+S"
+                                   Toggle { on: !!win.wk.search; onToggled: win.wkey("search", !win.wk.search) } }
+                            Row2 { icon: "screenshot_monitor"; title: "Super + Print saves a screenshot"; sub: "To Pictures › Screenshots"
+                                   Toggle { on: !!win.wk.print; onToggled: win.wkey("print", !win.wk.print) } }
+                            Row2 { icon: "select_all"; title: "All of them"
+                                   Btn { readonly property bool all: Object.keys(win.wk).length > 0 && Object.values(win.wk).every(v => v)
+                                         text: all ? "Turn all off" : "Turn all on"; onClicked: win.wkey("all", !all) } }
+                            Txt { x: 16; width: parent.width - 32; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.sub; lineHeight: 1.3; topPadding: 4; bottomPadding: 8
+                                  text: "Already the same as on Windows: Super+E files · Super+L lock · Super+V clipboard · Super+. emoji · Super+Shift+S screenshot · Super+Tab all windows · Super+I settings · Ctrl+Shift+Esc task manager · Ctrl+Super+←/→ desktops · Ctrl+Alt+Del" }
                         }
 
                         // ------------------------------------------------ default apps

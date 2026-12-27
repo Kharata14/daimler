@@ -5,6 +5,9 @@
     hyprset.py set <option> <value> remember it in ~/.config/hypr/custom/daimler-settings.lua (loaded at login
                                     after your own settings) and apply it right away (hyprctl eval)
     hyprset.py reset <option>       forget Daimler's value (your own config's value applies after the next login)
+    hyprset.py keys                 JSON {name: on} of the Windows-style shortcuts (Settings › Keyboard)
+    hyprset.py key <name> <on|off>  turn one on or off: ~/.config/hypr/custom/daimler-keys.lua, read by
+                                    Daimler's keys.lua; Hyprland reloads its config to use it right away
 
 Only options in OPTIONS can be set. Your own config files are never edited.
 """
@@ -22,6 +25,9 @@ OPTIONS = {   # option -> type
     "input:touchpad:clickfinger_behavior": bool,
     "cursor:zoom_factor": float, "animations:enabled": bool, "decoration:screen_shader": str,
 }
+
+KEYS_LUA = os.path.join(HOME, ".config/hypr/custom/daimler-keys.lua")
+KEYS = ("altTab", "altF4", "windowKeys", "search", "print")   # see the end of hypr/keys.lua
 
 
 def hyprctl(*a):
@@ -108,8 +114,36 @@ def coerce(opt, raw):
     return raw
 
 
+def keys_load():
+    try:
+        text = open(KEYS_LUA).read()
+    except OSError:
+        return {}
+    return {k: True for k in KEYS if re.search(r"\b%s\s*=\s*true\b" % k, text)}
+
+
+def keys_save(on):
+    os.makedirs(os.path.dirname(KEYS_LUA), exist_ok=True)
+    tmp = KEYS_LUA + ".new"
+    with open(tmp, "w") as f:
+        f.write("-- Written by Daimler Settings › Keyboard › Windows-style shortcuts. Edit there, not here.\n")
+        f.write("return { " + ", ".join(f"{k} = true" for k in KEYS if on.get(k)) + " }\n")
+    os.replace(tmp, KEYS_LUA)
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
+    if a[:1] == ["keys"]:
+        print(json.dumps({k: keys_load().get(k, False) for k in KEYS}))
+        sys.exit(0)
+    if a[:1] == ["key"] and len(a) == 3 and (a[1] in KEYS or a[1] == "all"):
+        on = keys_load()
+        for k in (KEYS if a[1] == "all" else [a[1]]):
+            on[k] = a[2] in ("1", "true", "on")
+        keys_save(on)
+        out = hyprctl("reload").strip()
+        print(json.dumps({"ok": out == "ok", **{k: on.get(k, False) for k in KEYS}}))
+        sys.exit(0)
     if a[:1] == ["get"]:
         print(json.dumps({o: get(o) for o in OPTIONS}))
     elif a[:1] == ["set"] and len(a) == 3 and a[1] in OPTIONS:

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Windows-style shortcuts**, for hands used to Windows (Settings › Keyboard): Alt+Tab, Alt+F4, Super+arrows
+  to snap, Super+D for the desktop, Super+S to search, Super+Print. Each one is off until you turn it on
+
 ## 0.2.0
 
 - **Calendar on the island**: Google, Outlook, iCloud or any iCal address (Settings › Calendar). The next

@@ -103,6 +103,8 @@ Settings › Look shows both. Credits: [wallpapers/CREDITS.md](wallpapers/CREDIT
 Daimler sets up `~/.config/hypr/hyprland.lua`. Put your own Hyprland settings, rules and shortcuts in
 `~/.config/hypr/custom/` (`general.lua`, `rules.lua`, `keybinds.lua`, …): they load after Daimler's,
 so they win, and updates never touch them. Super+/ lists every shortcut.
+Used to Windows? Settings › Keyboard › Windows-style shortcuts turns on Alt+Tab, Alt+F4, Super+arrows
+to snap and the like, one by one.
 
 ## If something goes wrong
 

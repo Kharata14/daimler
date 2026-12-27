@@ -91,8 +91,9 @@ key("CTRL + ALT + R", run(record .. " --fullscreen"), { locked = true })
 key("SUPER + SHIFT + ALT + R", run(record .. " --fullscreen --sound"), { locked = true, description = "Tools: Record the screen (with sound)" })
 local grabScreen = "grim -o \"$(hyprctl activeworkspace -j | jq -r '.monitor')\""
 key("Print", run(grabScreen .. " - | wl-copy"), { locked = true, description = "Tools: Screenshot (copied)" })
-key("CTRL + Print", run("d=\"$(xdg-user-dir PICTURES)/Screenshots\"; mkdir -p \"$d\" && f=\"$d/Screenshot_$(date '+%Y-%m-%d_%H.%M.%S').png\" && "
-    .. grabScreen .. " \"$f\" && wl-copy < \"$f\""), { locked = true, description = "Tools: Screenshot (saved and copied)" })
+local saveScreen = "d=\"$(xdg-user-dir PICTURES)/Screenshots\"; mkdir -p \"$d\" && f=\"$d/Screenshot_$(date '+%Y-%m-%d_%H.%M.%S').png\" && "
+    .. grabScreen .. " \"$f\" && wl-copy < \"$f\""
+key("CTRL + Print", run(saveScreen), { locked = true, description = "Tools: Screenshot (saved and copied)" })
 
 ---------------------------------------------------------------- zoom
 local function zoom(by)
@@ -217,3 +218,81 @@ key("SUPER + X", run(apps.text), { description = "Apps: Text editor" })
 key("CTRL + SUPER + SHIFT + ALT + W", run(apps.office), { description = "Apps: Office" })
 key("CTRL + SUPER + V", run(apps.mixer), { description = "Apps: Volume mixer" })
 key("CTRL + SHIFT + Escape", run(apps.tasks), { description = "Apps: Task manager" })
+
+---------------------------------------------------------------- Windows-style shortcuts
+-- For people used to Windows: Settings › Keyboard › Windows-style shortcuts. Each one is off until
+-- chosen there (written to ~/.config/hypr/custom/daimler-keys.lua); the shortcuts above stay otherwise.
+do
+    local config = os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")
+    local ok, pick = pcall(dofile, config .. "/hypr/custom/daimler-keys.lua")
+    if not ok or type(pick) ~= "table" then pick = {} end
+    local function swap(combo, action, opts) hl.unbind(combo); key(combo, action, opts) end
+
+    if pick.altTab then   -- hold Alt, tap Tab: the windows on the screens, most recently used first
+        local list, at, last = nil, 1, 0
+        local function step(by)
+            if not list or os.time() - last > 4 then
+                local ws = {}
+                for _, w in ipairs(hl.get_windows()) do
+                    if w.mapped and not w.hidden and w.workspace and w.workspace.visible and not w.workspace.special then ws[#ws + 1] = w end
+                end
+                table.sort(ws, function(a, b) return a.focus_history_id < b.focus_history_id end)
+                list, at = {}, 1
+                for i, w in ipairs(ws) do list[i] = w.address end
+            end
+            last = os.time()
+            if #list < 2 then return end
+            at = (at - 1 + by) % #list + 1
+            hl.dispatch(hl.dsp.focus({ window = "address:" .. list[at] }))
+            hl.dispatch(hl.dsp.window.bring_to_top())
+        end
+        key("ALT + Tab", function() step(1) end, { repeating = true, description = "Windows: Switch windows (hold Alt)" })
+        key("ALT + SHIFT + Tab", function() step(-1) end, { repeating = true })
+        hl.on("input.keyboard.key", function(code, _, state)   -- 64/108 = Alt left/right: letting go ends the round
+            if (code == 64 or code == 108) and state == 0 then list = nil end
+        end)
+    end
+
+    if pick.altF4 then
+        swap("ALT + F4", hl.dsp.window.close(), { description = "Windows: Close (Alt+F4)" })
+    end
+
+    if pick.windowKeys then   -- Super+arrows place the window; moving the focus goes to Super+Shift+arrows
+        for arrow, dir in pairs({ Left = "l", Right = "r", Up = "u", Down = "d" }) do
+            swap("SUPER + SHIFT + " .. arrow, hl.dsp.focus({ direction = dir }), { description = "Windows: Focus " .. arrow:lower() })
+        end
+        swap("SUPER + Left", hl.dsp.window.move({ direction = "l" }), { description = "Windows: Snap left" })
+        swap("SUPER + Right", hl.dsp.window.move({ direction = "r" }), { description = "Windows: Snap right" })
+        swap("SUPER + Up", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }), { description = "Windows: Maximize" })
+        swap("SUPER + Down", function()
+            local w = hl.get_active_window()
+            if w and w.fullscreen == 1 then hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
+            elseif w and (w.fullscreen or 0) > 1 then hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" })) end
+        end, { description = "Windows: Restore" })
+        local back = nil   -- Super+D: an empty workspace (the desktop), and back again
+        swap("SUPER + D", function()
+            local cur = hl.get_active_workspace()
+            if not cur or not cur.id or cur.id < 1 then return end
+            if back and cur.windows == 0 then hl.dispatch(hl.dsp.focus({ workspace = back })); back = nil; return end
+            if cur.windows == 0 then return end
+            local base = math.floor((cur.id - 1) / 10) * 10
+            for i = 1, 10 do
+                local ws = hl.get_workspace(base + i)   -- one that's empty, not showing elsewhere, on this screen
+                if not ws or (ws.windows == 0 and not ws.visible and ws.monitor and cur.monitor and ws.monitor.name == cur.monitor.name) then
+                    back = cur.id; hl.dispatch(hl.dsp.focus({ workspace = base + i })); return
+                end
+            end
+        end, { description = "Windows: Show the desktop" })
+    end
+
+    if pick.search then   -- Super+S / Super+R search, Super+A the Control Center (Quick Settings)
+        swap("SUPER + S", desktop("search"), { description = "Desktop: Search" })
+        swap("SUPER + R", desktop("search"))
+        swap("SUPER + A", desktop("controlCenter"), { description = "Desktop: Control Center" })
+        swap("CTRL + SUPER + S", hl.dsp.workspace.toggle_special("special"), { description = "Workspaces: Scratchpad" })
+    end
+
+    if pick.print then
+        key("SUPER + Print", run(saveScreen), { locked = true, description = "Tools: Screenshot (saved)" })
+    end
+end
