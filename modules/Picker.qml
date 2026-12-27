@@ -60,7 +60,7 @@ Overlay {
         height: cardH.value
         x: (parent.width - width) / 2
         y: parent.height * 0.15
-        radius: 28
+        radius: Theme.r(28)
         clip: true
         MouseArea { anchors.fill: parent }
 
@@ -88,7 +88,7 @@ Overlay {
             delegate: Rectangle {
                 required property var modelData
                 required property int index
-                width: list.width; height: 46; radius: 14
+                width: list.width; height: 46; radius: Theme.r(14)
                 color: index === ov.sel ? Theme.tileHover : (cm.containsMouse ? Theme.tile : "transparent")
                 Row {
                     anchors.fill: parent; anchors.leftMargin: 14; spacing: 12
@@ -113,7 +113,7 @@ Overlay {
             delegate: Rectangle {
                 required property var modelData
                 required property int index
-                width: grid.cellWidth; height: grid.cellHeight; radius: 14
+                width: grid.cellWidth; height: grid.cellHeight; radius: Theme.r(14)
                 color: index === ov.sel ? Theme.tileHover : (em.containsMouse ? Theme.tile : "transparent")
                 Spring { id: es; target: em.pressed ? 0.85 : (em.containsMouse ? 1.15 : 1); k: 300; c: 22; precision: 0.001 }
                 scale: es.value

@@ -73,10 +73,11 @@ Variants {
         // ---------------------------------------------------------------- workspace dots
         Glass {
             id: pager
+            visible: Ui.opt("barDots")        // Settings › Top bar
             x: 12
             Spring { id: pagerY; target: Ui.barHidden ? -50 : 8; k: 220; c: 22; precision: 0.2 }
             y: pagerY.value
-            height: 34; radius: 17
+            height: 34; radius: Theme.r(17)
             width: dots.implicitWidth + 26
             Row {
                 id: dots
@@ -106,7 +107,8 @@ Variants {
         // ---------------------------------------------------------------- the focused app
         AppBar {
             id: appBar
-            x: pager.x + pager.width + 8
+            visible: Ui.opt("barApp")
+            x: pager.visible ? pager.x + pager.width + 8 : 12
             y: pagerY.value
             maxWidth: Math.max(0, island.x - 16 - x)
             screenRef: win.screen
@@ -184,7 +186,7 @@ Variants {
             visible: Phone.paired
             anchors.right: status.left; anchors.rightMargin: 8
             y: statusY.value
-            height: 34; radius: 17
+            height: 34; radius: Theme.r(17)
             width: phRow.implicitWidth + 24
             color: Phone.mirroring || phDrop.containsDrag ? Theme.accent : phM.containsMouse ? Theme.tileHover : Theme.glass
             Behavior on color { ColorAnimation { duration: 200 } }
@@ -226,52 +228,79 @@ Variants {
             anchors.right: parent.right; anchors.rightMargin: 12
             Spring { id: statusY; target: Ui.barHidden ? -50 : 8; k: 220; c: 22; precision: 0.2 }
             y: statusY.value
-            height: 34; radius: 17
+            height: 34; radius: Theme.r(17)
             width: statusRow.implicitWidth + 28
             color: statusMouse.containsMouse || Ui.cc ? Theme.tileHover : Theme.glass
             Behavior on color { ColorAnimation { duration: 200 } }
             MouseArea { id: statusMouse; anchors.fill: parent; hoverEnabled: true; onClicked: Ui.open("cc") }
-            Row {
-                id: statusRow
-                anchors.centerIn: parent
-                spacing: 10
-                Repeater {
-                    model: SystemTray.items
-                    IconImage {
-                        required property var modelData
-                        anchors.verticalCenter: parent.verticalCenter
-                        implicitSize: 16
-                        source: modelData.icon
-                        MouseArea {
-                            anchors.fill: parent
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                            onClicked: (m) => {
-                                const it = parent.modelData;
-                                if (m.button === Qt.LeftButton && !it.onlyMenu) it.activate();
-                                else if (m.button === Qt.MiddleButton) it.secondaryActivate();
-                                else if (it.hasMenu) {
-                                    const p = parent.mapToItem(null, 0, parent.height + 10);
-                                    it.display(win, p.x, p.y);
+            Component { id: trayC
+                Row { spacing: 10
+                    Repeater {
+                        model: SystemTray.items
+                        IconImage {
+                            required property var modelData
+                            anchors.verticalCenter: parent.verticalCenter
+                            implicitSize: 16
+                            source: modelData.icon
+                            MouseArea {
+                                anchors.fill: parent
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                                onClicked: (m) => {
+                                    const it = parent.modelData;
+                                    if (m.button === Qt.LeftButton && !it.onlyMenu) it.activate();
+                                    else if (m.button === Qt.MiddleButton) it.secondaryActivate();
+                                    else if (it.hasMenu) {
+                                        const p = parent.mapToItem(null, 0, parent.height + 10);
+                                        it.display(win, p.x, p.y);
+                                    }
                                 }
                             }
                         }
                     }
+                } }
+            Component { id: vpnC; Sym { property bool want: Ui.opt("vpnBar") && !!Vpn.active; icon: "vpn_lock"; size: 16 } }   // a VPN is on
+            Component { id: wifiC; Sym { icon: Sys.airplane ? "flight" : Sys.wifi ? (Sys.ssid ? "wifi" : "wifi_find") : "wifi_off"; size: 17 } }
+            Component { id: btC; Sym { property bool want: Sys.bt; icon: "bluetooth"; size: 16 } }
+            Component { id: dndC; Sym { property bool want: Ui.dnd; icon: "do_not_disturb_on"; size: 16 } }
+            Component { id: volC; Sym { icon: Audio.muted || Audio.volume === 0 ? "volume_off" : Audio.volume < 0.4 ? "volume_down" : "volume_up"; size: 17 } }
+            Component { id: kbdC; Txt { property bool want: text !== ""; font.pixelSize: 12; font.weight: Font.DemiBold
+                                        text: (Sys.layout || "").replace(/\s*\(.*\)$/, "").slice(0, 2).toUpperCase() } }
+            Component { id: weatherC; Row { property bool want: Weather.now.temp !== undefined; spacing: 3
+                Sym { icon: Weather.now.icon || "partly_cloudy_day"; size: 16; anchors.verticalCenter: parent.verticalCenter }
+                Txt { text: (Weather.now.temp ?? "") + "°"; font.pixelSize: 13; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter } } }
+            Component { id: battC; Row {
+                property bool want: Sys.hasBattery
+                spacing: 4
+                Sym {
+                    size: 17; anchors.verticalCenter: parent.verticalCenter
+                    icon: Sys.charging ? "battery_charging_full" : ["battery_0_bar", "battery_1_bar", "battery_2_bar", "battery_3_bar", "battery_4_bar", "battery_5_bar", "battery_6_bar", "battery_full"][Math.min(7, Math.floor(Sys.battery * 8))]
+                    color: Sys.battery < 0.15 && !Sys.charging ? "#ff6b6b" : Theme.text
                 }
-                Sym { visible: Ui.opt("vpnBar") && !!Vpn.active; icon: "vpn_lock"; size: 16; anchors.verticalCenter: parent.verticalCenter }   // a VPN is on
-                Sym { icon: Sys.airplane ? "flight" : Sys.wifi ? (Sys.ssid ? "wifi" : "wifi_find") : "wifi_off"; size: 17; anchors.verticalCenter: parent.verticalCenter }
-                Sym { visible: Sys.bt; icon: "bluetooth"; size: 16; anchors.verticalCenter: parent.verticalCenter }
-                Sym { visible: Ui.dnd; icon: "do_not_disturb_on"; size: 16; anchors.verticalCenter: parent.verticalCenter }
-                Row {
-                    visible: Sys.hasBattery
-                    spacing: 4
-                    anchors.verticalCenter: parent.verticalCenter
-                    Sym {
-                        size: 17; anchors.verticalCenter: parent.verticalCenter
-                        icon: Sys.charging ? "battery_charging_full" : ["battery_0_bar", "battery_1_bar", "battery_2_bar", "battery_3_bar", "battery_4_bar", "battery_5_bar", "battery_6_bar", "battery_full"][Math.min(7, Math.floor(Sys.battery * 8))]
-                        color: Sys.battery < 0.15 && !Sys.charging ? "#ff6b6b" : Theme.text
+                Txt { visible: Ui.opt("barBattPct"); text: Math.round(Sys.battery * 100) + "%"; font.pixelSize: 13; font.weight: Font.DemiBold; font.features: { "tnum": 1 }
+                      anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: 1 }   // digits have no descenders: nudge to the icons' optical centre
+            } }
+            Component { id: clockC; Txt {
+                id: bclk
+                font.pixelSize: 13; font.weight: Font.DemiBold; font.features: { "tnum": 1 }
+                function tick() { const d = new Date(); bclk.text = (Ui.opt("clockDate") ? Qt.formatDate(d, "ddd d MMM") + "  " : "") + Qt.formatTime(d, Ui.clockFmt); }
+                Timer { running: true; repeat: true; triggeredOnStart: true; interval: Ui.opt("clockSeconds") ? 1000 : 5000; onTriggered: bclk.tick() }
+                Connections { target: Ui; function onOptsChanged() { bclk.tick(); } function onClock24Changed() { bclk.tick(); } }
+            } }
+            Row {
+                id: statusRow
+                anchors.centerIn: parent
+                spacing: 10
+                // what the pill shows, in the order chosen in Settings › Top bar
+                Repeater {
+                    model: Ui.barList
+                    Loader {
+                        required property var modelData
+                        active: modelData.on
+                        visible: active && !!item && (item.want ?? true)    // (item.visible would follow ours: never back)
+                        anchors.verticalCenter: parent.verticalCenter
+                        sourceComponent: ({ tray: trayC, vpn: vpnC, wifi: wifiC, bt: btC, dnd: dndC, battery: battC, volume: volC,
+                                            keyboard: kbdC, weather: weatherC, clock: clockC })[modelData.id] ?? null
                     }
-                    Txt { text: Math.round(Sys.battery * 100) + "%"; font.pixelSize: 13; font.weight: Font.DemiBold; font.features: { "tnum": 1 }
-                          anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: 1 }   // digits have no descenders: nudge to the icons' optical centre
                 }
             }
         }

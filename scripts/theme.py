@@ -14,7 +14,19 @@ the terminal and window borders. Needs matugen (for the Material colour maths).
     theme.py pickcolor           pick the accent from anything on screen (hyprpicker)
     theme.py style <style>       auto, soft, vivid, playful, muted or grey
     theme.py sources             JSON: the wallpaper's own colours, to choose from (remembered)
-    theme.py look <key> <value>  island black|tinted, glass clear|normal|solid (no recolouring)
+    theme.py look <key> <value>  island black|tinted, glass clear|normal|solid, corners round|softer|square,
+                                 font <family>, glow on|off (the active window glows in the accent)
+    theme.py window <key> <v>    how windows sit: gaps none|small|normal|large, border 0-3,
+                                 dim off|light|medium|strong (inactive windows a little darker)
+
+Looks (Settings › Style): everything about how the desktop looks, saved under a name.
+    theme.py looks               JSON {looks: [{id, name, wallpaper, accent, …}], auto: {on, day, night, dayAt, nightAt}}
+    theme.py look-save <name> [id]   the look you have now (over look <id> if given)
+    theme.py look-use <id>       put that look on
+    theme.py look-rename <id> <name> / look-remove <id>
+    theme.py look-export <id>    save it as a .daimler-look file you can share (a file dialog asks where)
+    theme.py look-import [file]  add a look from such a file (a file dialog if no file is given)
+    theme.py look-auto <on|off> [day id] [night id] [dayAt] [nightAt]   a day look and a night look
 
 Wallpapers: yours in ~/Pictures/Wallpapers, Daimler's in ~/.local/share/wallpapers/Daimler.
 name-dark.jpg / name-light.jpg pairs follow light and dark mode.
@@ -23,7 +35,7 @@ Saved: ~/.local/state/quickshell/daimler-theme.json (wallpaper, mode, accent, st
 Made:  ~/.local/state/quickshell/daimler-colors/ (colors.json for the desktop, hyprland.lua,
        kitty.conf, sequences.txt for other terminals) and ~/.config/gtk-{3,4}.0/gtk.css
 """
-import colorsys, glob, json, os, random, re, subprocess, sys, tempfile
+import colorsys, glob, json, os, random, re, subprocess, sys, tempfile, time
 
 HOME = os.path.expanduser("~")
 STATE = os.path.join((os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state"), "quickshell")
@@ -126,6 +138,12 @@ def colorfulness(path):
 STYLES = {"soft": "scheme-tonal-spot", "vivid": "scheme-vibrant", "playful": "scheme-expressive",
           "muted": "scheme-neutral", "grey": "scheme-monochrome"}
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+CORNERS = {"round": 18, "softer": 10, "square": 3}                 # window rounding for each
+GAPS = {"none": (0, 0), "small": (2, 3), "normal": (4, 5), "large": (8, 14)}
+DIM = {"off": 0.0, "light": 0.05, "medium": 0.12, "strong": 0.22}
+HYPRSET = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hyprset.py")
+LOOKS = os.path.join(CONF, "daimler", "looks.json")
+LOOK_KEYS = ("wallpaper", "mode", "accent", "style", "island", "glass", "corners", "font", "glow", "gaps", "border", "dim")
 
 
 def matugen(*args, timeout=60):
@@ -226,7 +244,10 @@ def write_all(pal, mode, wallpaper):
         f'        inactive_border = "rgba({strip("surface_container_low", "33")})",\n'
         "    } },\n"
         f'    misc = {{ background_color = "rgba({dark["surface"].lstrip("#")}ff)" }},\n'
-        "})\n"
+        + (f'    decoration = {{ shadow = {{ range = 22, render_power = 3, color = "rgba({strip("primary", "44")})", color_inactive = "rgba(00000020)" }} }},\n'
+           if load().get("glow") else
+           '    decoration = { shadow = { range = 20, render_power = 4, color = "rgba(00000020)", color_inactive = "rgba(00000020)" } },\n')
+        + "})\n"
         f'hl.window_rule({{ match = {{ pin = 1 }}, border_color = "rgba({strip("primary", "aa")}) rgba({strip("primary", "77")})" }})\n')
     write(os.path.join(OUT, "hyprland.lua"), hyprl)
 
@@ -309,8 +330,8 @@ def tell_apps(seq):
         except OSError:
             pass
     try:
-        with open(os.path.join(OUT, "hyprland.lua")) as f:
-            run("hyprctl", "eval", f.read(), timeout=5)
+        with open(os.path.join(OUT, "hyprland.lua")) as f:   # (without the comment: hyprctl reads "--" as an option)
+            run("hyprctl", "eval", "\n".join(l for l in f.read().splitlines() if not l.lstrip().startswith("--")), timeout=5)
     except (OSError, subprocess.SubprocessError):
         pass
 
@@ -381,6 +402,228 @@ def init():
     return apply()
 
 
+# --- looks: corners, font, windows, and named sets of all of it ------------------------------------
+
+def hyprset(opt, value):
+    run(sys.executable, "-I", HYPRSET, "set", opt, str(value), timeout=10)
+
+
+def set_look(key, value, recolour=True):
+    ok = {"island": ("black", "tinted"), "glass": ("clear", "normal", "solid"), "corners": tuple(CORNERS),
+          "glow": ("on", "off")}
+    if key == "font" and value == "default":
+        save({k: v for k, v in load().items() if k != "font"})
+        return {"ok": True}
+    if key == "font":
+        value = value.strip()
+        if not value or len(value) > 64 or not all(ch.isprintable() for ch in value):
+            return {"ok": False, "error": "no such font"}
+        save(dict(load(), font=value))
+        return {"ok": True}
+    if value not in ok.get(key, ()):
+        return {"ok": False, "error": "unknown"}
+    if key == "glow":
+        save(dict(load(), glow=value == "on"))
+        return apply() if recolour else {"ok": True}
+    save(dict(load(), **{key: value}))
+    if key == "corners":
+        hyprset("decoration:rounding", CORNERS[value])
+    return {"ok": True}
+
+
+def set_window(key, value):
+    if key == "gaps" and value in GAPS:
+        save(dict(load(), gaps=value))
+        hyprset("general:gaps_in", GAPS[value][0])
+        hyprset("general:gaps_out", GAPS[value][1])
+    elif key == "border" and value in ("0", "1", "2", "3"):
+        save(dict(load(), border=int(value)))
+        hyprset("general:border_size", int(value))
+    elif key == "dim" and value in DIM:
+        save(dict(load(), dim=value))
+        hyprset("decoration:dim_inactive", "true" if DIM[value] else "false")
+        if DIM[value]:
+            hyprset("decoration:dim_strength", DIM[value])
+    else:
+        return {"ok": False, "error": "unknown"}
+    return {"ok": True}
+
+
+def looks_load():
+    try:
+        with open(LOOKS) as f:
+            d = json.load(f)
+        if isinstance(d, dict) and isinstance(d.get("looks"), list):
+            return d
+    except (OSError, ValueError):
+        pass
+    return {"looks": [], "auto": {"on": False, "day": "", "night": "", "dayAt": 7, "nightAt": 19}}
+
+
+def looks_keep(d):
+    os.makedirs(os.path.dirname(LOOKS), exist_ok=True)
+    write(LOOKS, json.dumps(d, indent=1, ensure_ascii=False))
+
+
+def current_look():
+    s = load()
+    cur = {k: s[k] for k in LOOK_KEYS if k in s}
+    cur.setdefault("mode", system_mode())
+    return cur
+
+
+def look_save(name, lid=None):
+    d = looks_load()
+    name = " ".join(name.split())[:40]
+    for l in d["looks"]:
+        if lid and l["id"] == lid:
+            l.update(current_look(), name=name or l["name"])
+            looks_keep(d)
+            return {"ok": True, "id": lid}
+    lid = "k" + str(int(time.time() * 1000))
+    d["looks"].append(dict(current_look(), id=lid, name=name or "My look"))
+    looks_keep(d)
+    return {"ok": True, "id": lid}
+
+
+def look_use(lid, look=None):
+    l = look or next((l for l in looks_load()["looks"] if l["id"] == lid), None)
+    if not l:
+        return {"ok": False, "error": "No such look"}
+    l = dict({"island": "black", "glass": "normal", "corners": "round", "glow": False, "gaps": "normal",
+              "border": 1, "dim": "light", "font": ""}, **l)         # what a look leaves out: Daimler's own
+    for k in ("island", "glass", "corners", "glow"):
+        set_look(k, ("on" if l[k] else "off") if k == "glow" else l[k], recolour=False)
+    if l["font"]:
+        set_look("font", l["font"])
+    else:
+        save({k: v for k, v in load().items() if k != "font"})
+    for k in ("gaps", "dim"):
+        set_window(k, l[k])
+    set_window("border", str(l["border"]))
+    s = load()
+    if l.get("accent") and (l["accent"] in ("wallpaper",) or HEX.match(l["accent"]) or re.match(r"^wallpaper:[0-3]$", l["accent"])):
+        s["accent"] = l["accent"]
+    if l.get("style") in STYLES or l.get("style") == "auto":
+        s["style"] = l["style"]
+    wall = l.get("wallpaper") if l.get("wallpaper") and os.path.isfile(l["wallpaper"]) else s.get("wallpaper")
+    save(dict(s, wallpaper=wall or s.get("wallpaper", "")))
+    r = apply(wall, l.get("mode") if l.get("mode") in ("light", "dark") else None)
+    return dict(r, look=l.get("name", ""))
+
+
+def look_edit(lid, name=None, remove=False):
+    d = looks_load()
+    if remove:
+        d["looks"] = [l for l in d["looks"] if l["id"] != lid]
+        for k in ("day", "night"):
+            if d.get("auto", {}).get(k) == lid:
+                d["auto"][k] = ""
+    else:
+        for l in d["looks"]:
+            if l["id"] == lid:
+                l["name"] = " ".join(name.split())[:40] or l["name"]
+    looks_keep(d)
+    return {"ok": True}
+
+
+def look_auto(on, day="", night="", day_at="", night_at=""):
+    d = looks_load()
+    a = dict({"on": False, "day": "", "night": "", "dayAt": 7, "nightAt": 19}, **d.get("auto", {}))
+    a["on"] = on
+    ids = {l["id"] for l in d["looks"]}
+    if day in ids or day == "-":
+        a["day"] = "" if day == "-" else day
+    if night in ids or night == "-":
+        a["night"] = "" if night == "-" else night
+    for k, v in (("dayAt", day_at), ("nightAt", night_at)):
+        if str(v).isdigit() and 0 <= int(v) <= 23:
+            a[k] = int(v)
+    d["auto"] = a
+    looks_keep(d)
+    return {"ok": True, "auto": a}
+
+
+def look_export(lid):
+    import zipfile
+    l = next((l for l in looks_load()["looks"] if l["id"] == lid), None)
+    if not l:
+        return {"ok": False, "error": "No such look"}
+    safe = re.sub(r"[^\w\- ]+", "", l["name"]).strip() or "look"
+    start = os.path.join(HOME, "Documents" if os.path.isdir(os.path.join(HOME, "Documents")) else "", safe + ".daimler-look")
+    r = subprocess.run(["kdialog", "--getsavefilename", start, "Daimler look (*.daimler-look)", "--title", "Share this look"],
+                       capture_output=True, text=True)
+    out = r.stdout.strip()
+    if not out:
+        return {"ok": False, "error": "cancelled"}
+    if not out.endswith(".daimler-look"):
+        out += ".daimler-look"
+    look = {k: l[k] for k in LOOK_KEYS if k in l and k != "wallpaper"}
+    look["name"] = l["name"]
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        w = l.get("wallpaper", "")
+        if w and os.path.isfile(w) and w.lower().endswith(IMAGES) and os.path.getsize(w) < 40 * 1024 * 1024:
+            look["wallpaper"] = "wallpaper" + os.path.splitext(w)[1].lower()
+            z.write(w, look["wallpaper"])
+        z.writestr("look.json", json.dumps(look, indent=1, ensure_ascii=False))
+    notify("Look saved", os.path.basename(out))
+    return {"ok": True, "file": out}
+
+
+def look_import(path=None):
+    """A .daimler-look file: look.json (only the known settings are read) and maybe its wallpaper."""
+    import zipfile
+    if not path:
+        r = subprocess.run(["kdialog", "--getopenfilename", HOME, "Daimler look (*.daimler-look)", "--title", "Add a look"],
+                           capture_output=True, text=True)
+        path = r.stdout.strip()
+        if not path:
+            return {"ok": False, "error": "cancelled"}
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = z.namelist()
+            if "look.json" not in names or z.getinfo("look.json").file_size > 64 * 1024:
+                raise ValueError("not a look")
+            raw = json.loads(z.read("look.json").decode("utf-8"))
+            look = {"name": " ".join(str(raw.get("name", "Shared look")).split())[:40] or "Shared look"}
+            for k, allowed in (("mode", ("light", "dark")), ("style", ("auto",) + tuple(STYLES)), ("island", ("black", "tinted")),
+                               ("glass", ("clear", "normal", "solid")), ("corners", tuple(CORNERS)), ("gaps", tuple(GAPS)),
+                               ("dim", tuple(DIM))):
+                if raw.get(k) in allowed:
+                    look[k] = raw[k]
+            if isinstance(raw.get("accent"), str) and (raw["accent"] == "wallpaper" or HEX.match(raw["accent"])
+                                                       or re.match(r"^wallpaper:[0-3]$", raw["accent"])):
+                look["accent"] = raw["accent"].lower()
+            if raw.get("border") in (0, 1, 2, 3):
+                look["border"] = raw["border"]
+            if isinstance(raw.get("glow"), bool):
+                look["glow"] = raw["glow"]
+            if isinstance(raw.get("font"), str) and 0 < len(raw["font"]) <= 64 and raw["font"].isprintable():
+                look["font"] = raw["font"]
+            w = raw.get("wallpaper")
+            if isinstance(w, str) and w in names and re.match(r"^wallpaper\.(jpe?g|png|webp|bmp|jxl|avif)$", w) \
+                    and z.getinfo(w).file_size < 40 * 1024 * 1024:
+                d = os.path.join(pictures(), "Wallpapers", "Looks")
+                os.makedirs(d, exist_ok=True)
+                base = re.sub(r"[^\w\- ]+", "", look["name"]).strip() or "look"
+                dest = os.path.join(d, base + os.path.splitext(w)[1])
+                n = 2
+                while os.path.exists(dest):
+                    dest = os.path.join(d, f"{base} {n}{os.path.splitext(w)[1]}")
+                    n += 1
+                with z.open(w) as src, open(dest, "wb") as out:
+                    out.write(src.read())
+                look["wallpaper"] = dest
+    except (OSError, ValueError, zipfile.BadZipFile, KeyError, UnicodeDecodeError) as e:
+        notify("Can't add that look", "It isn't a Daimler look file.")
+        return {"ok": False, "error": str(e) or "not a look"}
+    d = looks_load()
+    look["id"] = "k" + str(int(time.time() * 1000))
+    d["looks"].append(look)
+    looks_keep(d)
+    return {"ok": True, "id": look["id"], "name": look["name"]}
+
+
 def main(a):
     cmd = a[0] if a else "apply"
     if cmd == "wallpaper" and len(a) > 1:
@@ -432,10 +675,26 @@ def main(a):
         cols = [c.strip().lower() for c in r.stdout.split() if HEX.match(c.strip())][:4]
         save(dict(load(), sources=cols, sourcesFor=key))
         return cols
-    if cmd == "look" and len(a) > 2 and (a[1], a[2]) in {("island", "black"), ("island", "tinted"),
-                                                          ("glass", "clear"), ("glass", "normal"), ("glass", "solid")}:
-        save(dict(load(), **{a[1]: a[2]}))
-        return {"ok": True}
+    if cmd == "look" and len(a) > 2:
+        return set_look(a[1], a[2])
+    if cmd == "window" and len(a) > 2:
+        return set_window(a[1], a[2])
+    if cmd == "looks":
+        return looks_load()
+    if cmd == "look-save" and len(a) in (2, 3):
+        return look_save(a[1], a[2] if len(a) == 3 else None)
+    if cmd == "look-use" and len(a) == 2:
+        return look_use(a[1])
+    if cmd == "look-rename" and len(a) == 3:
+        return look_edit(a[1], name=a[2])
+    if cmd == "look-remove" and len(a) == 2:
+        return look_edit(a[1], remove=True)
+    if cmd == "look-export" and len(a) == 2:
+        return look_export(a[1])
+    if cmd == "look-import":
+        return look_import(a[1] if len(a) > 1 else None)
+    if cmd == "look-auto" and len(a) >= 2 and a[1] in ("on", "off"):
+        return look_auto(a[1] == "on", *a[2:6])
     if cmd == "apply":
         return apply()
     print(__doc__)

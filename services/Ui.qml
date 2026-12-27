@@ -34,6 +34,22 @@ Singleton {
     property int cursorSize: 24
     property bool clock24: true          // Settings › Date & time
     readonly property string timeFmt: clock24 ? "HH:mm" : "h:mm AP"
+    // the clocks themselves (island, top bar): with seconds if you like (Settings › Top bar)
+    readonly property string clockFmt: (clock24 ? "HH:mm" : "h:mm") + (opt("clockSeconds") ? ":ss" : "") + (clock24 ? "" : " AP")
+    // the status pill's items, in your order (Settings › Top bar); ones added in later versions join at the end, off
+    readonly property var barKnown: ["tray", "weather", "keyboard", "vpn", "volume", "wifi", "bt", "dnd", "battery", "clock"]
+    readonly property var barList: {
+        const mine = (opt("barItems") || []).filter(x => x && barKnown.includes(x.id));
+        const seen = mine.map(x => x.id);
+        const extra = barKnown.filter(id => !seen.includes(id)).map(id => ({ id: id, on: !["weather", "keyboard", "volume", "clock"].includes(id) }));
+        return mine.length ? mine.concat(extra.map(x => ({ id: x.id, on: false }))) : extra;
+    }
+    function barMove(id, by) {
+        const l = barList.slice(); const i = l.findIndex(x => x.id === id); const j = i + by;
+        if (i < 0 || j < 0 || j >= l.length) return;
+        [l[i], l[j]] = [l[j], l[i]]; setOpt("barItems", l);
+    }
+    function barToggle(id) { setOpt("barItems", barList.map(x => x.id === id ? { id: x.id, on: !x.on } : x)); }
     property var notifRules: ({})        // Settings › Notifications: app -> "show" | "quiet" | "off"
     property var notifApps: []           // apps that have sent notifications (for that list)
     function noteSeen(app) { if (app && !root.notifApps.includes(app)) { root.notifApps = [...root.notifApps, app].slice(-60); root.save(); } }
@@ -131,7 +147,8 @@ Singleton {
         lowHzOnBattery: true, shareDnd: true, clearPasswords: true, clearAfter: 30,                                // automatic things (services/Auto.qml)
         dictate: true, dictateLang: "auto", dictateTidy: true, dictateSpace: true,                                 // voice typing
         qrScan: true, reopenClosed: true, breaks: false, breakEvery: 50,                                           // QR, reopen, eye breaks
-        screenProfiles: true, screens: ({}), awakeBusy: true,                                                    // screens you plug in, staying awake while busy
+        screenProfiles: true, screens: ({}), awakeBusy: true, barItems: [], barBattPct: true, barDots: true, barApp: true,
+        clockSeconds: false, clockDate: false, islandClock: true,                                                    // screens you plug in, staying awake while busy
         ccVpn: true, ccQr: true, ccDictate: true, ccScan: true, vpnBar: true                                       // Control Center buttons, VPN lock
     })
     property var opts: ({})

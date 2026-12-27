@@ -29,7 +29,7 @@ LazyLoader {
                 id: card
                 strong: true
                 width: 420; height: col.implicitHeight + 48
-                radius: 30
+                radius: Theme.r(30)
                 x: (parent.width - width) / 2
                 y: (parent.height - height) / 2 - 40
                 transform: Translate { id: sx }
@@ -51,7 +51,7 @@ LazyLoader {
                     Txt { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.sub
                           text: (agent.flow?.message ?? "").replace(/\.$/, "") }
                     Rectangle {
-                        width: parent.width; height: 50; radius: 25
+                        width: parent.width; height: 50; radius: Theme.r(25)
                         color: Theme.tile; border.width: 1; border.color: pass.activeFocus ? Theme.accent : Theme.line
                         TextInput {
                             id: pass
@@ -76,7 +76,7 @@ LazyLoader {
                             model: [["Cancel", false], ["Allow", true]]
                             Rectangle {
                                 required property var modelData
-                                width: 150; height: 46; radius: 23
+                                width: 150; height: 46; radius: Theme.r(23)
                                 color: modelData[1] ? Theme.fill : (bm.containsMouse ? Theme.tileHover : Theme.tile)
                                 Txt { anchors.centerIn: parent; text: parent.modelData[0]; font.weight: Font.DemiBold; color: parent.modelData[1] ? Theme.inverse : Theme.text }
                                 MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true

@@ -26,6 +26,9 @@ OPTIONS = {   # option -> type
     "input:touchpad:disable_while_typing": bool, "input:touchpad:scroll_factor": float,
     "input:touchpad:clickfinger_behavior": bool,
     "cursor:zoom_factor": float, "animations:enabled": bool, "decoration:screen_shader": str,
+    # Settings › Style (scripts/theme.py sets these): corners, gaps, borders, dimming
+    "decoration:rounding": int, "general:gaps_in": int, "general:gaps_out": int, "general:border_size": int,
+    "decoration:dim_inactive": bool, "decoration:dim_strength": float,
 }
 
 KEYS_LUA = os.path.join(HOME, ".config/hypr/custom/daimler-keys.lua")

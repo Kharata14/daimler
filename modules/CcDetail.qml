@@ -40,7 +40,7 @@ Item {
         id: sw
         property bool on: false
         signal toggled()
-        width: 48; height: 28; radius: 14
+        width: 48; height: 28; radius: Theme.r(14)
         color: on ? Theme.accent : Theme.ink(0.18)
         Behavior on color { ColorAnimation { duration: 180 } }
         Spring { id: knob; target: sw.on ? 1 : 0; k: 320; c: 24; precision: 0.002 }
@@ -72,7 +72,7 @@ Item {
         property string text
         property bool cur: false
         signal picked()
-        Layout.fillWidth: true; Layout.preferredHeight: 36; radius: 12
+        Layout.fillWidth: true; Layout.preferredHeight: 36; radius: Theme.r(12)
         color: cur ? Theme.accent : chm.containsMouse ? Theme.tileHover : Theme.tile
         Txt { anchors.centerIn: parent; text: chc.text; font.pixelSize: 13; font.weight: Font.DemiBold; color: chc.cur ? Theme.onAccent : Theme.text }
         MouseArea { id: chm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: chc.picked() }
@@ -95,7 +95,7 @@ Item {
         HoverHandler { id: eh }
         Layout.fillWidth: true
         implicitHeight: 50
-        radius: 16
+        radius: Theme.r(16)
         color: em.pressed ? Theme.ink(0.2) : em.containsMouse ? Theme.tileHover : hot ? Theme.ink(0.1) : "transparent"
         Behavior on color { ColorAnimation { duration: 140 } }
         MouseArea {
@@ -122,7 +122,7 @@ Item {
         property string text
         property bool primary: false
         signal clicked()
-        width: pt.implicitWidth + 24; height: 28; radius: 14
+        width: pt.implicitWidth + 24; height: 28; radius: Theme.r(14)
         color: primary ? Theme.fill : pm.containsMouse ? Theme.ink(0.24) : Theme.ink(0.14)
         Txt { id: pt; anchors.centerIn: parent; text: pl.text; font.pixelSize: 12; font.weight: Font.DemiBold; color: pl.primary ? Theme.inverse : Theme.text }
         MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; onClicked: pl.clicked() }
@@ -144,7 +144,7 @@ Item {
             spacing: 8
             Rectangle {
                 visible: !root.embedded
-                Layout.preferredWidth: 36; Layout.preferredHeight: 36; radius: 18
+                Layout.preferredWidth: 36; Layout.preferredHeight: 36; radius: Theme.r(18)
                 color: bm.pressed ? Theme.ink(0.26) : bm.containsMouse ? Theme.ink(0.2) : Theme.ink(0.12)
                 Sym { anchors.centerIn: parent; icon: "chevron_left"; size: 24 }
                 MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true; onClicked: root.back() }
@@ -188,14 +188,14 @@ Item {
                             Layout.fillWidth: true; Layout.preferredHeight: 118
                             Rectangle {   // a tiny desktop in that mode
                                 id: mini
-                                width: parent.width; height: 88; radius: 16
+                                width: parent.width; height: 88; radius: Theme.r(16)
                                 clip: true
                                 color: modeCard.modelData[0] ? "#dcdde4" : "#15151b"
                                 border.width: modeCard.cur ? 2.5 : 1
                                 border.color: modeCard.cur ? Theme.accent : Theme.ink(0.18)
                                 Image { anchors.fill: parent; anchors.margins: 2.5; source: Theme.wallpaper ? "file://" + Theme.wallpaper : ""
                                         fillMode: Image.PreserveAspectCrop; sourceSize.width: 240; opacity: 0.75; asynchronous: true }
-                                Rectangle { x: 12; y: 12; width: parent.width * 0.42; height: 44; radius: 10
+                                Rectangle { x: 12; y: 12; width: parent.width * 0.42; height: 44; radius: Theme.r(10)
                                             color: modeCard.modelData[0] ? Qt.rgba(1, 1, 1, 0.78) : Qt.rgba(0.1, 0.1, 0.13, 0.78)
                                     Column { anchors.centerIn: parent; spacing: 5
                                         Rectangle { width: 34; height: 5; radius: 2.5; color: modeCard.modelData[0] ? "#222" : "#eee" }
@@ -263,6 +263,13 @@ Item {
                                  onPicked: { Theme.glassLevel = modelData[0]; root.theme("look", "glass", modelData[0]); } }
                     }
                 }
+                Entry {
+                    visible: root.page === "look"
+                    Layout.topMargin: 4
+                    icon: "style"; title: "Looks, corners, windows and font"; sub: "Save a look, make it square, change the font"
+                    onClicked: Ui.openSettings("style")
+                    Sym { icon: "chevron_right"; size: 20; color: Theme.sub }
+                }
                 SectionLabel { visible: root.page === "look"; text: "Wallpaper" }
                 GridLayout {
                     visible: root.page === "look"
@@ -276,11 +283,11 @@ Item {
                             readonly property string filePath: modelData
                             readonly property bool cur: Theme.wallpaper === filePath
                             Layout.fillWidth: true; Layout.preferredHeight: 64
-                            radius: 12; clip: true
+                            radius: Theme.r(12); clip: true
                             color: Theme.ink(0.1)
                             Image { anchors.fill: parent; source: "file://" + wp.filePath; fillMode: Image.PreserveAspectCrop
                                     sourceSize.width: 200; asynchronous: true }
-                            Rectangle { anchors.fill: parent; radius: 12; color: "transparent"
+                            Rectangle { anchors.fill: parent; radius: Theme.r(12); color: "transparent"
                                         border.width: wp.cur ? 3 : wpm.containsMouse ? 2 : 0; border.color: wp.cur ? Theme.accent : Theme.ink(0.6) }
                             MouseArea { id: wpm; anchors.fill: parent; hoverEnabled: true
                                 onClicked: Quickshell.execDetached(["python3", "-I", Quickshell.shellDir + "/scripts/theme.py", "wallpaper", wp.filePath]) }
@@ -306,7 +313,7 @@ Item {
                         Rectangle {
                             required property var modelData
                             readonly property bool cur: Ui.cursor === modelData[0]
-                            Layout.fillWidth: true; Layout.preferredHeight: 40; radius: 12
+                            Layout.fillWidth: true; Layout.preferredHeight: 40; radius: Theme.r(12)
                             color: cur ? Theme.accent : pm.containsMouse ? Theme.tileHover : Theme.tile
                             Txt { anchors.centerIn: parent; text: parent.modelData[1]; font.pixelSize: 13; font.weight: Font.DemiBold; color: parent.cur ? Theme.onAccent : Theme.text }
                             MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Ui.setCursor(parent.modelData[0]) }
@@ -317,7 +324,7 @@ Item {
                         Rectangle {
                             required property var modelData
                             readonly property bool cur: Ui.cursorSize === modelData[0]
-                            Layout.preferredWidth: 78; Layout.preferredHeight: 40; radius: 12
+                            Layout.preferredWidth: 78; Layout.preferredHeight: 40; radius: Theme.r(12)
                             color: cur ? Theme.accent : pz.containsMouse ? Theme.tileHover : Theme.tile
                             Txt { anchors.centerIn: parent; text: parent.modelData[1]; font.pixelSize: 13; font.weight: Font.DemiBold; color: parent.cur ? Theme.onAccent : Theme.text }
                             MouseArea { id: pz; anchors.fill: parent; hoverEnabled: true; onClicked: Ui.setCursor(Ui.cursor, parent.modelData[0]) }
@@ -394,7 +401,7 @@ Item {
                         Rectangle {
                             visible: netItem.asking
                             Layout.fillWidth: true; Layout.preferredHeight: 44; Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.bottomMargin: 6
-                            radius: 14; color: Theme.ink(0.1)
+                            radius: Theme.r(14); color: Theme.ink(0.1)
                             border.width: 1; border.color: Theme.ink(0.18)
                             TextInput {
                                 anchors.left: parent.left; anchors.leftMargin: 14; anchors.right: join.left; anchors.rightMargin: 8

@@ -17,7 +17,7 @@ ColumnLayout {
         Layout.fillWidth: true; Layout.preferredHeight: 44
         spacing: 10
         Rectangle {
-            Layout.preferredWidth: 36; Layout.preferredHeight: 36; radius: 18
+            Layout.preferredWidth: 36; Layout.preferredHeight: 36; radius: Theme.r(18)
             color: bk.pressed ? Theme.ink(0.26) : bk.containsMouse ? Theme.ink(0.2) : Theme.ink(0.12)
             Sym { anchors.centerIn: parent; icon: "close_fullscreen"; size: 18 }
             MouseArea { id: bk; anchors.fill: parent; hoverEnabled: true; onClicked: chat.close() }
@@ -32,7 +32,7 @@ ColumnLayout {
             id: clr
             property bool armed: false
             visible: Atlas.chat.length > 0
-            Layout.preferredWidth: armed ? clrTxt.implicitWidth + 24 : 36; Layout.preferredHeight: 36; radius: 18
+            Layout.preferredWidth: armed ? clrTxt.implicitWidth + 24 : 36; Layout.preferredHeight: 36; radius: Theme.r(18)
             color: armed ? "#ff453a" : cm.containsMouse ? Theme.ink(0.2) : Theme.ink(0.12)
             Behavior on Layout.preferredWidth { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
             Sym { visible: !clr.armed; anchors.centerIn: parent; icon: "delete_sweep"; size: 20 }
@@ -43,7 +43,7 @@ ColumnLayout {
         }
         Rectangle {   // talk instead (not when his voice is off in Settings)
             visible: Atlas.voice
-            Layout.preferredWidth: 36; Layout.preferredHeight: 36; radius: 18
+            Layout.preferredWidth: 36; Layout.preferredHeight: 36; radius: Theme.r(18)
             color: Atlas.mode !== "" ? Theme.accent : tk.containsMouse ? Theme.ink(0.2) : Theme.ink(0.12)
             Sym { anchors.centerIn: parent; icon: Atlas.mode !== "" ? "mic_off" : "mic"; size: 19; fill: true; color: Atlas.mode !== "" ? Theme.onAccent : Theme.text }
             MouseArea { id: tk; anchors.fill: parent; hoverEnabled: true; onClicked: Quickshell.execDetached([Theme.home + "/.local/bin/atlas", "--toggle"]) }
@@ -92,7 +92,7 @@ ColumnLayout {
                     anchors.rightMargin: 6
                     width: Math.min(natural.advanceWidth + 30, msg.width * 0.84)
                     height: body.implicitHeight + 18
-                    radius: 18
+                    radius: Theme.r(18)
                     color: msg.me ? Theme.accent : Theme.ink(0.12)
                     TextEdit {
                         id: body
@@ -121,7 +121,7 @@ ColumnLayout {
             }
         }
         Rectangle {   // type to him right here
-            Layout.fillWidth: true; Layout.preferredHeight: 44; radius: 22
+            Layout.fillWidth: true; Layout.preferredHeight: 44; radius: Theme.r(22)
             color: chatInput.activeFocus ? Theme.tileHover : Theme.tile
             border.width: chatInput.activeFocus ? 1 : 0; border.color: Theme.ink(0.3)
             function send() { if (Atlas.asking || !chatInput.text.trim()) return; Atlas.ask(chatInput.text); chatInput.text = ""; }

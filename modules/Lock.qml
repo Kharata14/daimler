@@ -103,7 +103,7 @@ Scope {
                     component Chip: Glass {
                         dark: true
                         property string icon; property string text; property color tint: "#ffffff"
-                        width: chipRow.implicitWidth + 28; height: 36; radius: 18
+                        width: chipRow.implicitWidth + 28; height: 36; radius: Theme.r(18)
                         visible: text !== ""
                         Row { id: chipRow; anchors.centerIn: parent; spacing: 7
                             DSym { icon: parent.parent.icon; size: 17; fill: true; color: parent.parent.tint; anchors.verticalCenter: parent.verticalCenter }
@@ -118,7 +118,7 @@ Scope {
                 Glass {
                     dark: true
                     id: capsule
-                    width: 320; height: 54; radius: 27
+                    width: 320; height: 54; radius: Theme.r(27)
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: parent.height * 0.68
                     border.width: root.failed ? 1.5 : 0               // red ring after a wrong password

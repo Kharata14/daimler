@@ -40,6 +40,8 @@ Scope {
                 { id: "phone", label: "Phone", icon: "smartphone", group: "Connections" },
                 { id: "vpn", label: "VPN", icon: "vpn_key", group: "Connections" },
                 { id: "look", label: "Appearance", icon: "palette", group: "Desktop" },
+                { id: "style", label: "Style", icon: "style", group: "Desktop" },
+                { id: "bar", label: "Top bar", icon: "toolbar", group: "Desktop" },
                 { id: "notifications", label: "Notifications", icon: "notifications", group: "Desktop" },
                 { id: "island", label: "Island", icon: "widgets", group: "Desktop" },
                 { id: "calendar", label: "Calendar", icon: "calendar_month", group: "Desktop" },
@@ -105,7 +107,7 @@ Scope {
                 property string title: ""
                 Layout.fillWidth: true
                 implicitHeight: groupCol.implicitHeight + (title ? 30 : 0) + 8
-                radius: 22
+                radius: Theme.r(22)
                 color: Theme.tile
                 Txt { visible: parent.title !== ""; x: 18; y: 12; text: parent.title; font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.sub }
                 Column { id: groupCol; x: 6; y: parent.title ? 30 : 4; width: parent.width - 12 }
@@ -114,7 +116,7 @@ Scope {
                 property string text
                 property bool on: false
                 signal clicked()
-                width: chT.implicitWidth + 22; height: 28; radius: 14
+                width: chT.implicitWidth + 22; height: 28; radius: Theme.r(14)
                 color: on ? Theme.accent : chM.containsMouse ? Theme.tileHover : Theme.tile
                 Txt { id: chT; anchors.centerIn: parent; text: parent.text; font.pixelSize: 12; font.weight: Font.DemiBold; color: parent.on ? Theme.onAccent : Theme.sub }
                 MouseArea { id: chM; anchors.fill: parent; hoverEnabled: true; onClicked: parent.clicked() }
@@ -129,7 +131,7 @@ Scope {
                 signal clicked()
                 width: parent ? parent.width : 300
                 implicitHeight: sub ? 58 : 48
-                Rectangle { anchors.fill: parent; radius: 12; color: r2.clickable && rh.containsMouse ? Theme.ink(0.08) : "transparent" }
+                Rectangle { anchors.fill: parent; radius: Theme.r(12); color: r2.clickable && rh.containsMouse ? Theme.ink(0.08) : "transparent" }
                 Sym { id: ri; visible: r2.icon !== ""; x: 12; anchors.verticalCenter: parent.verticalCenter; icon: r2.icon; size: 20; color: Theme.sub }
                 Column {
                     anchors.left: ri.visible ? ri.right : parent.left; anchors.leftMargin: 12
@@ -144,7 +146,7 @@ Scope {
                 id: tg
                 property bool on: false
                 signal toggled()
-                width: 48; height: 28; radius: 14
+                width: 48; height: 28; radius: Theme.r(14)
                 color: on ? Theme.accent : Theme.ink(Theme.light ? 0.34 : 0.18)
                 Behavior on color { ColorAnimation { duration: 180 } }
                 Spring { id: tk; target: tg.on ? 1 : 0; k: 320; c: 24; precision: 0.002 }
@@ -156,7 +158,7 @@ Scope {
                 property var options: []       // [[value, label]]
                 property string value: ""
                 signal picked(string v)
-                width: segRow.implicitWidth + 8; height: 34; radius: 17
+                width: segRow.implicitWidth + 8; height: 34; radius: Theme.r(17)
                 color: Theme.tile
                 Row {
                     id: segRow; x: 4; anchors.verticalCenter: parent.verticalCenter
@@ -164,7 +166,7 @@ Scope {
                         model: sg.options
                         Rectangle {
                             required property var modelData
-                            width: segTxt.implicitWidth + 26; height: 28; radius: 14
+                            width: segTxt.implicitWidth + 26; height: 28; radius: Theme.r(14)
                             color: sg.value === modelData[0] ? Theme.fill : "transparent"
                             Behavior on color { ColorAnimation { duration: 160 } }
                             Txt { id: segTxt; anchors.centerIn: parent; text: parent.modelData[1]; font.pixelSize: 13
@@ -180,7 +182,7 @@ Scope {
                 signal moved(real v)
                 width: 260; height: 28
                 Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 8; radius: 4; color: Theme.ink(0.14)
-                    Rectangle { width: Math.max(8, parent.width * sl.value); height: parent.height; radius: 4; color: Theme.text } }
+                    Rectangle { width: Math.max(8, parent.width * sl.value); height: parent.height; radius: Theme.r(4); color: Theme.text } }
                 Rectangle { x: (sl.width - 22) * sl.value; anchors.verticalCenter: parent.verticalCenter; width: 22; height: 22; radius: 11; color: "white"; border.width: 1; border.color: Theme.ink(0.15) }
                 MouseArea { anchors.fill: parent
                     function at(m) { sl.moved(Math.max(0, Math.min(1, m.x / width))); }
@@ -192,7 +194,7 @@ Scope {
                 property bool danger: false
                 property bool primary: false   // the main thing to do here
                 signal clicked()
-                width: btTxt.implicitWidth + 28; height: 32; radius: 16
+                width: btTxt.implicitWidth + 28; height: 32; radius: Theme.r(16)
                 color: bt.primary ? (bm2.pressed ? Qt.darker(Theme.fill, 1.15) : Theme.fill) : bm2.pressed ? Theme.ink(0.26) : bm2.containsMouse ? Theme.tileHover : Theme.tile
                 Txt { id: btTxt; anchors.centerIn: parent; text: bt.text; font.pixelSize: 13; font.weight: Font.DemiBold; color: bt.primary ? Theme.inverse : bt.danger ? "#ff453a" : Theme.text }
                 MouseArea { id: bm2; anchors.fill: parent; hoverEnabled: true; onClicked: bt.clicked() }
@@ -285,6 +287,13 @@ Scope {
             function sys2(args) { sysP.command = args; sysP.running = true; }
             // Settings › Keyboard › Windows-style shortcuts (scripts/hyprset.py keys / key; end of hypr/keys.lua)
             property string layoutRenaming: ""
+            property string lookRenaming: ""
+            // Settings › Style: theme.py does the remembering; fonts you have, a few good ones first
+            function theme(...args) { Quickshell.execDetached(["python3", "-I", Quickshell.shellDir + "/scripts/theme.py", ...args]); }
+            readonly property var allFonts: Qt.fontFamilies().filter(f => !/^(Noto (Sans|Serif) (?!$)|Noto Color|Noto Music|Material|Symbols|Nerd|DejaVu Math|Font Awesome)/.test(f) && !/(Mono|Emoji|Symbols|Icons)/.test(f))
+            readonly property var fontPicks: [Theme.fontDefault, "Inter", "Noto Sans", "Roboto", "Cantarell", "Ubuntu", "IBM Plex Sans", "Open Sans", "Fira Sans",
+                                              "Atkinson Hyperlegible", "Lato", "Nunito", "Poppins", "Manrope", "Outfit", "DejaVu Sans"].filter(f => f === Theme.fontDefault || Qt.fontFamilies().includes(f))
+            function setFont(f) { Theme.fontChoice = f === Theme.fontDefault ? "" : f; win.theme("look", "font", f === Theme.fontDefault ? "default" : f); }
             property var wk: ({})
             Process { id: wkP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/hyprset.py", "keys"]
                       stdout: StdioCollector { onStreamFinished: { try { win.wk = JSON.parse(text); } catch (e) {} } } }
@@ -367,7 +376,7 @@ Scope {
             Process { id: setP; onExited: { defP.running = true; autoP.running = true; } }
             function sys(args) { setP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/sysinfo.py", ...args]; setP.running = true; }
             Connections { target: scope; function onPageChanged() { if (scope.page === "storage") { if (!win.storage) storP.running = true; if (!junkP.running) junkP.running = true; win.junkArmed = ""; }
-                                                                    win.loadPage(scope.page); if (scope.page === "health") Health.refresh(); if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") drP.running = true; if (scope.page === "phone") Phone.camStatus(); } }
+                                                                    win.loadPage(scope.page); if (scope.page === "health") Health.refresh(); if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") drP.running = true; if (scope.page === "phone") Phone.camStatus(); if (scope.page === "style") Looks.refresh(); } }
             Component.onCompleted: { win.loadPage(scope.page); if (scope.page === "storage") { storP.running = true; junkP.running = true; } if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; } if (scope.page === "health") Health.refresh(); if (scope.page === "power") drP.running = true; }
 
             // ---------------------------------------------------------- sidebar
@@ -386,7 +395,7 @@ Scope {
                     }
                     // search
                     Rectangle {
-                        width: parent.width; height: 36; radius: 18
+                        width: parent.width; height: 36; radius: Theme.r(18)
                         color: Theme.tile; border.width: sq.activeFocus ? 1.5 : 0; border.color: Theme.accent
                         Sym { id: sqIcon; x: 12; anchors.verticalCenter: parent.verticalCenter; icon: "search"; size: 18; color: Theme.sub }
                         TextInput {
@@ -419,7 +428,7 @@ Scope {
                                   text: parent.modelData.group; leftPadding: 12; topPadding: parent.index === 0 ? 0 : 12; bottomPadding: 4
                                   font.pixelSize: 11; font.weight: Font.DemiBold; color: Theme.sub }
                             Rectangle {
-                                width: parent.width; height: 40; radius: 20
+                                width: parent.width; height: 40; radius: Theme.r(20)
                                 readonly property bool here: scope.page === parent.modelData.id
                                 color: here ? Theme.fill : sm.containsMouse ? Theme.tile : "transparent"
                                 Behavior on color { ColorAnimation { duration: 140 } }
@@ -558,7 +567,7 @@ Scope {
                                         x: arrange.ox + modelData.x * arrange.k + dx
                                         y: arrange.oy + modelData.y * arrange.k + dy
                                         width: win.lw(modelData) * arrange.k - 4; height: win.lh(modelData) * arrange.k - 4
-                                        radius: 12
+                                        radius: Theme.r(12)
                                         color: win.dSel === index ? Theme.fill : Theme.ink(0.12)
                                         border.width: 1; border.color: Theme.ink(0.2)
                                         z: sm2.pressed ? 2 : 1
@@ -614,7 +623,7 @@ Scope {
                                                 Rectangle {
                                                     required property string modelData
                                                     readonly property bool chosen: modelData === dsc.modelData.mode.w + "x" + dsc.modelData.mode.h
-                                                    width: rl.implicitWidth + 20; height: 28; radius: 14
+                                                    width: rl.implicitWidth + 20; height: 28; radius: Theme.r(14)
                                                     color: chosen ? Theme.fill : rlm.containsMouse ? Theme.tileHover : Theme.ink(0.08)
                                                     Txt { id: rl; anchors.centerIn: parent; text: parent.modelData.replace("x", " × ") + (parent.modelData === dsc.resList[0] ? "  (best)" : "")
                                                           font.pixelSize: 12; color: parent.chosen ? Theme.inverse : Theme.text }
@@ -689,7 +698,7 @@ Scope {
                         component Field: Rectangle {
                             property alias text: fin.text
                             property string hint: ""
-                            width: 150; height: 32; radius: 10
+                            width: 150; height: 32; radius: Theme.r(10)
                             color: Theme.tile; border.width: fin.activeFocus ? 1.5 : 0; border.color: Theme.accent
                             TextInput { id: fin; anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10; verticalAlignment: TextInput.AlignVCenter
                                         color: Theme.text; font.family: Theme.font; font.pixelSize: 13; clip: true; selectByMouse: true
@@ -783,7 +792,7 @@ Scope {
                             Item {
                                 width: parent.width; height: 48
                                 Rectangle {
-                                    x: 12; width: parent.width - 24 - keySave.width - 8; height: 36; anchors.verticalCenter: parent.verticalCenter; radius: 12
+                                    x: 12; width: parent.width - 24 - keySave.width - 8; height: 36; anchors.verticalCenter: parent.verticalCenter; radius: Theme.r(12)
                                     color: Theme.tile; border.width: keyIn.activeFocus ? 1.5 : 0; border.color: Theme.accent
                                     TextInput { id: keyIn; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter
                                                 color: Theme.text; font.family: Theme.font; font.pixelSize: 13; clip: true
@@ -813,7 +822,7 @@ Scope {
                             Item {
                                 width: parent.width; height: 48
                                 Rectangle {
-                                    x: 12; width: parent.width - 24 - calAdd.width - 8; height: 36; anchors.verticalCenter: parent.verticalCenter; radius: 12
+                                    x: 12; width: parent.width - 24 - calAdd.width - 8; height: 36; anchors.verticalCenter: parent.verticalCenter; radius: Theme.r(12)
                                     color: Theme.tile; border.width: calIn.activeFocus ? 1.5 : 0; border.color: Theme.accent
                                     TextInput { id: calIn; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter
                                                 color: Theme.text; font.family: Theme.font; font.pixelSize: 13; clip: true
@@ -1007,7 +1016,7 @@ Scope {
                                         Rectangle {
                                             required property var modelData
                                             readonly property bool chosen: modelData.id === dr.modelData.current
-                                            width: chip.implicitWidth + 20; height: 32; radius: 16
+                                            width: chip.implicitWidth + 20; height: 32; radius: Theme.r(16)
                                             color: chosen ? Theme.fill : cm3.containsMouse ? Theme.tileHover : Theme.ink(0.08)
                                             Row {
                                                 id: chip; anchors.centerIn: parent; spacing: 6
@@ -1048,7 +1057,7 @@ Scope {
                                     width: parent.width; height: 74
                                     Txt { x: 12; y: 8; text: (modelData.mount === "/" ? "Main disk" : modelData.mount) + " · " + win.gb(modelData.size - modelData.used) + " free of " + win.gb(modelData.size); font.pixelSize: 14 }
                                     Rectangle { x: 12; y: 36; width: parent.width - 24; height: 14; radius: 7; color: Theme.ink(0.12)
-                                        Rectangle { width: parent.width * parent.parent.modelData.used / parent.parent.modelData.size; height: parent.height; radius: 7
+                                        Rectangle { width: parent.width * parent.parent.modelData.used / parent.parent.modelData.size; height: parent.height; radius: Theme.r(7)
                                                     color: parent.parent.modelData.used / parent.parent.modelData.size > 0.9 ? "#ff453a" : Theme.accent } }
                                     Txt { x: 12; y: 54; text: win.gb(modelData.used) + " used"; font.pixelSize: 12; color: Theme.sub }
                                 }
@@ -1154,7 +1163,7 @@ Scope {
                             Item {
                                 width: parent.width; height: 48
                                 Rectangle {
-                                    x: 12; width: parent.width - 24 - placeSet.width - 8; height: 36; anchors.verticalCenter: parent.verticalCenter; radius: 12
+                                    x: 12; width: parent.width - 24 - placeSet.width - 8; height: 36; anchors.verticalCenter: parent.verticalCenter; radius: Theme.r(12)
                                     color: Theme.tile; border.width: placeIn.activeFocus ? 1.5 : 0; border.color: Theme.accent
                                     TextInput { id: placeIn; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter
                                                 color: Theme.text; font.family: Theme.font; font.pixelSize: 13; clip: true; maximumLength: 60
@@ -1206,6 +1215,166 @@ Scope {
                         }
 
                         // ------------------------------------------------ layouts
+                        // ------------------------------------------------ style: looks, corners, windows, font
+                        Txt { visible: scope.page === "style"; Layout.fillWidth: true; Layout.preferredWidth: 100; wrapMode: Text.WordWrap; color: Theme.sub; font.pixelSize: 13
+                              text: "A look keeps everything about how the desktop looks: wallpaper, light or dark, colour, island, panels, corners, font and windows. Colours are in Appearance." }
+                        Group {
+                            visible: scope.page === "style"; title: "Your looks"
+                            Repeater {
+                                model: scope.page === "style" ? Looks.list : []
+                                Row2 {
+                                    required property var modelData
+                                    icon: "palette"; title: modelData.name; sub: Looks.describe(modelData)
+                                    Btn { text: "Rename"; onClicked: { win.lookRenaming = modelData.id; lookIn.text = modelData.name; lookIn.forceActiveFocus(); } }
+                                    Btn { text: "Save what I have"; onClicked: Looks.update(modelData.id) }
+                                    Btn { text: "Share"; onClicked: Looks.share(modelData.id) }
+                                    Btn { text: "Remove"; danger: true; onClicked: Looks.remove(modelData.id) }
+                                    Btn { text: "Use"; primary: true; onClicked: Looks.use(modelData.id) }
+                                }
+                            }
+                            Row2 { visible: !Looks.list.length; icon: "palette"; title: "No looks yet"; sub: "Set things up the way you like them, then save it below" }
+                            Item {
+                                width: parent.width; height: 48
+                                Rectangle {
+                                    x: 12; width: parent.width - 24 - lookSave.width - lookAdd.width - 16; height: 36; anchors.verticalCenter: parent.verticalCenter; radius: Theme.r(12)
+                                    color: Theme.tile; border.width: lookIn.activeFocus ? 1.5 : 0; border.color: Theme.accent
+                                    TextInput { id: lookIn; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter
+                                                color: Theme.text; font.family: Theme.font; font.pixelSize: 13; clip: true; maximumLength: 40
+                                                Keys.onReturnPressed: lookSave.go()
+                                                Keys.onEscapePressed: { win.lookRenaming = ""; lookIn.text = ""; }
+                                                Txt { visible: !lookIn.text; text: win.lookRenaming ? "A new name" : "Save what you have now as… e.g. Work or Cosy night"; color: Theme.sub; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter } }
+                                }
+                                Btn { id: lookAdd; anchors.right: lookSave.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
+                                      text: "Add from a file"; onClicked: Looks.importFile() }
+                                Btn { id: lookSave; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
+                                      text: win.lookRenaming ? "Rename" : "Save"; primary: lookIn.text.trim().length > 0
+                                      function go() {
+                                          if (!lookIn.text.trim()) return;
+                                          if (win.lookRenaming) Looks.rename(win.lookRenaming, lookIn.text); else Looks.save(lookIn.text.trim());
+                                          win.lookRenaming = ""; lookIn.text = "";
+                                      }
+                                      onClicked: go() }
+                            }
+                            Row2 { visible: Looks.msg !== ""; icon: "error"; title: "That didn't work"; sub: Looks.msg }
+                        }
+                        Group {
+                            visible: scope.page === "style" && Looks.list.length > 0; title: "Day and night"
+                            Row2 { icon: "wb_twilight"; title: "Change the look by itself"
+                                   sub: Looks.auto.on ? "Now: " + (Looks.name(Looks.auto[Looks.period()]) || "nothing chosen") : "A day look in the morning, a night look in the evening"
+                                   Toggle { on: Looks.auto.on; onToggled: Looks.setAuto(!Looks.auto.on) } }
+                            Row2 { visible: Looks.auto.on; icon: "light_mode"; title: "Day look"
+                                   Segments { options: Looks.list.slice(0, 4).map(l => [l.id, l.name]); value: Looks.auto.day; onPicked: (v) => Looks.setAuto(true, v, "") } }
+                            Row2 { visible: Looks.auto.on; icon: "schedule"; title: "Day starts at"
+                                   Segments { options: [["5", "5:00"], ["6", "6:00"], ["7", "7:00"], ["8", "8:00"], ["9", "9:00"]]; value: String(Looks.auto.dayAt); onPicked: (v) => Looks.setAuto(true, "", "", v, "") } }
+                            Row2 { visible: Looks.auto.on; icon: "bedtime"; title: "Night look"
+                                   Segments { options: Looks.list.slice(0, 4).map(l => [l.id, l.name]); value: Looks.auto.night; onPicked: (v) => Looks.setAuto(true, "", v) } }
+                            Row2 { visible: Looks.auto.on; icon: "schedule"; title: "Night starts at"
+                                   Segments { options: [["17", "17:00"], ["18", "18:00"], ["19", "19:00"], ["20", "20:00"], ["21", "21:00"], ["22", "22:00"]]; value: String(Looks.auto.nightAt); onPicked: (v) => Looks.setAuto(true, "", "", "", v) } }
+                        }
+                        Group {
+                            visible: scope.page === "style"; title: "Corners"
+                            Row2 { icon: "rounded_corner"; title: "How round things are"; sub: "Panels, the island, the dock and app windows"
+                                   Segments { options: [["round", "Round"], ["softer", "Softer"], ["square", "Square"]]; value: Theme.corners
+                                              onPicked: (v) => { Theme.corners = v; win.theme("look", "corners", v); } } }
+                        }
+                        Group {
+                            visible: scope.page === "style"; title: "Windows"
+                            Row2 { icon: "select_window"; title: "Space between windows"
+                                   Segments { options: [["none", "None"], ["small", "Small"], ["normal", "Normal"], ["large", "Large"]]; value: Theme.gaps
+                                              onPicked: (v) => { Theme.gaps = v; win.theme("window", "gaps", v); } } }
+                            Row2 { icon: "border_style"; title: "Border"
+                                   Segments { options: [["0", "None"], ["1", "Thin"], ["2", "Medium"], ["3", "Thick"]]; value: String(Theme.border)
+                                              onPicked: (v) => { Theme.border = Number(v); win.theme("window", "border", v); } } }
+                            Row2 { icon: "blur_on"; title: "Glow around the window you're using"; sub: "A soft light in your accent colour"
+                                   Toggle { on: Theme.glow; onToggled: { Theme.glow = !Theme.glow; win.theme("look", "glow", Theme.glow ? "on" : "off"); } } }
+                            Row2 { icon: "density_medium"; title: "Dim the other windows"
+                                   Segments { options: [["off", "Off"], ["light", "A little"], ["medium", "More"], ["strong", "A lot"]]; value: Theme.dim
+                                              onPicked: (v) => { Theme.dim = v; win.theme("window", "dim", v); } } }
+                        }
+                        Group {
+                            visible: scope.page === "style"; title: "Font"
+                            Row2 { icon: "font_download"; title: Theme.font; sub: "For panels, the island, Settings and the rest of the desktop. Text size is in Accessibility" }
+                            Flow {
+                                x: 12; width: parent.width - 24; spacing: 6; bottomPadding: 8
+                                Repeater {
+                                    model: scope.page === "style" ? win.fontPicks : []
+                                    Rectangle {
+                                        required property string modelData
+                                        readonly property bool cur: Theme.font === modelData
+                                        width: fpT.implicitWidth + 26; height: 36; radius: Theme.r(12)
+                                        color: cur ? Theme.accent : fpM.containsMouse ? Theme.tileHover : Theme.ink(0.06)
+                                        Text { id: fpT; anchors.centerIn: parent; text: modelData === Theme.fontDefault ? modelData + " (Daimler)" : modelData
+                                               font.family: modelData; font.pixelSize: 14; color: parent.cur ? Theme.onAccent : Theme.text }
+                                        MouseArea { id: fpM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.setFont(modelData) }
+                                    }
+                                }
+                            }
+                            Item {
+                                width: parent.width; height: 48
+                                Rectangle {
+                                    x: 12; width: parent.width - 24; height: 36; anchors.verticalCenter: parent.verticalCenter; radius: Theme.r(12)
+                                    color: Theme.tile; border.width: fontIn.activeFocus ? 1.5 : 0; border.color: Theme.accent
+                                    TextInput { id: fontIn; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter
+                                                color: Theme.text; font.family: Theme.font; font.pixelSize: 13; clip: true; maximumLength: 40
+                                                Txt { visible: !fontIn.text; text: "Another font you have… type its name"; color: Theme.sub; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter } }
+                                }
+                            }
+                            Repeater {
+                                model: fontIn.text.trim().length > 1 ? win.allFonts.filter(f => f.toLowerCase().includes(fontIn.text.trim().toLowerCase())).slice(0, 8) : []
+                                Row2 {
+                                    required property string modelData
+                                    title: modelData; clickable: true; onClicked: { win.setFont(modelData); fontIn.text = ""; }
+                                    Text { text: "Aa Bb ქართ 123"; font.family: modelData; font.pixelSize: 15; color: Theme.sub }
+                                }
+                            }
+                        }
+
+                        // ------------------------------------------------ top bar
+                        Group {
+                            visible: scope.page === "bar"; title: "Left side"
+                            Row2 { icon: "steppers"; title: "Workspace dots"; sub: "One dot per workspace; click one to go there"
+                                   Toggle { on: Ui.opt("barDots"); onToggled: Ui.setOpt("barDots", !Ui.opt("barDots")) } }
+                            Row2 { icon: "apps"; title: "The app you're using"; sub: "Its name, and its menu when you click it"
+                                   Toggle { on: Ui.opt("barApp"); onToggled: Ui.setOpt("barApp", !Ui.opt("barApp")) } }
+                        }
+                        Group {
+                            visible: scope.page === "bar"; title: "Right side · in this order"
+                            Repeater {
+                                model: scope.page === "bar" ? Ui.barList : []
+                                Row2 {
+                                    required property var modelData
+                                    required property int index
+                                    readonly property var info: ({ tray: ["apps", "App icons", "Apps running in the background (the tray)"],
+                                                                   weather: ["partly_cloudy_day", "Weather", "Temperature where you are"],
+                                                                   keyboard: ["keyboard", "Keyboard language", "EN, KA… the one you type in"],
+                                                                   vpn: ["vpn_lock", "VPN", "A lock while a VPN is on"],
+                                                                   volume: ["volume_up", "Volume", "Speaker icon, crossed out when muted"],
+                                                                   wifi: ["wifi", "Wi-Fi", "Signal, or airplane mode"],
+                                                                   bt: ["bluetooth", "Bluetooth", "While it's on"],
+                                                                   dnd: ["do_not_disturb_on", "Do not disturb", "While notifications wait"],
+                                                                   battery: ["battery_full", "Battery", "Laptops only"],
+                                                                   clock: ["schedule", "Clock", "The time (and the date, below)"] })[modelData.id] || ["error", modelData.id, ""]
+                                    icon: info[0]; title: info[1]; sub: info[2]
+                                    Btn { text: "↑"; onClicked: Ui.barMove(modelData.id, -1); opacity: index > 0 ? 1 : 0.3 }
+                                    Btn { text: "↓"; onClicked: Ui.barMove(modelData.id, 1); opacity: index < Ui.barList.length - 1 ? 1 : 0.3 }
+                                    Toggle { on: modelData.on; onToggled: Ui.barToggle(modelData.id) }
+                                }
+                            }
+                            Row2 { icon: "battery_5_bar"; title: "Battery percentage"; sub: "Next to the battery icon"
+                                   Toggle { on: Ui.opt("barBattPct"); onToggled: Ui.setOpt("barBattPct", !Ui.opt("barBattPct")) } }
+                        }
+                        Group {
+                            visible: scope.page === "bar"; title: "Clock"
+                            Row2 { icon: "schedule"; title: "Clock on the island"; sub: "When the island has nothing else to show"
+                                   Toggle { on: Ui.opt("islandClock"); onToggled: Ui.setOpt("islandClock", !Ui.opt("islandClock")) } }
+                            Row2 { icon: "timer"; title: "Seconds"
+                                   Toggle { on: Ui.opt("clockSeconds"); onToggled: Ui.setOpt("clockSeconds", !Ui.opt("clockSeconds")) } }
+                            Row2 { icon: "calendar_today"; title: "The date next to the top bar clock"; sub: "Turn the clock on above to see it"
+                                   Toggle { on: Ui.opt("clockDate"); onToggled: Ui.setOpt("clockDate", !Ui.opt("clockDate")) } }
+                            Row2 { icon: "nest_clock_farsight_analog"; title: "24-hour clock"; sub: "Also in Date & time"
+                                   Toggle { on: Ui.clock24; onToggled: { Ui.clock24 = !Ui.clock24; Ui.save(); } } }
+                        }
+
                         Txt { visible: scope.page === "layouts"; Layout.fillWidth: true; Layout.preferredWidth: 100; wrapMode: Text.WordWrap; color: Theme.sub; font.pixelSize: 13
                               text: "Put your apps on their workspaces the way you like them (say, browser and code editor on 1, chat on 2), then save that as a layout. Opening it later starts whatever isn't open yet, each on its workspace." }
                         Group {
@@ -1230,7 +1399,7 @@ Scope {
                             Item {
                                 width: parent.width; height: 48
                                 Rectangle {
-                                    x: 12; width: parent.width - 24 - laySave.width - 8; height: 36; anchors.verticalCenter: parent.verticalCenter; radius: 12
+                                    x: 12; width: parent.width - 24 - laySave.width - 8; height: 36; anchors.verticalCenter: parent.verticalCenter; radius: Theme.r(12)
                                     color: Theme.tile; border.width: layIn.activeFocus ? 1.5 : 0; border.color: Theme.accent
                                     TextInput { id: layIn; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter
                                                 color: Theme.text; font.family: Theme.font; font.pixelSize: 13; clip: true; maximumLength: 40
@@ -1382,7 +1551,7 @@ Scope {
                                    Toggle { on: Ui.clock24; onToggled: { Ui.clock24 = !Ui.clock24; Ui.save(); } } }
                             Row2 { icon: "public"; title: "Time zone · " + (win.tinfo?.zone ?? "…").replace(/_/g, " "); sub: win.sysMsg || "Type a city below to change it (asks for your password)" }
                             Rectangle {
-                                x: 12; width: parent.width - 24; height: 36; radius: 12
+                                x: 12; width: parent.width - 24; height: 36; radius: Theme.r(12)
                                 color: Theme.tile; border.width: zq.activeFocus ? 1.5 : 0; border.color: Theme.accent
                                 TextInput { id: zq; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter
                                             color: Theme.text; font.family: Theme.font; font.pixelSize: 13; clip: true; selectByMouse: true

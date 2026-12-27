@@ -300,7 +300,7 @@ Overlay {
     component FileChip: Rectangle {
         id: fc
         property var file
-        height: 52; radius: 16
+        height: 52; radius: Theme.r(16)
         color: fcm.containsMouse ? Theme.tileHover : Theme.tile
         Behavior on color { ColorAnimation { duration: 120 } }
         Item {
@@ -310,7 +310,7 @@ Overlay {
                         source: Quickshell.iconPath(fc.file?.icon ?? "", fc.file?.fallback ?? "text-x-generic") }
             ClippingRectangle {   // pictures show themselves
                 id: thumb
-                anchors.fill: parent; radius: 8; color: "transparent"
+                anchors.fill: parent; radius: Theme.r(8); color: "transparent"
                 visible: !!fc.file?.image && pic.status === Image.Ready
                 Image { id: pic; anchors.fill: parent; fillMode: Image.PreserveAspectCrop; asynchronous: true
                         source: fc.file?.image ? "file://" + fc.file.path : ""; sourceSize: Qt.size(68, 68) }
@@ -373,7 +373,7 @@ Overlay {
         opacity: Math.max(0, Math.min(1, tsp.value)) * (at.beingDragged ? 0.3 : 1)
         Rectangle {
             anchors.fill: parent; anchors.margins: 4
-            radius: 22
+            radius: Theme.r(22)
             color: at.dropTarget ? Theme.tileHover : at.selected ? Theme.tileHover : tma.containsMouse ? Theme.tile : "transparent"
             border.width: at.dropTarget ? 2 : 0; border.color: Theme.accent
             Behavior on color { ColorAnimation { duration: 120 } }
@@ -391,7 +391,7 @@ Overlay {
         Rectangle {   // folder: its first four apps, small, in a rounded square
             visible: !!at.folder
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 16; width: 58; height: 58; radius: 17
+            y: 16; width: 58; height: 58; radius: Theme.r(17)
             scale: press.value * dropS.value * (0.86 + 0.14 * tsp.value)
             color: Theme.ink(0.16)
             border.width: 1; border.color: Theme.ink(0.12)
@@ -448,7 +448,7 @@ Overlay {
         width: Math.min(parent.width - 160, 1180)
         height: Math.min(parent.height - 140, 800)
         anchors.centerIn: parent
-        radius: 34
+        radius: Theme.r(34)
         clip: true
         MouseArea { anchors.fill: parent }
 
@@ -476,7 +476,7 @@ Overlay {
                 Rectangle {
                     id: ex
                     required property var modelData
-                    width: exRow.implicitWidth + 28; height: 52; radius: 18
+                    width: exRow.implicitWidth + 28; height: 52; radius: Theme.r(18)
                     color: ex.modelData.prime ? Theme.accent : exm.containsMouse ? Theme.tileHover : Theme.tile
                     Row {
                         id: exRow
@@ -616,7 +616,7 @@ Overlay {
                 anchors.centerIn: parent
                 width: Math.min(parent.width - 160, Math.max(420, Math.min(5, ov.folder?.apps.length ?? 1) * 120 + 48))
                 height: 96 + Math.ceil((ov.folder?.apps.length ?? 1) / Math.max(1, Math.floor((width - 48) / 120))) * 118
-                radius: 30
+                radius: Theme.r(30)
                 opacity: Math.min(1, fsp.value * 1.4)
                 scale: 0.86 + 0.14 * fsp.value
                 MouseArea { anchors.fill: parent }
@@ -630,7 +630,7 @@ Overlay {
                     font.family: Theme.font; font.pixelSize: 22; font.weight: Font.DemiBold
                     onEditingFinished: { if (ov.folder) Pins.renameFolder(ov.folder.id, text); field.focusNow(); }
                     Keys.onEscapePressed: { text = ov.folder?.name ?? ""; field.focusNow(); }
-                    Rectangle { anchors.fill: parent; anchors.margins: -6; radius: 10; z: -1
+                    Rectangle { anchors.fill: parent; anchors.margins: -6; radius: Theme.r(10); z: -1
                                 color: fname.activeFocus ? Theme.ink(0.1) : "transparent" }
                 }
                 Flow {

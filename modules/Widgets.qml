@@ -22,7 +22,7 @@ Item {
         Connections { target: root; function onOpenChanged() { if (root.open) arm.restart(); else { arm.stop(); card.armed = false; } } }
         Timer { id: arm; interval: 60 + card.idx * 45; onTriggered: card.armed = true }
         Spring { id: cs; target: card.armed ? 1 : 0; k: 220; c: 22; precision: 0.002 }
-        radius: 28
+        radius: Theme.r(28)
         opacity: Math.max(0, Math.min(1, cs.value))
         transform: Translate { x: -36 * (1 - cs.value) }
         scale: 0.96 + 0.04 * cs.value
@@ -186,7 +186,7 @@ Item {
                 anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 16
                 spacing: 8
                 Rectangle {
-                    width: parent.width - (Atlas.voice ? 48 : 0); height: 40; radius: 20
+                    width: parent.width - (Atlas.voice ? 48 : 0); height: 40; radius: Theme.r(20)
                     color: askInput.activeFocus ? Theme.tileHover : Theme.tile
                     border.width: askInput.activeFocus ? 1 : 0; border.color: Theme.ink(0.3)
                     TextInput {
@@ -282,7 +282,7 @@ Item {
             RowLayout {
                 anchors.fill: parent; anchors.margins: 18
                 spacing: 16
-                ClippingRectangle { Layout.preferredWidth: 110; Layout.preferredHeight: 110; radius: 18; color: "#333"
+                ClippingRectangle { Layout.preferredWidth: 110; Layout.preferredHeight: 110; radius: Theme.r(18); color: "#333"
                     Image { anchors.fill: parent; source: Media.art; fillMode: Image.PreserveAspectCrop } }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -317,7 +317,7 @@ Item {
         y: fy + (grid.y - fy) * ex.value
         width: atlasCard.width + (tw - atlasCard.width) * ex.value
         height: atlasCard.height + (th - atlasCard.height) * ex.value
-        radius: 28 + 4 * ex.value
+        radius: Theme.r(28 + 4 * ex.value)
         MouseArea { anchors.fill: parent }   // clicks stay inside
         AtlasChat {
             anchors.fill: parent; anchors.margins: 16

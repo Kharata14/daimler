@@ -116,7 +116,7 @@ Variants {
 
         Glass {
             id: body
-            height: 72; radius: 26
+            height: 72; radius: Theme.r(26)
             width: row.width + 24
             x: (win.width - width) / 2
             readonly property real shownY: win.height - height - 10
@@ -195,14 +195,14 @@ Variants {
                                         GradientStop { position: 0; color: "#2d2d38" }
                                         GradientStop { position: 1; color: "#09090d" }
                                     }
-                                    PathRectangle { x: 0; y: 0; width: 50; height: 50; radius: 14 }
+                                    PathRectangle { x: 0; y: 0; width: 50; height: 50; radius: Theme.r(14) }
                                 }
                             }
                             Orb { anchors.centerIn: parent; size: 26; active: Atlas.mode !== ""; animate: rv.value > 0.01 }
                         }
                         Rectangle {   // search / all apps
                             visible: cell.modelData.kind === "search"
-                            anchors.fill: parent; radius: 14
+                            anchors.fill: parent; radius: Theme.r(14)
                             gradient: Gradient { GradientStop { position: 0; color: "#f3f3f7" } GradientStop { position: 1; color: "#b9bac5" } }
                             Sym { anchors.centerIn: parent; icon: "apps"; size: 28; color: "#24242c" }
                         }
@@ -251,7 +251,7 @@ Variants {
                         visible: opacity > 0.01
                         opacity: on ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: 200 } }
-                        height: 28; radius: 10
+                        height: 28; radius: Theme.r(10)
                         width: tip.implicitWidth + 22
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: (win.base - win.base * cell.s - (cell.s - 1) * 20) - 8 - height + tipY.value + lift.value
@@ -302,7 +302,7 @@ Variants {
                 readonly property var entry: Pins.entry(win.menuShownFor)
                 readonly property bool running: (win.running[win.menuShownFor] || []).length > 0
                 x: 4; y: 4
-                radius: 16
+                radius: Theme.r(16)
                 width: 200; height: col.implicitHeight + 12
                 transformOrigin: Item.Bottom
                 scale: 0.92 + 0.08 * ms.value
@@ -323,7 +323,7 @@ Variants {
                         Rectangle {
                             id: mi
                             required property var modelData
-                            width: col.width; height: 36; radius: 10
+                            width: col.width; height: 36; radius: Theme.r(10)
                             color: mm.containsMouse ? Theme.tileHover : "transparent"
                             Row { anchors.fill: parent; anchors.leftMargin: 10; spacing: 10
                                 Sym { icon: mi.modelData.i; size: 18; anchors.verticalCenter: parent.verticalCenter }

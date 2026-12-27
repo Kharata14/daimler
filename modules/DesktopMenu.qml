@@ -66,7 +66,7 @@ Scope {
             id: box
             x: 4; y: 4
             width: 240; height: col.implicitHeight + 16
-            radius: 18
+            radius: Theme.r(18)
             strong: true
             transformOrigin: Item.TopLeft
             scale: 0.92 + 0.08 * ms.value
@@ -83,7 +83,7 @@ Scope {
                         Rectangle { visible: !!it.modelData.sep; anchors.centerIn: parent; width: parent.width - 16; height: 1; color: Theme.ink(0.14) }
                         Rectangle {
                             visible: !it.modelData.sep
-                            anchors.fill: parent; radius: 11
+                            anchors.fill: parent; radius: Theme.r(11)
                             color: rm.containsMouse ? Theme.ink(0.14) : "transparent"
                             Row {
                                 x: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 10

@@ -62,7 +62,7 @@ Overlay {
                 transform: Translate { y: 26 * (1 - cardSp.value) }
 
                 ClippingRectangle {
-                    width: ov.cardW; height: ov.cardH; radius: 18
+                    width: ov.cardW; height: ov.cardH; radius: Theme.r(18)
                     color: Qt.rgba(0, 0, 0, 0.35)
                     border.width: card.active || ov.hoverWs === card.modelData ? 2 : 1
                     border.color: card.active ? Theme.accent : ov.hoverWs === card.modelData ? Theme.text : Theme.line
@@ -91,7 +91,7 @@ Overlay {
                             Drag.active: winMouse.drag.active
                             Drag.hotSpot.x: width / 2; Drag.hotSpot.y: height / 2
                             ClippingRectangle {
-                                anchors.fill: parent; radius: 8
+                                anchors.fill: parent; radius: Theme.r(8)
                                 color: Qt.rgba(0.12, 0.12, 0.15, 0.9)
                                 border.width: 1; border.color: winMouse.containsMouse ? Theme.text : Theme.ink(0.12)
                                 ScreencopyView {

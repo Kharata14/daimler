@@ -153,7 +153,7 @@ Scope {
                 } }
 
             // ---------------------------------------------------------- building blocks
-            component Card: Rectangle { radius: 22; color: Theme.tile }
+            component Card: Rectangle { radius: Theme.r(22); color: Theme.tile }
             component Btn: Rectangle {
                 id: b
                 property string text: ""
@@ -161,7 +161,7 @@ Scope {
                 property bool danger: false
                 property bool armed: false      // danger buttons ask "Sure?" first
                 signal clicked()
-                width: bt.implicitWidth + 30; height: 34; radius: 17
+                width: bt.implicitWidth + 30; height: 34; radius: Theme.r(17)
                 opacity: enabled ? 1 : 0.45
                 color: primary ? (bm.containsMouse ? Qt.lighter(Theme.fill, 0.92) : Theme.fill)
                      : armed ? "#ff453a" : bm.containsMouse ? Theme.tileHover : Theme.ink(0.1)
@@ -175,7 +175,7 @@ Scope {
             }
             component Badge: Rectangle {
                 property string src: ""
-                width: bl.implicitWidth + 14; height: 20; radius: 10
+                width: bl.implicitWidth + 14; height: 20; radius: Theme.r(10)
                 color: Theme.ink(0.1)
                 Txt { id: bl; anchors.centerIn: parent; font.pixelSize: 11; color: Theme.sub
                       text: ({ repo: "Official", aur: "Community", flatpak: "Flathub", appimage: "AppImage", file: "Downloaded", other: "Other" })[parent.src] ?? parent.src }
@@ -190,7 +190,7 @@ Scope {
                 default property alias buttons: btns.data
                 width: parent ? parent.width : 400
                 height: 68
-                Rectangle { anchors.fill: parent; radius: 16; color: arh.hovered ? Theme.ink(0.06) : "transparent" }
+                Rectangle { anchors.fill: parent; radius: Theme.r(16); color: arh.hovered ? Theme.ink(0.06) : "transparent" }
                 HoverHandler { id: arh }
                 IconImage { id: ai; x: 12; anchors.verticalCenter: parent.verticalCenter; implicitSize: 40
                             source: ar.icon.startsWith("/") ? "file://" + ar.icon : Quickshell.iconPath(ar.icon, "package-x-generic") }
@@ -231,7 +231,7 @@ Scope {
                             id: nav
                             required property var modelData
                             readonly property bool here: scope.page === modelData.id
-                            width: parent.width; height: 40; radius: 20
+                            width: parent.width; height: 40; radius: Theme.r(20)
                             color: here ? Theme.fill : nm.containsMouse ? Theme.tile : "transparent"
                             Behavior on color { ColorAnimation { duration: 140 } }
                             Row {
@@ -244,7 +244,7 @@ Scope {
                                 readonly property int n: nav.modelData.id === "updates" ? win.ups.length : nav.modelData.id === "downloads" ? win.dls.length : 0
                                 visible: n > 0
                                 anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
-                                width: Math.max(22, cnt.implicitWidth + 12); height: 22; radius: 11
+                                width: Math.max(22, cnt.implicitWidth + 12); height: 22; radius: Theme.r(11)
                                 color: nav.here && Theme.light ? Qt.rgba(1, 1, 1, 0.26) : nav.modelData.id === "updates" ? Theme.accent : Theme.ink(0.16)
                                 Txt { id: cnt; anchors.centerIn: parent; text: parent.n; font.pixelSize: 11; font.weight: Font.Bold
                                       color: nav.here && Theme.light ? "white" : nav.modelData.id === "updates" ? Theme.onAccent : Theme.text }
@@ -257,7 +257,7 @@ Scope {
                 Rectangle {
                     visible: !!win.job
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 14 }
-                    height: jobCol.implicitHeight + 24; radius: 20
+                    height: jobCol.implicitHeight + 24; radius: Theme.r(20)
                     color: win.jobResult === "fail" ? Qt.rgba(1, 0.27, 0.23, 0.18) : Theme.tile
                     Column {
                         id: jobCol
@@ -300,7 +300,7 @@ Scope {
                         }
                         Rectangle {
                             visible: scope.page === "discover"
-                            Layout.fillWidth: true; Layout.preferredHeight: 48; radius: 24
+                            Layout.fillWidth: true; Layout.preferredHeight: 48; radius: Theme.r(24)
                             color: sIn.activeFocus ? Theme.tileHover : Theme.tile
                             border.width: sIn.activeFocus ? 1 : 0; border.color: Theme.ink(0.3)
                             Sym { id: sIcon; x: 16; anchors.verticalCenter: parent.verticalCenter; icon: "search"; size: 20; color: Theme.sub }

@@ -6,7 +6,9 @@ import Quickshell.Io
 // Colours, fonts and motion for the whole Daimler desktop.
 Singleton {
     id: root
-    readonly property string font: "Google Sans Flex"
+    readonly property string fontDefault: "Google Sans Flex"
+    property string fontChoice: ""                // Settings › Style › Font ("" = Daimler's own)
+    readonly property string font: fontChoice && Qt.fontFamilies().includes(fontChoice) ? fontChoice : fontDefault
     readonly property string icons: "Material Symbols Rounded"
     readonly property string mono: "JetBrainsMono Nerd Font"
 
@@ -62,18 +64,29 @@ Singleton {
     property string colorStyle: "auto"           // auto | soft | vivid | playful | muted | grey
     property string islandStyle: "black"         // black | tinted
     property string glassLevel: "normal"         // clear | normal | solid
+    property string corners: "round"             // round | softer | square (Settings › Style)
+    property bool glow: false                    // the active window glows in the accent
+    property string gaps: "normal"               // none | small | normal | large
+    property int border: 1                       // window border, 0-3 px
+    property string dim: "light"                 // off | light | medium | strong
+    // every rounded corner in Daimler goes through this: radius: Theme.r(22)
+    readonly property real roundK: corners === "square" ? 0.28 : corners === "softer" ? 0.6 : 1
+    function r(px) { return Math.round(px * roundK); }
 
     FileView {
         path: root.home + "/.local/state/quickshell/daimler-colors/colors.json"
         watchChanges: true
         onFileChanged: reload()
-        onLoaded: { try { root.accent = JSON.parse(text()).primary; } catch (e) {} }
+        // (the mode too: a look or another program can switch light / dark without asking us)
+        onLoaded: { try { const c = JSON.parse(text()); root.accent = c.primary; if (c.mode === "light" || c.mode === "dark") root.light = c.mode === "light"; } catch (e) {} }
     }
     FileView {
         path: root.home + "/.local/state/quickshell/daimler-theme.json"     // the wallpaper you chose
         watchChanges: true
         onFileChanged: reload()
         onLoaded: { try { const t = JSON.parse(text()); root.wallpaper = t.wallpaper || ""; root.accentFrom = t.accent || "wallpaper";
-                          root.colorStyle = t.style || "auto"; root.islandStyle = t.island || "black"; root.glassLevel = t.glass || "normal"; } catch (e) {} }
+                          root.colorStyle = t.style || "auto"; root.islandStyle = t.island || "black"; root.glassLevel = t.glass || "normal";
+                          root.corners = t.corners || "round"; root.glow = !!t.glow; root.gaps = t.gaps || "normal"; root.border = t.border ?? 1;
+                          root.dim = t.dim || "light"; root.fontChoice = t.font || ""; } catch (e) {} }
     }
 }

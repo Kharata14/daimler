@@ -8,6 +8,16 @@
 - **Colour style**: Soft, Vivid, Playful, Muted or Grey, or Automatic as before (Settings › Appearance)
 - **A tinted island**: dark in your accent colour instead of black, if you like (Settings › Appearance)
 - **Clearer or more solid panels** for the Control Center, Settings, the dock and the rest (Settings › Appearance)
+- **Looks**: save everything about how the desktop looks (wallpaper, light or dark, colour, island, panels,
+  corners, font, windows) under a name, put one on in a click, share it as a file, and let a day look
+  and a night look take turns by themselves (Settings › Style)
+- **Corners**: Round, Softer or Square, for panels, the island, the dock and app windows together (Settings › Style)
+- **Windows**: space between them, border thickness, a soft glow in your colour around the one you're
+  using, and how much the others dim (Settings › Style)
+- **Font**: pick the desktop's font from a few good ones or any you have installed (Settings › Style)
+- **Top bar**: put the items on the right in any order, add a clock (with seconds and the date if you
+  like), the weather, the keyboard language or the volume, and hide what you don't use (Settings › Top bar)
+- Fixed: window borders now change colour with the wallpaper right away, not only after a restart
 
 ## 0.2.6
 

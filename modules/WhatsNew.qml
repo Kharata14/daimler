@@ -20,14 +20,14 @@ Overlay {
     property var items: []                // [{ title, text, icon, page }]
     property var small: []                // the smaller fixes, as plain lines
 
-    readonly property var pages: ({ "Wi-Fi": "wifi", "Bluetooth": "bt", "Sound": "sound", "Phone": "phone", "Appearance": "look",
+    readonly property var pages: ({ "Wi-Fi": "wifi", "Bluetooth": "bt", "Sound": "sound", "Phone": "phone", "Appearance": "look", "Style": "style", "Top bar": "bar",
                                     "Notifications": "notifications", "Calendar": "calendar", "Mouse & touchpad": "mouse",
                                     "Accessibility": "access", "Desktop & dock": "desktop", "Display": "display", "Atlas": "atlas",
                                     "Battery & power": "power", "Keyboard": "keyboard", "About": "about", "Island": "island",
                                     "Layouts": "layouts", "Privacy & security": "privacy", "VPN": "vpn" })
     function iconFor(t) {
         const s = t.toLowerCase();
-        return /^your own colou?rs/.test(s) ? "palette" : /^screens you plug/.test(s) ? "desktop_windows" : /^stays awake/.test(s) ? "downloading" : /^shake/.test(s) ? "arrow_selector_tool" : /^voice|dictat/.test(s) ? "mic" : /^qr/.test(s) ? "qr_code" : /^vpn/.test(s) ? "vpn_key" : /^copied password/.test(s) ? "password"
+        return /^your own colou?rs/.test(s) ? "palette" : /^looks /.test(s) ? "style" : /^corners /.test(s) ? "rounded_corner" : /^windows /.test(s) ? "select_window" : /^font /.test(s) ? "font_download" : /^top bar /.test(s) ? "toolbar" : /^clearer or more solid/.test(s) ? "blur_on" : /^a tinted island/.test(s) ? "widgets" : /^colou?r style/.test(s) ? "contrast" : /^screens you plug/.test(s) ? "desktop_windows" : /^stays awake/.test(s) ? "downloading" : /^shake/.test(s) ? "arrow_selector_tool" : /^voice|dictat/.test(s) ? "mic" : /^qr/.test(s) ? "qr_code" : /^vpn/.test(s) ? "vpn_key" : /^copied password/.test(s) ? "password"
              : /^reopen/.test(s) ? "undo" : /^eye break/.test(s) ? "visibility" : /^60 hz/.test(s) ? "eco"
              : /calendar|event/.test(s) ? "calendar_month" : /iphone/.test(s) ? "phone_iphone" : /phone/.test(s) ? "smartphone"
              : /light mode|dark mode|colour|color/.test(s) ? "contrast" : /version|update/.test(s) ? "update"
@@ -91,7 +91,7 @@ Overlay {
         anchors.centerIn: parent
         width: Math.min(parent.width - 120, 640)
         height: Math.min(parent.height - 120, col.implicitHeight + 48)
-        radius: 30
+        radius: Theme.r(30)
         MouseArea { anchors.fill: parent; z: -1 }
         Flickable {
             anchors { fill: parent; margins: 24 }
@@ -119,7 +119,7 @@ Overlay {
                     Rectangle {
                         id: it
                         required property var modelData
-                        width: col.width; height: Math.max(64, itCol.implicitHeight + 24); radius: 20
+                        width: col.width; height: Math.max(64, itCol.implicitHeight + 24); radius: Theme.r(20)
                         color: Theme.tile
                         Rectangle { id: itIc; x: 14; y: 14; width: 38; height: 38; radius: 19; color: Qt.alpha(Theme.accent, Theme.light ? 0.16 : 0.22)
                             Sym { anchors.centerIn: parent; icon: it.modelData.icon; size: 21; fill: true; color: Theme.light ? Theme.accent : Qt.lighter(Theme.accent, 1.15) } }
@@ -134,7 +134,7 @@ Overlay {
                             id: go
                             visible: it.modelData.page !== ""
                             anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
-                            width: goT.implicitWidth + 28; height: 32; radius: 16
+                            width: goT.implicitWidth + 28; height: 32; radius: Theme.r(16)
                             color: gm.containsMouse ? Theme.tileHover : Theme.ink(0.1)
                             Txt { id: goT; anchors.centerIn: parent; text: "Show me"; font.pixelSize: 13; font.weight: Font.DemiBold }
                             MouseArea { id: gm; anchors.fill: parent; hoverEnabled: true; onClicked: { Ui.picker = ""; Ui.openSettings(it.modelData.page); } }
@@ -164,7 +164,7 @@ Overlay {
                                       onClicked: { Qt.openUrlExternally("https://github.com/Kharata14/daimler/releases"); Ui.picker = ""; } } }
                     Rectangle {
                         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                        width: okT.implicitWidth + 36; height: 38; radius: 19
+                        width: okT.implicitWidth + 36; height: 38; radius: Theme.r(19)
                         color: om.pressed ? Qt.darker(Theme.fill, 1.15) : Theme.fill
                         Txt { id: okT; anchors.centerIn: parent; text: "Got it"; font.pixelSize: 14; font.weight: Font.DemiBold; color: Theme.inverse }
                         MouseArea { id: om; anchors.fill: parent; onClicked: Ui.picker = "" }

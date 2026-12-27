@@ -30,7 +30,7 @@ Overlay {
     Glass {
         id: card
         strong: true
-        radius: 28
+        radius: Theme.r(28)
         width: Math.min(ov.width - 160, 1000)
         height: Math.min(ov.height - 140, 740)
         x: (ov.width - width) / 2; y: (ov.height - height) / 2
@@ -57,7 +57,7 @@ Overlay {
             component Act: Rectangle {
                 property string icon; property string label; property bool primary: false
                 signal clicked()
-                width: ar.implicitWidth + 24; height: 34; radius: 17
+                width: ar.implicitWidth + 24; height: 34; radius: Theme.r(17)
                 color: primary ? Theme.fill : am.containsMouse ? Theme.tileHover : Theme.tile
                 Row { id: ar; anchors.centerIn: parent; spacing: 6
                     Sym { icon: parent.parent.icon; size: 17; color: parent.parent.primary ? Theme.inverse : Theme.text; anchors.verticalCenter: parent.verticalCenter }
@@ -109,7 +109,7 @@ Overlay {
                 visible: ov.kind === "text"
                 anchors.fill: parent
                 contentHeight: tx.implicitHeight; contentWidth: width; clip: true; boundsBehavior: Flickable.StopAtBounds
-                Rectangle { anchors.fill: parent; color: Theme.ink(0.05); radius: 14 }
+                Rectangle { anchors.fill: parent; color: Theme.ink(0.05); radius: Theme.r(14) }
                 TextEdit {
                     id: tx
                     width: parent.width; padding: 16

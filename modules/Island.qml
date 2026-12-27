@@ -117,7 +117,7 @@ Rectangle {
     x: ((parent ? parent.width : 0) - width) / 2
     width: sw.value
     height: sh.value
-    radius: Math.min(height / 2, 32)
+    radius: Theme.r(Math.min(height / 2, 32))
     color: Theme.island
     border.width: 1
     border.color: Qt.rgba(1, 1, 1, 0.08)
@@ -198,6 +198,9 @@ Rectangle {
     Connections { target: Closed
         function onReopened(name) { root.showFlash("info", "undo", "Opening " + name + " again", "", -1, 2500); }
         function onNothing(why) { root.showFlash("info", "undo", "Reopen", why, -1, 3000); } }
+    Connections { target: Looks
+        function onUsed(name) { if (name) root.showFlash("info", "palette", name, "Look put on", -1, 2500); }
+        function onAdded(name) { root.showFlash("info", "palette", name, "Added to your looks · Settings › Style", -1, 3500, () => Ui.openSettings("style")); } }
     Connections { target: Screens
         function onPlugIn(label, what) {
             root.showFlash("info", "desktop_windows", label + " connected", what === "new" ? "Choose what happens when you plug it in" : what === "setup" ? "Setting it up…" : "Display settings",
@@ -412,9 +415,11 @@ Rectangle {
             anchors.centerIn: parent
             spacing: 8
             DTxt { visible: root.st === "hover"; text: Qt.formatDate(new Date(), "ddd d MMM"); color: Qt.rgba(1, 1, 1, 0.66); font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
-            DTxt { id: clock; font.pixelSize: 14; font.weight: Font.DemiBold; text: Qt.formatTime(new Date(), Ui.timeFmt); anchors.verticalCenter: parent.verticalCenter }
+            DTxt { id: clock; visible: Ui.opt("islandClock"); font.pixelSize: 14; font.weight: Font.DemiBold; font.features: { "tnum": 1 }
+                   text: Qt.formatTime(new Date(), Ui.clockFmt); anchors.verticalCenter: parent.verticalCenter }
         }
-        Timer { running: true; repeat: true; interval: 5000; triggeredOnStart: true; onTriggered: clock.text = Qt.formatTime(new Date(), Ui.timeFmt) }
+        Timer { running: true; repeat: true; interval: Ui.opt("clockSeconds") ? 1000 : 5000; triggeredOnStart: true; onTriggered: clock.text = Qt.formatTime(new Date(), Ui.clockFmt) }
+        Connections { target: Ui; function onClockFmtChanged() { clock.text = Qt.formatTime(new Date(), Ui.clockFmt); } }
         Row {
             visible: Shelf.items.length > 0
             anchors.right: parent.right; anchors.rightMargin: root.hasSlot ? root.slotW + 2 : 14; anchors.verticalCenter: parent.verticalCenter
@@ -492,7 +497,7 @@ Rectangle {
         Row {
             anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 14
             spacing: 10
-            ClippingRectangle { width: 22; height: 22; radius: 6; anchors.verticalCenter: parent.verticalCenter; color: "#333"
+            ClippingRectangle { width: 22; height: 22; radius: Theme.r(6); anchors.verticalCenter: parent.verticalCenter; color: "#333"
                 Image { anchors.fill: parent; source: Media.art; fillMode: Image.PreserveAspectCrop } }
             Item {   // the title, or the line being sung right now
                 width: parent.width - 22 - 30 - 20; height: 20; anchors.verticalCenter: parent.verticalCenter
@@ -516,7 +521,7 @@ Rectangle {
             Row {
                 spacing: 14
                 width: parent.width
-                ClippingRectangle { width: 64; height: 64; radius: 14; color: "#333"
+                ClippingRectangle { width: 64; height: 64; radius: Theme.r(14); color: "#333"
                     Image { anchors.fill: parent; source: Media.art; fillMode: Image.PreserveAspectCrop } }
                 Column {
                     width: parent.width - 64 - 14 - 30
@@ -581,7 +586,7 @@ Rectangle {
                 Rectangle {
                     Spring { id: bar; target: root.osdValue; k: 300; c: 26; precision: 0.001 }
                     Connections { target: root; function onOsdFreshChanged() { if (root.osdFresh) bar.snap(); } }
-                    width: parent.width * bar.value; height: parent.height; radius: 3; color: Theme.islandAccent }
+                    width: parent.width * bar.value; height: parent.height; radius: Theme.r(3); color: Theme.islandAccent }
             }
             DTxt { width: 36; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; text: root.osdPct; font.pixelSize: 13; color: Qt.rgba(1, 1, 1, 0.66) }
         }
@@ -609,12 +614,12 @@ Rectangle {
             DTxt { text: root.flashSub; font.pixelSize: 13; color: root.st === "layout" || (root.st === "info" && root.flashAct) ? Theme.islandAccent : Qt.rgba(1, 1, 1, 0.66); font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
             Rectangle {   // a battery that fills to its level
                 visible: root.flashLevel >= 0
-                width: 26; height: 13; radius: 4
+                width: 26; height: 13; radius: Theme.r(4)
                 color: "transparent"; border.width: 1.2; border.color: Qt.rgba(1, 1, 1, 0.5)
                 anchors.verticalCenter: parent.verticalCenter
                 Rectangle {
                     Spring { id: fillB; target: root.st === "charge" || root.st === "bt" ? Math.max(0.05, root.flashLevel) : 0; k: 160; c: 20; precision: 0.002 }
-                    x: 2; y: 2; height: parent.height - 4; radius: 2
+                    x: 2; y: 2; height: parent.height - 4; radius: Theme.r(2)
                     width: (parent.width - 4) * Math.max(0, fillB.value)
                     color: Sys.charging && root.st === "charge" ? "#30d158" : "#ffffff"
                 }
@@ -631,7 +636,7 @@ Rectangle {
             Rectangle {
                 required property var modelData
                 readonly property bool on: (Ui.shelfTab === "phone" && Phone.paired ? "phone" : Ui.shelfTab === "clip" ? "clip" : "shelf") === modelData[0]
-                width: tabRow.implicitWidth + 20; height: 26; radius: 13
+                width: tabRow.implicitWidth + 20; height: 26; radius: Theme.r(13)
                 color: on ? Qt.rgba(1, 1, 1, 0.18) : tabM.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
                 Row { id: tabRow; anchors.centerIn: parent; spacing: 5
                     DSym { icon: parent.parent.modelData[1]; size: 15; fill: parent.parent.on; anchors.verticalCenter: parent.verticalCenter }
@@ -696,7 +701,7 @@ Rectangle {
     }
     component Pill: Rectangle {
         property string icon; property string label; property color tint: Qt.rgba(1, 1, 1, 0.1); signal clicked()
-        width: label ? pillRow.implicitWidth + 16 : 26; height: 26; radius: 13
+        width: label ? pillRow.implicitWidth + 16 : 26; height: 26; radius: Theme.r(13)
         color: pillM.containsMouse ? Qt.lighter(tint, 1.6) : tint
         Row { id: pillRow; anchors.centerIn: parent; spacing: 4
             DSym { icon: parent.parent.icon; size: 14; anchors.verticalCenter: parent.verticalCenter }
@@ -706,7 +711,7 @@ Rectangle {
     component ReplyBar: Rectangle {   // type an answer to a phone message; Enter sends it
         id: rb
         property var target: root.replyNote
-        height: 34; radius: 17
+        height: 34; radius: Theme.r(17)
         color: Qt.rgba(1, 1, 1, 0.12)
         border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.14)
         visible: !!target
@@ -756,7 +761,7 @@ Rectangle {
             ClippingRectangle {
                 id: pIco
                 property bool noImg: !root.pnote?.icon
-                width: 46; height: 46; radius: 13; color: pnL.call ? "#30d158" : Qt.rgba(1, 1, 1, 0.1)
+                width: 46; height: 46; radius: Theme.r(13); color: pnL.call ? "#30d158" : Qt.rgba(1, 1, 1, 0.1)
                 Image { anchors.fill: parent; visible: !pnL.call && !pIco.noImg && status === Image.Ready; source: root.noteIcon(pnL.n); sourceSize: Qt.size(92, 92); asynchronous: true }
                 DSym { anchors.centerIn: parent; visible: pnL.call || pIco.noImg; icon: pnL.call ? "call" : "smartphone"; size: 24; fill: true }
                 Rectangle {   // the little phone badge: this came from your phone
@@ -825,7 +830,7 @@ Rectangle {
                     required property var modelData
                     width: 58; height: 82
                     ClippingRectangle {
-                        anchors.fill: parent; radius: 10; color: Qt.rgba(1, 1, 1, 0.08)
+                        anchors.fill: parent; radius: Theme.r(10); color: Qt.rgba(1, 1, 1, 0.08)
                         border.width: stm.containsMouse ? 2 : 0; border.color: Theme.islandAccent
                         Image { anchors.fill: parent; source: "file://" + st1.modelData.path; sourceSize: Qt.size(116, 164); fillMode: Image.PreserveAspectCrop; asynchronous: true }
                     }
@@ -855,7 +860,7 @@ Rectangle {
                 delegate: Rectangle {
                     id: nr
                     required property var modelData
-                    width: noteList.width; height: 44; radius: 12
+                    width: noteList.width; height: 44; radius: Theme.r(12)
                     color: nrm.containsMouse || nrBtns.hov ? Qt.rgba(1, 1, 1, 0.1) : "transparent"
                     opacity: modelData.live ? 1 : 0.62
                     Image { id: nri; x: 8; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; source: root.noteIcon(nr.modelData); sourceSize: Qt.size(56, 56); asynchronous: true }
@@ -929,11 +934,11 @@ Rectangle {
                     required property var modelData
                     width: modelData.kind === "image" ? 104 : 140; height: 104
                     Rectangle {
-                        anchors.fill: parent; radius: 14
+                        anchors.fill: parent; radius: Theme.r(14)
                         color: ctm.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.06)
                         ClippingRectangle {
                             visible: ct.modelData.kind === "image"
-                            anchors.fill: parent; anchors.margins: 6; radius: 10; color: "transparent"
+                            anchors.fill: parent; anchors.margins: 6; radius: Theme.r(10); color: "transparent"
                             Image { anchors.fill: parent; source: ct.modelData.kind === "image" ? "file://" + ct.modelData.path : ""
                                     sourceSize: Qt.size(184, 184); fillMode: Image.PreserveAspectCrop; asynchronous: true }
                         }
@@ -1029,7 +1034,7 @@ Rectangle {
                     model: [["content_paste", "Paste", () => Shelf.paste()], ...(Shelf.items.length ? [["delete_sweep", "Clear", () => Shelf.clear()]] : [])]
                     Rectangle {
                         required property var modelData
-                        width: shb.implicitWidth + 16; height: 26; radius: 13
+                        width: shb.implicitWidth + 16; height: 26; radius: Theme.r(13)
                         color: shbm.containsMouse ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.1)
                         Row { id: shb; anchors.centerIn: parent; spacing: 4
                             DSym { icon: parent.parent.modelData[0]; size: 14; anchors.verticalCenter: parent.verticalCenter }
@@ -1061,7 +1066,7 @@ Rectangle {
                     readonly property string uri: Shelf.uri(modelData)
                     Rectangle {
                         id: tileBg
-                        anchors.fill: parent; radius: 14
+                        anchors.fill: parent; radius: Theme.r(14)
                         color: tile.modelData.kind === "note" ? (tm2.containsMouse ? "#ffe066" : "#ffd60a")
                              : tm2.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.06)
                         // the picture itself, or the file's icon
@@ -1140,7 +1145,7 @@ Rectangle {
         ClippingRectangle {
             id: snapThumb
             x: 12; anchors.verticalCenter: parent.verticalCenter
-            width: 124; height: 72; radius: 12; color: Qt.rgba(1, 1, 1, 0.08)
+            width: 124; height: 72; radius: Theme.r(12); color: Qt.rgba(1, 1, 1, 0.08)
             Image { anchors.fill: parent; source: root.snapPath ? "file://" + root.snapPath : ""; fillMode: Image.PreserveAspectCrop
                     asynchronous: true; sourceSize: Qt.size(248, 144); cache: false }
         }
@@ -1154,7 +1159,7 @@ Rectangle {
                 spacing: 6
                 component SnapBtn: Rectangle {
                     property string icon; property string label; signal clicked()
-                    width: sbr.implicitWidth + 16; height: 26; radius: 13
+                    width: sbr.implicitWidth + 16; height: 26; radius: Theme.r(13)
                     color: sbm.containsMouse ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.1)
                     Row { id: sbr; anchors.centerIn: parent; spacing: 4
                         DSym { icon: parent.parent.icon; size: 14; anchors.verticalCenter: parent.verticalCenter }
@@ -1194,8 +1199,8 @@ Rectangle {
             // ---- what's running right now, with its controls
             Rectangle {   // music
                 visible: Media.has
-                width: parent.width; height: 48; radius: 14; color: Qt.rgba(1, 1, 1, 0.07)
-                ClippingRectangle { id: pArt; x: 8; anchors.verticalCenter: parent.verticalCenter; width: 34; height: 34; radius: 9; color: "#333"
+                width: parent.width; height: 48; radius: Theme.r(14); color: Qt.rgba(1, 1, 1, 0.07)
+                ClippingRectangle { id: pArt; x: 8; anchors.verticalCenter: parent.verticalCenter; width: 34; height: 34; radius: Theme.r(9); color: "#333"
                     Image { anchors.fill: parent; source: Media.art; fillMode: Image.PreserveAspectCrop; asynchronous: true } }
                 Column {
                     anchors.left: pArt.right; anchors.leftMargin: 10; anchors.right: pMedBtns.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
@@ -1210,7 +1215,7 @@ Rectangle {
             }
             Rectangle {   // timer / focus round
                 visible: Countdown.active
-                width: parent.width; height: 44; radius: 14; color: Qt.rgba(1, 1, 1, 0.07)
+                width: parent.width; height: 44; radius: Theme.r(14); color: Qt.rgba(1, 1, 1, 0.07)
                 TimerRing { id: pRing; x: 12; anchors.verticalCenter: parent.verticalCenter; size: 22; tint: Countdown.paused ? Qt.rgba(1, 1, 1, 0.5) : "#ff9f0a" }
                 DTxt { anchors.left: pRing.right; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 14; font.weight: Font.DemiBold
                        font.features: { "tnum": 1 }; text: Countdown.fmt(Countdown.remaining) + (Countdown.label ? "   " : "") }
@@ -1223,7 +1228,7 @@ Rectangle {
             }
             Rectangle {   // a download, an install, a live score…
                 visible: !!Activities.top
-                width: parent.width; height: 40; radius: 14; color: Qt.rgba(1, 1, 1, 0.07)
+                width: parent.width; height: 40; radius: Theme.r(14); color: Qt.rgba(1, 1, 1, 0.07)
                 DSym { id: pActI; x: 12; anchors.verticalCenter: parent.verticalCenter; icon: Activities.top?.icon || "downloading"; size: 19; color: Activities.top?.kind === "score" ? "#30d158" : Theme.islandAccent }
                 DTxt { anchors.left: pActI.right; anchors.leftMargin: 10; anchors.right: pActR.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
                        font.pixelSize: 13; text: (Activities.top?.title ?? "") + (Activities.items.length > 1 ? "  +" + (Activities.items.length - 1) : "") }
@@ -1236,7 +1241,7 @@ Rectangle {
             }
             Rectangle {   // screen recording
                 visible: Sys.recording
-                width: parent.width; height: 40; radius: 14; color: Qt.rgba(1, 0.27, 0.23, 0.16)
+                width: parent.width; height: 40; radius: Theme.r(14); color: Qt.rgba(1, 0.27, 0.23, 0.16)
                 Rectangle { id: pRec; x: 14; anchors.verticalCenter: parent.verticalCenter; width: 12; height: 12; radius: 6; color: "#ff453a" }
                 DTxt { anchors.left: pRec.right; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter; text: "Recording the screen"; font.pixelSize: 13 }
                 LiveBtn { anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; icon: "stop"; onClicked: Sys.stopRecording() }
@@ -1256,7 +1261,7 @@ Rectangle {
                 DSym { icon: "event"; size: 17; color: Agenda.minutes === 0 ? "#30d158" : "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
                 DTxt { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13; width: Math.min(implicitWidth, peekCol.width - 120); elide: Text.ElideRight
                        text: !Agenda.next ? "" : Agenda.next.title + " · " + (Agenda.minutes === 0 ? "now" : Agenda.minutes <= 60 ? "in " + Agenda.minutes + " min" : Agenda.when(Agenda.next)) }
-                Rectangle { visible: !!Agenda.next?.join; width: joinT.implicitWidth + 20; height: 24; radius: 12; color: jm.containsMouse ? "#3ddc6a" : "#30d158"; anchors.verticalCenter: parent.verticalCenter
+                Rectangle { visible: !!Agenda.next?.join; width: joinT.implicitWidth + 20; height: 24; radius: Theme.r(12); color: jm.containsMouse ? "#3ddc6a" : "#30d158"; anchors.verticalCenter: parent.verticalCenter
                     DTxt { id: joinT; anchors.centerIn: parent; text: "Join"; font.pixelSize: 12; font.weight: Font.DemiBold; color: "#06240f" }
                     MouseArea { id: jm; anchors.fill: parent; hoverEnabled: true; onClicked: Agenda.join(Agenda.next) } }
             }
@@ -1280,7 +1285,7 @@ Rectangle {
                 spacing: 6
                 component PeekBtn: Rectangle {
                     property string icon; property string label; signal clicked()
-                    width: pbr.implicitWidth + 18; height: 28; radius: 14
+                    width: pbr.implicitWidth + 18; height: 28; radius: Theme.r(14)
                     color: pbm.containsMouse ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.1)
                     Row { id: pbr; anchors.centerIn: parent; spacing: 5
                         DSym { icon: parent.parent.icon; size: 15; anchors.verticalCenter: parent.verticalCenter }
@@ -1306,7 +1311,7 @@ Rectangle {
             anchors.fill: parent; anchors.margins: 14
             spacing: 12
             ClippingRectangle {
-                width: 48; height: 48; radius: 13; anchors.verticalCenter: parent.verticalCenter
+                width: 48; height: 48; radius: Theme.r(13); anchors.verticalCenter: parent.verticalCenter
                 color: Qt.rgba(1, 1, 1, 0.1)
                 IconImage {
                     anchors.fill: parent
@@ -1401,7 +1406,7 @@ Rectangle {
                 RoundBtn { icon: "close"; onTapped: Countdown.cancel() }
             }
             Rectangle {   // +1 min
-                width: 96; height: 26; radius: 13
+                width: 96; height: 26; radius: Theme.r(13)
                 color: pm.pressed ? Qt.rgba(1, 1, 1, 0.24) : pm.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, 0.1)
                 DTxt { anchors.centerIn: parent; text: "+1 min"; font.pixelSize: 12; font.weight: Font.DemiBold }
                 MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; onClicked: Countdown.add(60000) }
@@ -1432,7 +1437,7 @@ Rectangle {
         }
         Rectangle {
             id: stopPill
-            width: 64; height: 30; radius: 15; color: "#ff9f0a"
+            width: 64; height: 30; radius: Theme.r(15); color: "#ff9f0a"
             anchors.right: parent.right; anchors.rightMargin: 9; anchors.verticalCenter: parent.verticalCenter
             Txt { anchors.centerIn: parent; text: "Stop"; font.pixelSize: 13; font.weight: Font.DemiBold; color: "#000000" }
         }
@@ -1454,7 +1459,7 @@ Rectangle {
         }
         Rectangle {
             id: tipGo
-            width: tipGoT.implicitWidth + 26; height: 30; radius: 15
+            width: tipGoT.implicitWidth + 26; height: 30; radius: Theme.r(15)
             anchors.right: tipX.left; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
             color: tgm.pressed ? Qt.darker(Theme.islandAccent, 1.2) : Theme.islandAccent
             Spring { id: tgs; target: tgm.pressed ? 0.92 : 1; k: 300; c: 26; precision: 0.001 }

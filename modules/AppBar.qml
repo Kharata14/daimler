@@ -134,7 +134,7 @@ Item {
 
     Glass {
         id: pill
-        height: 34; radius: 17
+        height: 34; radius: Theme.r(17)
         width: bar.implicitWidth + 10
         transform: Translate { x: -10 * (1 - shown.value) }
         Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
@@ -143,7 +143,7 @@ Item {
             x: 5; anchors.verticalCenter: parent.verticalCenter
             spacing: 2
             Rectangle {   // the app: click for its menu
-                width: nameRow.implicitWidth + 22; height: 28; radius: 14
+                width: nameRow.implicitWidth + 22; height: 28; radius: Theme.r(14)
                 color: menuBox.shown ? Theme.ink(0.2) : nm.containsMouse ? Theme.ink(0.12) : "transparent"
                 Behavior on color { ColorAnimation { duration: 140 } }
                 Row {
@@ -177,7 +177,7 @@ Item {
                 Rectangle {
                     id: btn
                     required property var modelData
-                    width: modelData.label ? bRow.implicitWidth + 18 : 30; height: 28; radius: 14
+                    width: modelData.label ? bRow.implicitWidth + 18 : 30; height: 28; radius: Theme.r(14)
                     anchors.verticalCenter: parent.verticalCenter
                     color: bm.pressed ? Theme.ink(0.24) : bm.containsMouse ? Theme.ink(0.12) : "transparent"
                     Behavior on color { ColorAnimation { duration: 120 } }
@@ -220,7 +220,7 @@ Item {
             opacity: menuBox.shown ? Math.min(1, ms.value * 1.4) : ms.value * ms.value
             x: 4; y: 4
             width: 260; height: menuCol.implicitHeight + 16
-            radius: 20
+            radius: Theme.r(20)
             strong: true   // menus need to stay readable over any window
             transformOrigin: Item.TopLeft
             scale: 0.92 + 0.08 * ms.value
@@ -259,7 +259,7 @@ Item {
                         Rectangle { visible: !!it.modelData.sep; anchors.centerIn: parent; width: parent.width - 16; height: 1; color: Theme.ink(0.14) }
                         Rectangle {   // a menu row
                             visible: !it.modelData.sep && !it.modelData.ws && !it.modelData.snap
-                            anchors.fill: parent; radius: 12
+                            anchors.fill: parent; radius: Theme.r(12)
                             color: rm.containsMouse ? (it.modelData.danger ? "#ff453a" : Theme.ink(0.14)) : "transparent"
                             Row {
                                 anchors.verticalCenter: parent.verticalCenter; x: 10; spacing: 10
@@ -279,7 +279,7 @@ Item {
                                 model: [["west", "l"], ["east", "r"], ["north", "u"], ["south", "d"]]
                                 Rectangle {
                                     required property var modelData
-                                    width: 30; height: 22; radius: 11
+                                    width: 30; height: 22; radius: Theme.r(11)
                                     anchors.verticalCenter: parent.verticalCenter
                                     color: snm.containsMouse ? Theme.ink(0.2) : Theme.ink(0.1)
                                     Sym { anchors.centerIn: parent; icon: parent.modelData[0]; size: 15 }

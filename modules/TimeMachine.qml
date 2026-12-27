@@ -41,7 +41,7 @@ Overlay {
     component Act: Rectangle {
         property string icon; property string label; property bool primary: false
         signal clicked()
-        width: ar.implicitWidth + (label ? 24 : 18); height: 32; radius: 16
+        width: ar.implicitWidth + (label ? 24 : 18); height: 32; radius: Theme.r(16)
         color: primary ? Theme.fill : am.containsMouse ? Theme.tileHover : Theme.tile
         Row { id: ar; anchors.centerIn: parent; spacing: 6
             Sym { icon: parent.parent.icon; size: 16; color: parent.parent.primary ? Theme.inverse : Theme.text; anchors.verticalCenter: parent.verticalCenter }
@@ -52,7 +52,7 @@ Overlay {
     Glass {
         id: card
         strong: true
-        radius: 28
+        radius: Theme.r(28)
         width: Math.min(tm.width - 160, 760)
         height: Math.min(tm.height - 140, 640)
         x: (tm.width - width) / 2; y: (tm.height - height) / 2
@@ -62,7 +62,7 @@ Overlay {
             id: head
             x: 22; y: 20; spacing: 12
             width: parent.width - 44 - closeA.width
-            Rectangle { width: 40; height: 40; radius: 12; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter
+            Rectangle { width: 40; height: 40; radius: Theme.r(12); color: Theme.accent; anchors.verticalCenter: parent.verticalCenter
                 Sym { anchors.centerIn: parent; icon: "history"; size: 24; color: Theme.onAccent } }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
@@ -84,7 +84,7 @@ Overlay {
                 model: [["versions", "Earlier versions"], ["deleted", "Deleted from here" + (tm.gone ? " · " + tm.gone.items.length : "")]]
                 Rectangle {
                     required property var modelData
-                    width: tl.implicitWidth + 24; height: 30; radius: 15
+                    width: tl.implicitWidth + 24; height: 30; radius: Theme.r(15)
                     color: tm.tab === modelData[0] ? Theme.fill : tmh.containsMouse ? Theme.tileHover : Theme.tile
                     Txt { id: tl; anchors.centerIn: parent; text: parent.modelData[1]; font.pixelSize: 12; font.weight: Font.DemiBold; color: tm.tab === parent.modelData[0] ? Theme.inverse : Theme.text }
                     MouseArea { id: tmh; anchors.fill: parent; hoverEnabled: true; onClicked: tm.tab = parent.modelData[0] }
@@ -110,7 +110,7 @@ Overlay {
                 id: vr
                 required property var modelData
                 required property int index
-                width: ListView.view.width; height: 56; radius: 14
+                width: ListView.view.width; height: 56; radius: Theme.r(14)
                 color: vh.containsMouse ? Theme.ink(0.07) : "transparent"
                 readonly property bool del: tm.tab === "deleted"
                 readonly property string dest: del ? tm.data.path + "/" + modelData.name : tm.data.path

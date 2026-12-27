@@ -88,7 +88,7 @@ Overlay {
         anchors.centerIn: parent
         width: Math.min(parent.width - 120, 1240)
         height: Math.min(parent.height - 120, flow.implicitHeight + 92)
-        radius: 30
+        radius: Theme.r(30)
         MouseArea { anchors.fill: parent; z: -1 }
         Txt { x: 28; y: 22; text: "Keyboard shortcuts"; font.pixelSize: 22; font.weight: Font.DemiBold }
         Txt { anchors.right: parent.right; anchors.rightMargin: 28; y: 28; text: "Esc to close"; color: Theme.sub; font.pixelSize: 13 }
@@ -108,7 +108,7 @@ Overlay {
                         required property var modelData
                         width: (flow.width - 2 * flow.spacing) / 3
                         height: gcol.implicitHeight + 24
-                        radius: 20
+                        radius: Theme.r(20)
                         color: Theme.tile
                         Column {
                             id: gcol
@@ -128,7 +128,7 @@ Overlay {
                                             model: modelData.keys
                                             Rectangle {
                                                 required property string modelData
-                                                width: Math.max(24, kt.implicitWidth + 12); height: 22; radius: 6
+                                                width: Math.max(24, kt.implicitWidth + 12); height: 22; radius: Theme.r(6)
                                                 color: Theme.ink(0.12)
                                                 border.width: 1; border.color: Theme.ink(0.14)
                                                 Txt { id: kt; anchors.centerIn: parent; text: parent.modelData; font.pixelSize: 11; font.weight: Font.DemiBold }

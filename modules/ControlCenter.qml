@@ -99,7 +99,7 @@ PanelWindow {
         Timer { id: arm; interval: 30 + t.idx * 22; onTriggered: t.armed = true }
         Spring { id: tp; target: t.armed ? 1 : 0; k: 220; c: 20; precision: 0.001 }
         Spring { id: press; target: tm.pressed ? 0.95 : 1; k: 300; c: 26; precision: 0.001 }
-        radius: 22
+        radius: Theme.r(22)
         property color onColor: Theme.fill
         color: on ? onColor : (tm.containsMouse ? Theme.tileHover : Theme.tile)
         Behavior on color { ColorAnimation { duration: 200 } }
@@ -154,7 +154,7 @@ PanelWindow {
             id: tb
             idx: tg.idx; on: tg.on; holdable: tg.holdable
             anchors.horizontalCenter: parent.horizontalCenter
-            width: 58; height: 58; radius: 20
+            width: 58; height: 58; radius: Theme.r(20)
             onColor: tg.warn ? "#ff453a" : Theme.fill
             onClicked: tg.clicked()
             onHeld: tg.held()
@@ -182,7 +182,7 @@ PanelWindow {
         signal moved(real v)
         signal more()
         Layout.columnSpan: 4; Layout.fillWidth: true; Layout.preferredHeight: 56
-        radius: 20; clip: true
+        radius: Theme.r(20); clip: true
         color: Theme.tile
         Spring { id: fillS; target: sl.value; k: 300; c: 26; precision: 0.0005 }
         readonly property real shownValue: drag.pressed ? sl.value : fillS.value
@@ -250,7 +250,7 @@ PanelWindow {
         clip: true
         Spring { id: ph; target: (win.page ? detail.implicitHeight : grid.implicitHeight) + 28; k: 260; c: 26; precision: 0.3 }
         height: ph.value
-        radius: 30
+        radius: Theme.r(30)
         transformOrigin: Item.TopRight
         opacity: Math.min(1, win.p * 1.6)
         scale: 0.9 + 0.1 * pp.value
@@ -338,7 +338,7 @@ PanelWindow {
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 8
                     spacing: 12
-                    ClippingRectangle { Layout.preferredWidth: 52; Layout.preferredHeight: 52; radius: 12; color: "#333"
+                    ClippingRectangle { Layout.preferredWidth: 52; Layout.preferredHeight: 52; radius: Theme.r(12); color: "#333"
                         Image { anchors.fill: parent; source: Media.art; fillMode: Image.PreserveAspectCrop }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Media.open(); Ui.cc = false; } } }   // open the player
                     ColumnLayout {
@@ -349,7 +349,7 @@ PanelWindow {
                         Rectangle {   // progress; click to jump
                             Layout.fillWidth: true; Layout.preferredHeight: 4; Layout.topMargin: 5
                             visible: Media.length > 0
-                            radius: 2; color: Theme.ink(0.16)
+                            radius: Theme.r(2); color: Theme.ink(0.16)
                             Rectangle { width: parent.width * Math.min(1, Media.position / Math.max(1, Media.length)); height: 4; radius: 2; color: Theme.text }
                             MouseArea { anchors.fill: parent; anchors.margins: -6; enabled: Media.canSeek; onClicked: (m) => Media.seek(Math.max(0, Math.min(1, (m.x - 6) / (width - 12)))) }
                         }
@@ -369,14 +369,14 @@ PanelWindow {
             Tile {   // power mode: a pill that slides between the three
                 idx: 14
                 Layout.fillWidth: true; Layout.preferredHeight: 46
-                radius: 16
+                radius: Theme.r(16)
                 Item {
                     id: seg
                     anchors.fill: parent; anchors.margins: 4
                     readonly property var modes: [["power-saver", "Quiet"], ["balanced", "Balanced"], ["performance", "Performance"]]
                     readonly property int cur: Math.max(0, modes.findIndex(m => m[0] === Sys.profile))
                     Spring { id: segX; target: seg.cur * seg.width / 3; k: 300; c: 26; precision: 0.2 }
-                    Rectangle { x: segX.value; width: seg.width / 3; height: seg.height; radius: 12; color: Theme.fill }
+                    Rectangle { x: segX.value; width: seg.width / 3; height: seg.height; radius: Theme.r(12); color: Theme.fill }
                     Row {
                         anchors.fill: parent
                         Repeater {
@@ -398,7 +398,7 @@ PanelWindow {
             Tile {   // Daimler Settings
                 idx: 15
                 Layout.preferredWidth: 46; Layout.preferredHeight: 46
-                radius: 16
+                radius: Theme.r(16)
                 onClicked: Ui.openSettings("")
                 Sym { anchors.centerIn: parent; icon: "settings"; size: 22; fill: true }
             }
@@ -439,12 +439,12 @@ PanelWindow {
                     }
                     Rectangle {   // the stack behind a closed group
                         visible: !nr.head && nr.modelData.more > 0
-                        x: 10; width: parent.width - 20; y: 12; height: 58; radius: 16
+                        x: 10; width: parent.width - 20; y: 12; height: 58; radius: Theme.r(16)
                         color: Theme.tile; opacity: 0.6
                     }
                     Rectangle {
                         visible: !nr.head
-                        width: parent.width; height: 64; radius: 18
+                        width: parent.width; height: 64; radius: Theme.r(18)
                         color: nm.containsMouse ? Theme.tileHover : Theme.tile
                         MouseArea {   // a closed stack opens; otherwise: what clicking the popup does (open the chat ...)
                             id: nm; anchors.fill: parent; hoverEnabled: true

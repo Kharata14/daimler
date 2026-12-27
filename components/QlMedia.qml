@@ -31,7 +31,7 @@ Item {
         visible: player.duration > 0
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 12 }
         height: 4; radius: 2; color: Qt.rgba(1, 1, 1, 0.25)
-        Rectangle { height: parent.height; radius: 2; color: "white"; width: parent.width * player.position / Math.max(1, player.duration) }
+        Rectangle { height: parent.height; radius: Theme.r(2); color: "white"; width: parent.width * player.position / Math.max(1, player.duration) }
         MouseArea { anchors.fill: parent; anchors.margins: -8; onClicked: (e) => player.position = player.duration * e.x / width }
     }
 }
