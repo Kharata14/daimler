@@ -69,6 +69,8 @@ Singleton {
                 n.closed.connect(() => { root.list = root.list.filter(x => x.n !== n); });
                 // your phone's (KDE Connect): the island shows them its own way
                 if (/kde ?connect/i.test(n.appName || "") || /kdeconnect/i.test(n.desktopEntry || "")) { Phone.fromDesktop(item); return; }
+                // an iPhone's (ancs-client, over Bluetooth)
+                if ((n.appName === "ancs-client" || n.desktopEntry === "de.christianfochler.AncsClient") && Phone.fromIPhone(item)) return;
                 // Settings › Notifications: per app "show" (default) / "quiet" (kept, no pop-up) / "off"
                 Ui.noteSeen(item.app);
                 const rule = Ui.notifRules[item.app] ?? "show";

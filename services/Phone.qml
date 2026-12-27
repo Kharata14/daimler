@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Notifications
 import qs
 
 // Your phone through KDE Connect: a live link (scripts/phonewatch.py listens on D-Bus, nothing polls)
@@ -112,6 +113,51 @@ Singleton {
         }
         root.held = [];
     } }
+
+    // ---------------------------------------------------------------- iPhone
+    // iPhones can't be reached by KDE Connect for notifications. ancs-client (codeberg.org/chf/ancs-client)
+    // receives them over Bluetooth the way a smartwatch does and sends them as desktop notifications:
+    // app "ancs-client", title "App (iPhone name): title", the phone's own buttons as actions
+    // ("negative-action" = Clear, or Decline for a call). The island shows them like your phone's.
+    signal iphoneNote(var it)     // a notification from an iPhone, for the island
+    signal iphoneGone(var it)     // it was cleared or answered on the iPhone
+    function fromIPhone(item) {
+        const n = item.n, cat = String(n?.hints?.category ?? "");
+        const m = /^(.+?) \(([^()]+)\)(?:: ([\s\S]*))?$/.exec(item.summary);
+        if (cat === "device" || !m) { item.app = "iPhone"; return false; }   // ancs-client's own (pairing PIN, reconnect): ordinary ones
+        const app = m[1], from = m[2], title = m[3] ?? "";
+        const call = cat === "call.incoming" || (!!n?.resident && n?.urgency === NotificationUrgency.Critical);
+        const it = Object.assign({}, item, { app: app, summary: title || app, from: from, iphone: true, call: call,
+                                             urgent: item.urgent || call });
+        Ui.noteSeen(app);
+        const rule = Ui.notifRules[app] ?? "show";
+        if (rule === "off" && !it.urgent) return true;
+        Notifs.add(it, true);                         // kept in Control Center; the island shows it its phone way
+        n.closed.connect(() => root.iphoneGone(it));
+        if (rule !== "quiet" || it.urgent) root.iphoneNote(it);
+        return true;
+    }
+
+    // Settings › Phone › iPhone (scripts/iphone.sh)
+    property var iphone: ({ installed: false, running: false, phones: [] })
+    property string iphoneMsg: ""
+    readonly property bool iphoneBusy: ipJob.running
+    readonly property string ip: Quickshell.shellDir + "/scripts/iphone.sh"
+    function iphoneStatus() { if (!ipSt.running) ipSt.running = true; }
+    function iphoneRun(what) {
+        if (ipJob.running) return;
+        root.iphoneMsg = what === "install" ? "Setting up (it builds the iPhone helper: a few minutes)…"
+            : what === "pair" ? "Visible for 2 minutes: on the iPhone, open Settings › Bluetooth and tap this computer" : "";
+        ipJob.command = ["bash", root.ip, what];
+        ipJob.running = true;
+    }
+    Process { id: ipSt; command: ["bash", root.ip, "status"]
+              stdout: StdioCollector { onStreamFinished: { try { root.iphone = JSON.parse(text); } catch (e) {} } } }
+    Process { id: ipJob
+              stdout: SplitParser { onRead: (l) => { if (l.trim()) root.iphoneMsg = l.trim().slice(0, 200); } }
+              stderr: SplitParser { onRead: (l) => { if (/error|fail|denied/i.test(l)) root.iphoneMsg = l.trim().slice(0, 200); } }
+              onExited: (code) => { if (code !== 0 && root.iphoneMsg.endsWith("…")) root.iphoneMsg = "That didn't work"; root.iphoneStatus(); } }
+    Timer { running: true; interval: root.iphone.installed ? 20000 : 600000; repeat: true; triggeredOnStart: true; onTriggered: root.iphoneStatus() }
 
     function setNotes(l) { root.notes = l.slice(0, 60); saveT.restart(); }
     Timer { id: saveT; interval: 800; onTriggered: store.setText(JSON.stringify(root.notes)) }

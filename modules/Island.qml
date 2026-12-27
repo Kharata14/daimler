@@ -198,11 +198,14 @@ Rectangle {
     // your phone: its notifications, calls, screenshots, coming and going
     function showPhone(n) {
         if (!focusedScreen || flash === "note") return;
-        replyNote = null; pnote = n; flash = "pnote"; flashTimer.interval = n.ev ? 12000 : 6500; flashTimer.restart();
+        replyNote = null; pnote = n; flash = "pnote"; flashTimer.interval = n.call ? 30000 : n.ev ? 12000 : 6500; flashTimer.restart();
     }
     Connections { target: Phone
         function onPosted(n) { if (!Ui.dnd) root.showPhone(n); }
         function onEvent(it) { if (!Ui.dnd || it.urgent || /call/i.test(it.summary + it.body)) root.showPhone({ ev: true, it: it, app: Phone.name, title: it.summary, text: it.body, icon: it.image }); }
+        function onIphoneNote(it) { if (!Ui.dnd || it.urgent || Ui.allowedNow(it.app))
+                                        root.showPhone({ ev: true, it: it, app: it.app, from: it.from, title: it.summary, text: it.body, icon: it.image || "", call: it.call }); }
+        function onIphoneGone(it) { if (root.flash === "pnote" && root.pnote?.it === it) root.flash = ""; }   // cleared or answered on the iPhone
         function onTestReply() { if (root.focusedScreen) root.replyNote = Phone.notes[0] ?? null; }
         function onShot(path) { if (!root.focusedScreen || root.flash === "note" || root.flash === "pnote") return;
                                 root.snapPath = path; root.snapKind = "phone"; root.flash = "snap"; flashTimer.interval = 7000; flashTimer.restart(); }
@@ -693,7 +696,7 @@ Rectangle {
         id: pnL
         shown: root.st === "pnote"
         readonly property var n: root.pnote
-        readonly property bool call: !!(n?.ev) && /call/i.test((n?.title ?? "") + (n?.text ?? ""))
+        readonly property bool call: !!(n?.ev) && (!!n?.call || /call/i.test((n?.title ?? "") + (n?.text ?? "")))
         Item {
             anchors.fill: parent; anchors.margins: 14
             ClippingRectangle {
@@ -709,7 +712,7 @@ Rectangle {
             Column {
                 anchors.left: pIco.right; anchors.leftMargin: 12; anchors.right: pBtns.left; anchors.rightMargin: 8
                 y: 1; spacing: 1
-                DTxt { width: parent.width; text: (pnL.n?.app ?? "") + " · " + Phone.name; font.pixelSize: 11; color: Qt.rgba(1, 1, 1, 0.6) }
+                DTxt { width: parent.width; text: (pnL.n?.app ?? "") + " · " + (pnL.n?.from || Phone.name); font.pixelSize: 11; color: Qt.rgba(1, 1, 1, 0.6) }
                 DTxt { width: parent.width; text: pnL.n?.title ?? ""; font.pixelSize: 14; font.weight: Font.DemiBold }
                 DTxt { width: parent.width; text: (pnL.n?.text ?? "").replace(/\n/g, " · "); font.pixelSize: 12; color: Qt.rgba(1, 1, 1, 0.72) }
             }

@@ -17,5 +17,7 @@ Used, not included
   matugen (GPL-2.0)               https://github.com/InioX/matugen  colours from the wallpaper
   Google Sans Flex (OFL-1.1)      https://fonts.google.com          downloaded by install.sh if missing
   Material Symbols (Apache-2.0)   https://fonts.google.com/icons    downloaded by install.sh if missing
+  ancs-client (MIT)              https://codeberg.org/chf/ancs-client  iPhone notifications; built by
+                                  scripts/iphone.sh when you set it up in Settings › Phone › iPhone
 "Google Sans" and "Material Symbols" are names of Google LLC. Daimler is not affiliated with
-Google, Hyprland or any company of a similar name.
+Google, Apple, Hyprland or any company of a similar name. "iPhone" is a trademark of Apple Inc.

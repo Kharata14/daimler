@@ -63,7 +63,7 @@ Scope {
                 wifi: "wifi wireless internet network password hotspot connect",
                 bt: "bluetooth headphones earbuds speaker mouse keyboard pair",
                 sound: "sound volume speakers microphone mic output input audio headphones",
-                phone: "phone samsung android kde connect mirror screen sms messages camera files share pair",
+                phone: "phone samsung android kde connect mirror screen sms messages camera files share pair iphone ios apple bluetooth notifications",
                 look: "appearance dark light mode wallpaper background colour color theme pointer cursor dock hide icons",
                 notifications: "notifications do not disturb dnd quiet pop-ups alerts apps",
                 mouse: "mouse touchpad trackpad pointer speed acceleration scroll natural tap click left-handed",
@@ -642,6 +642,19 @@ Scope {
                                    Btn { visible: Phone.paired; text: "Open on the island"; onClicked: { Ui.settings = false; Ui.closeAll(); Ui.shelfTab = "phone"; Ui.shelf = true; } } }
                             Row2 { icon: "screenshot_monitor"; title: "Screenshots on the island"; sub: "A screenshot you take on the phone shows up on the island, saved in Pictures › Phone"
                                    Toggle { on: Ui.phoneShots; onToggled: Ui.phoneShots = !Ui.phoneShots } }
+                        }
+                        Group {
+                            visible: scope.page === "phone"; title: "iPhone"
+                            Row2 { icon: "phone_iphone"
+                                   title: !Phone.iphone.installed ? "Notifications from an iPhone"
+                                        : Phone.iphone.phones.length ? Phone.iphone.phones.map(p => p.name + (p.connected ? " · connected" : " · not nearby")).join(", ")
+                                        : "No iPhone paired yet"
+                                   sub: Phone.iphoneMsg || (!Phone.iphone.installed ? "Its notifications and calls on the island, over Bluetooth. No app needed on the iPhone"
+                                        : !Phone.iphone.running ? "The iPhone helper isn't running: press Pair to start it"
+                                        : "Its notifications and calls show on the island")
+                                   Btn { visible: !Phone.iphone.installed; text: Phone.iphoneBusy ? "Setting up…" : "Set up"; onClicked: Phone.iphoneRun("install") }
+                                   Btn { visible: Phone.iphone.installed; text: Phone.iphoneBusy ? "Waiting…" : "Pair"; onClicked: Phone.iphoneRun("pair") }
+                                   Btn { visible: Phone.iphone.installed && !Phone.iphoneBusy; text: "Remove"; danger: true; onClicked: Phone.iphoneRun("remove") } }
                         }
                         Group {
                             visible: scope.page === "phone"; title: "Hotspot"

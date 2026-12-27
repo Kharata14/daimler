@@ -60,6 +60,13 @@ away "$DATA/kio/servicemenus/daimler.desktop"
 away "$CFG/fish/conf.d/daimler-activity.fish"
 update-desktop-database "$DATA/applications" 2>/dev/null || true
 away "$DATA/wallpapers/Daimler"
+# the iPhone helper, if Settings › Phone › iPhone set it up (stopped first, then moved away like the rest)
+if [[ -x "$BIN/ancs-client" ]]; then
+  [[ -n "${DAIMLER_TEST:-}" ]] || systemctl --user disable --now ancs-client.service 2>/dev/null || true
+  away "$BIN/ancs-client"; away "$CFG/systemd/user/ancs-client.service"
+  away "$DATA/dbus-1/services/de.christianfochler.AncsClient.service"; away "$DATA/applications/de.christianfochler.AncsClient.desktop"
+  [[ -n "${DAIMLER_TEST:-}" ]] || systemctl --user daemon-reload 2>/dev/null || true
+fi
 
 # kitty: just the colours line it added (the rest of your kitty.conf stays as it is)
 if [[ -f "$CFG/kitty/kitty.conf" ]] && grep -q "daimler-colors/kitty.conf" "$CFG/kitty/kitty.conf"; then

@@ -13,7 +13,8 @@ everything, so you never need a terminal or a config file to change something.
 ![Every shortcut on one sheet (Super+/)](docs/keys.jpg)
 
 - **The island** shows what's going on: music, timers, downloads, recordings, calls and notifications
-  from your phone (KDE Connect), the weather, battery, keyboard language.
+  from your phone (Android through KDE Connect; iPhone notifications and calls over Bluetooth, see
+  Settings › Phone › iPhone), the weather, battery, keyboard language.
 - **Control Center** (Super+N): Wi-Fi, Bluetooth, sound, brightness, Focus modes, notifications.
 - **App library** (tap Super): search apps, files, settings, quick answers and commands.
 - **Settings** (Super+I): appearance, wallpaper colours, mouse and touchpad, displays, keyboard,
@@ -78,6 +79,7 @@ you use them:
 | Search the web (app library) | DuckDuckGo, in your browser | what you typed |
 | Store | Arch's package mirrors, the AUR, Flathub | what you search for |
 | Install, updates | GitHub | downloading Daimler, its fonts and wallpapers |
+| iPhone set-up (Settings › Phone › iPhone) | Codeberg, crates.io | downloading and building [ancs-client](https://codeberg.org/chf/ancs-client); the iPhone's notifications themselves only travel over Bluetooth |
 
 Copying text from the screen (Super+Shift+X) works offline. The optional Atlas add-on uses Google
 Gemini with your own API key; see its README.
