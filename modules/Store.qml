@@ -152,7 +152,7 @@ Scope {
                 signal clicked()
                 width: bt.implicitWidth + 30; height: 34; radius: 17
                 opacity: enabled ? 1 : 0.45
-                color: primary ? (bm.containsMouse ? Qt.lighter(Theme.text, 0.92) : Theme.text)
+                color: primary ? (bm.containsMouse ? Qt.lighter(Theme.fill, 0.92) : Theme.fill)
                      : armed ? "#ff453a" : bm.containsMouse ? Theme.tileHover : Theme.ink(0.1)
                 Behavior on color { ColorAnimation { duration: 140 } }
                 Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
@@ -221,7 +221,7 @@ Scope {
                             required property var modelData
                             readonly property bool here: scope.page === modelData.id
                             width: parent.width; height: 40; radius: 20
-                            color: here ? Theme.text : nm.containsMouse ? Theme.tile : "transparent"
+                            color: here ? Theme.fill : nm.containsMouse ? Theme.tile : "transparent"
                             Behavior on color { ColorAnimation { duration: 140 } }
                             Row {
                                 anchors.verticalCenter: parent.verticalCenter; x: 12; spacing: 12
@@ -234,9 +234,9 @@ Scope {
                                 visible: n > 0
                                 anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
                                 width: Math.max(22, cnt.implicitWidth + 12); height: 22; radius: 11
-                                color: nav.modelData.id === "updates" ? Theme.accent : Theme.ink(0.16)
+                                color: nav.here && Theme.light ? Qt.rgba(1, 1, 1, 0.26) : nav.modelData.id === "updates" ? Theme.accent : Theme.ink(0.16)
                                 Txt { id: cnt; anchors.centerIn: parent; text: parent.n; font.pixelSize: 11; font.weight: Font.Bold
-                                      color: nav.modelData.id === "updates" ? Theme.onAccent : Theme.text }
+                                      color: nav.here && Theme.light ? "white" : nav.modelData.id === "updates" ? Theme.onAccent : Theme.text }
                             }
                             MouseArea { id: nm; anchors.fill: parent; hoverEnabled: true; onClicked: scope.page = nav.modelData.id }
                         }

@@ -42,7 +42,7 @@ Overlay {
         property string icon; property string label; property bool primary: false
         signal clicked()
         width: ar.implicitWidth + (label ? 24 : 18); height: 32; radius: 16
-        color: primary ? Theme.text : am.containsMouse ? Theme.tileHover : Theme.tile
+        color: primary ? Theme.fill : am.containsMouse ? Theme.tileHover : Theme.tile
         Row { id: ar; anchors.centerIn: parent; spacing: 6
             Sym { icon: parent.parent.icon; size: 16; color: parent.parent.primary ? Theme.inverse : Theme.text; anchors.verticalCenter: parent.verticalCenter }
             Txt { visible: text !== ""; text: parent.parent.label; font.pixelSize: 12; font.weight: Font.DemiBold; color: parent.parent.primary ? Theme.inverse : Theme.text; anchors.verticalCenter: parent.verticalCenter } }
@@ -85,7 +85,7 @@ Overlay {
                 Rectangle {
                     required property var modelData
                     width: tl.implicitWidth + 24; height: 30; radius: 15
-                    color: tm.tab === modelData[0] ? Theme.text : tmh.containsMouse ? Theme.tileHover : Theme.tile
+                    color: tm.tab === modelData[0] ? Theme.fill : tmh.containsMouse ? Theme.tileHover : Theme.tile
                     Txt { id: tl; anchors.centerIn: parent; text: parent.modelData[1]; font.pixelSize: 12; font.weight: Font.DemiBold; color: tm.tab === parent.modelData[0] ? Theme.inverse : Theme.text }
                     MouseArea { id: tmh; anchors.fill: parent; hoverEnabled: true; onClicked: tm.tab = parent.modelData[0] }
                 }

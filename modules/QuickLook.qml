@@ -58,7 +58,7 @@ Overlay {
                 property string icon; property string label; property bool primary: false
                 signal clicked()
                 width: ar.implicitWidth + 24; height: 34; radius: 17
-                color: primary ? Theme.text : am.containsMouse ? Theme.tileHover : Theme.tile
+                color: primary ? Theme.fill : am.containsMouse ? Theme.tileHover : Theme.tile
                 Row { id: ar; anchors.centerIn: parent; spacing: 6
                     Sym { icon: parent.parent.icon; size: 17; color: parent.parent.primary ? Theme.inverse : Theme.text; anchors.verticalCenter: parent.verticalCenter }
                     Txt { text: parent.parent.label; font.pixelSize: 13; font.weight: Font.DemiBold; color: parent.parent.primary ? Theme.inverse : Theme.text; anchors.verticalCenter: parent.verticalCenter } }

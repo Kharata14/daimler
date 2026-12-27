@@ -87,7 +87,7 @@ Item {
         property bool primary: false
         signal clicked()
         width: pt.implicitWidth + 24; height: 28; radius: 14
-        color: primary ? Theme.text : pm.containsMouse ? Theme.ink(0.24) : Theme.ink(0.14)
+        color: primary ? Theme.fill : pm.containsMouse ? Theme.ink(0.24) : Theme.ink(0.14)
         Txt { id: pt; anchors.centerIn: parent; text: pl.text; font.pixelSize: 12; font.weight: Font.DemiBold; color: pl.primary ? Theme.inverse : Theme.text }
         MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; onClicked: pl.clicked() }
     }

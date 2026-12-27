@@ -100,7 +100,7 @@ PanelWindow {
         Spring { id: tp; target: t.armed ? 1 : 0; k: 220; c: 20; precision: 0.001 }
         Spring { id: press; target: tm.pressed ? 0.95 : 1; k: 300; c: 26; precision: 0.001 }
         radius: 22
-        property color onColor: Theme.text
+        property color onColor: Theme.fill
         color: on ? onColor : (tm.containsMouse ? Theme.tileHover : Theme.tile)
         Behavior on color { ColorAnimation { duration: 200 } }
         opacity: Math.max(0, Math.min(1, tp.value))
@@ -125,7 +125,7 @@ PanelWindow {
         Row {
             anchors.fill: parent; anchors.leftMargin: 14; spacing: 12
             Rectangle { width: 38; height: 38; radius: 19; anchors.verticalCenter: parent.verticalCenter
-                color: bt.on ? Theme.accent : Theme.ink(0.14)
+                color: bt.on ? (Theme.light ? Qt.rgba(1, 1, 1, 0.24) : Theme.accent) : Theme.ink(0.14)
                 Sym { anchors.centerIn: parent; icon: bt.icon; size: 20; fill: true; color: bt.on ? Theme.onAccent : Theme.text } }
             Column { anchors.verticalCenter: parent.verticalCenter; width: parent.width - 66 - (bt.holdable ? 22 : 0)
                 Txt { width: parent.width; text: bt.label; font.weight: Font.DemiBold; color: bt.on ? Theme.inverse : Theme.text }
@@ -155,7 +155,7 @@ PanelWindow {
             idx: tg.idx; on: tg.on; holdable: tg.holdable
             anchors.horizontalCenter: parent.horizontalCenter
             width: 58; height: 58; radius: 20
-            onColor: tg.warn ? "#ff453a" : Theme.text
+            onColor: tg.warn ? "#ff453a" : Theme.fill
             onClicked: tg.clicked()
             onHeld: tg.held()
             Sym { anchors.centerIn: parent; icon: tg.icon; size: 25; fill: tg.on; color: tg.on ? (tg.warn ? "white" : Theme.inverse) : Theme.text }
@@ -190,7 +190,7 @@ PanelWindow {
             Sym { icon: sl.icon; size: 20; fill: true } Txt { text: sl.label; font.weight: Font.DemiBold } }
         Rectangle {
             width: Math.max(sl.radius * 2, sl.width * sl.shownValue); height: parent.height; radius: sl.radius
-            color: Theme.text; clip: true
+            color: Theme.fill; clip: true
             Row { x: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 10   // same label, dark, only where the fill is
                 Sym { icon: sl.icon; size: 20; fill: true; color: Theme.inverse } Txt { text: sl.label; font.weight: Font.DemiBold; color: Theme.inverse } }
         }
@@ -366,7 +366,7 @@ PanelWindow {
                     readonly property var modes: [["power-saver", "Quiet"], ["balanced", "Balanced"], ["performance", "Performance"]]
                     readonly property int cur: Math.max(0, modes.findIndex(m => m[0] === Sys.profile))
                     Spring { id: segX; target: seg.cur * seg.width / 3; k: 300; c: 26; precision: 0.2 }
-                    Rectangle { x: segX.value; width: seg.width / 3; height: seg.height; radius: 12; color: Theme.text }
+                    Rectangle { x: segX.value; width: seg.width / 3; height: seg.height; radius: 12; color: Theme.fill }
                     Row {
                         anchors.fill: parent
                         Repeater {

@@ -137,7 +137,7 @@ Scope {
                 property bool on: false
                 signal toggled()
                 width: 48; height: 28; radius: 14
-                color: on ? Theme.accent : Theme.ink(0.18)
+                color: on ? Theme.accent : Theme.ink(Theme.light ? 0.34 : 0.18)
                 Behavior on color { ColorAnimation { duration: 180 } }
                 Spring { id: tk; target: tg.on ? 1 : 0; k: 320; c: 24; precision: 0.002 }
                 Rectangle { width: 22; height: 22; radius: 11; y: 3; x: 3 + 20 * tk.value; color: "white" }
@@ -157,7 +157,7 @@ Scope {
                         Rectangle {
                             required property var modelData
                             width: segTxt.implicitWidth + 26; height: 28; radius: 14
-                            color: sg.value === modelData[0] ? Theme.text : "transparent"
+                            color: sg.value === modelData[0] ? Theme.fill : "transparent"
                             Behavior on color { ColorAnimation { duration: 160 } }
                             Txt { id: segTxt; anchors.centerIn: parent; text: parent.modelData[1]; font.pixelSize: 13
                                   color: sg.value === parent.modelData[0] ? Theme.inverse : Theme.sub; font.weight: Font.DemiBold }
@@ -390,7 +390,7 @@ Scope {
                             Rectangle {
                                 width: parent.width; height: 40; radius: 20
                                 readonly property bool here: scope.page === parent.modelData.id
-                                color: here ? Theme.text : sm.containsMouse ? Theme.tile : "transparent"
+                                color: here ? Theme.fill : sm.containsMouse ? Theme.tile : "transparent"
                                 Behavior on color { ColorAnimation { duration: 140 } }
                                 Row {
                                     anchors.verticalCenter: parent.verticalCenter; x: 12; spacing: 12
@@ -521,7 +521,7 @@ Scope {
                                         y: arrange.oy + modelData.y * arrange.k + dy
                                         width: win.lw(modelData) * arrange.k - 4; height: win.lh(modelData) * arrange.k - 4
                                         radius: 12
-                                        color: win.dSel === index ? Theme.text : Theme.ink(0.12)
+                                        color: win.dSel === index ? Theme.fill : Theme.ink(0.12)
                                         border.width: 1; border.color: Theme.ink(0.2)
                                         z: sm2.pressed ? 2 : 1
                                         Column {
@@ -577,7 +577,7 @@ Scope {
                                                     required property string modelData
                                                     readonly property bool chosen: modelData === dsc.modelData.mode.w + "x" + dsc.modelData.mode.h
                                                     width: rl.implicitWidth + 20; height: 28; radius: 14
-                                                    color: chosen ? Theme.text : rlm.containsMouse ? Theme.tileHover : Theme.ink(0.08)
+                                                    color: chosen ? Theme.fill : rlm.containsMouse ? Theme.tileHover : Theme.ink(0.08)
                                                     Txt { id: rl; anchors.centerIn: parent; text: parent.modelData.replace("x", " × ") + (parent.modelData === dsc.resList[0] ? "  (best)" : "")
                                                           font.pixelSize: 12; color: parent.chosen ? Theme.inverse : Theme.text }
                                                     MouseArea { id: rlm; anchors.fill: parent; hoverEnabled: true
@@ -858,7 +858,7 @@ Scope {
                                             required property var modelData
                                             readonly property bool chosen: modelData.id === dr.modelData.current
                                             width: chip.implicitWidth + 20; height: 32; radius: 16
-                                            color: chosen ? Theme.text : cm3.containsMouse ? Theme.tileHover : Theme.ink(0.08)
+                                            color: chosen ? Theme.fill : cm3.containsMouse ? Theme.tileHover : Theme.ink(0.08)
                                             Row {
                                                 id: chip; anchors.centerIn: parent; spacing: 6
                                                 IconImage { implicitSize: 16; source: Quickshell.iconPath(parent.parent.modelData.icon, "application-x-executable"); anchors.verticalCenter: parent.verticalCenter }

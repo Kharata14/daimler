@@ -77,7 +77,7 @@ LazyLoader {
                             Rectangle {
                                 required property var modelData
                                 width: 150; height: 46; radius: 23
-                                color: modelData[1] ? Theme.text : (bm.containsMouse ? Theme.tileHover : Theme.tile)
+                                color: modelData[1] ? Theme.fill : (bm.containsMouse ? Theme.tileHover : Theme.tile)
                                 Txt { anchors.centerIn: parent; text: parent.modelData[0]; font.weight: Font.DemiBold; color: parent.modelData[1] ? Theme.inverse : Theme.text }
                                 MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true
                                     onClicked: parent.modelData[1] ? pass.submit() : agent.flow?.cancelAuthenticationRequest() }

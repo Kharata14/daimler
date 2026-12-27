@@ -44,7 +44,7 @@ PanelWindow {
     Backdrop { id: bd; screen: ov.screen; active: ov.open; progress: ov.progress }   // the blurred screen, fading with the panel
     Rectangle {
         anchors.fill: parent
-        color: Theme.light ? Qt.rgba(1, 1, 1, ov.dim * 0.5) : Qt.rgba(0, 0, 0, ov.dim)
+        color: Theme.light ? Qt.rgba(0.1, 0.11, 0.15, ov.dim * 0.3) : Qt.rgba(0, 0, 0, ov.dim)   // light: a faint shade, so the white glass stands out
         opacity: ov.progress
         MouseArea { anchors.fill: parent; onClicked: ov.closeRequested() }
     }

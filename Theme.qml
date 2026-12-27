@@ -31,17 +31,19 @@ Singleton {
 
     readonly property color text: light ? "#15151b" : "#ffffff"
     readonly property color sub: light ? Qt.rgba(0, 0, 0, 0.56) : Qt.rgba(1, 1, 1, 0.66)
-    readonly property color inverse: light ? "#ffffff" : "#111111"      // text on a filled (text-coloured) tile
+    // a filled highlight (an "on" tile, the chosen row, the main button): white on dark glass, the accent on light
+    readonly property color fill: light ? accent : text
+    readonly property color inverse: light ? "#ffffff" : "#111111"      // text on a filled tile
     readonly property color inverseSub: light ? Qt.rgba(1, 1, 1, 0.72) : "#4a4a4a"
     readonly property color onAccent: light ? "#ffffff" : "#1a1110"     // text / icons on the accent colour
     // ink at some strength: tracks, rings, faint fills. White on dark glass, black on light glass.
     function ink(a) { return light ? Qt.rgba(0, 0, 0, a * 0.62) : Qt.rgba(1, 1, 1, a); }
     // the glass: a thin tint the blur behind does the work through
-    readonly property color glass: light ? Qt.rgba(0.97, 0.97, 0.99, 0.5) : Qt.rgba(0.17, 0.17, 0.2, 0.46)
-    readonly property color glassStrong: light ? Qt.rgba(0.97, 0.97, 0.99, 0.78) : Qt.rgba(0.12, 0.12, 0.15, 0.7)
-    readonly property color line: light ? Qt.rgba(0, 0, 0, 0.1) : Qt.rgba(1, 1, 1, 0.17)
-    readonly property color tile: light ? Qt.rgba(1, 1, 1, 0.5) : Qt.rgba(1, 1, 1, 0.11)
-    readonly property color tileHover: light ? Qt.rgba(1, 1, 1, 0.72) : Qt.rgba(1, 1, 1, 0.19)
+    readonly property color glass: light ? Qt.rgba(0.97, 0.97, 0.99, 0.62) : Qt.rgba(0.17, 0.17, 0.2, 0.46)
+    readonly property color glassStrong: light ? Qt.rgba(0.97, 0.97, 0.99, 0.84) : Qt.rgba(0.12, 0.12, 0.15, 0.7)
+    readonly property color line: light ? Qt.rgba(0, 0, 0, 0.13) : Qt.rgba(1, 1, 1, 0.17)
+    readonly property color tile: light ? Qt.rgba(1, 1, 1, 0.62) : Qt.rgba(1, 1, 1, 0.11)
+    readonly property color tileHover: light ? Qt.rgba(1, 1, 1, 0.85) : Qt.rgba(1, 1, 1, 0.19)
     readonly property color island: "#000000"     // the island stays black in both, like a phone's
 
     // DAIMLER_TEST=1: running inside the test desktop. Then nothing that would fight the real

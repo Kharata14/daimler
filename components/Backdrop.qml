@@ -39,7 +39,7 @@ Item {
         blurMax: 64
         blurMultiplier: 1.4
         saturation: 0.35          // keep the colours alive, like iOS
-        brightness: Theme.light ? 0.14 : -0.12
+        brightness: Theme.light ? 0.02 : -0.12
     }
 
     MultiEffect {
