@@ -127,7 +127,11 @@ Singleton {
         layoutsSearch: true,                                                                                       // layouts
         morningCard: true, updatesRemind: true, healthIsland: true,                                                // notes on the island
         sugSaver: true, sugBalanced: true, sugResume: true, sugNight: true,                                        // suggestions on the island
-        gestures: true                                                                                             // 4-finger touchpad swipes
+        gestures: true,                                                                                            // 4-finger touchpad swipes
+        lowHzOnBattery: true, shareDnd: true, clearPasswords: true, clearAfter: 30,                                // automatic things (services/Auto.qml)
+        dictate: true, dictateLang: "auto", dictateTidy: true, dictateSpace: true,                                 // voice typing
+        qrScan: true, reopenClosed: true, breaks: false, breakEvery: 50,                                           // QR, reopen, eye breaks
+        ccVpn: true, ccQr: true, ccDictate: true, ccScan: true, vpnBar: true                                       // Control Center buttons, VPN lock
     })
     property var opts: ({})
     function opt(k) { return root.opts[k] ?? root.optDefaults[k]; }

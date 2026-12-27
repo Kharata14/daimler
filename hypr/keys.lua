@@ -84,6 +84,8 @@ key("SUPER + SHIFT + A", desktop("searchScreen"), { description = "Tools: Search
 key("SUPER + SHIFT + X", desktop("copyText"), { description = "Tools: Copy text from the screen" })
 key("SUPER + SHIFT + T", desktop("translateScreen"), { description = "Tools: Translate the screen" })
 key("SUPER + SHIFT + C", run("hyprpicker -a"), { description = "Tools: Pick a colour (copied)" })
+key("SUPER + SHIFT + Q", desktop("scanQr"), { description = "Tools: Read a QR code on the screen" })
+key("SUPER + H", desktop("voiceType"), { description = "Tools: Voice typing (again to stop)" })
 key("SUPER + SHIFT + R", desktop("recordRegion"), { locked = true, description = "Tools: Record a part of the screen" })
 key("SUPER + ALT + R", desktop("recordRegion"), { locked = true })
 local record = "\"${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/daimler/scripts/record.sh\""
@@ -133,6 +135,7 @@ end
 key("SUPER + BracketLeft", hl.dsp.focus({ direction = "l" }))
 key("SUPER + BracketRight", hl.dsp.focus({ direction = "r" }))
 key("SUPER + Q", hl.dsp.window.close(), { description = "Windows: Close" })
+key("SUPER + SHIFT + Z", desktop("reopenClosed"), { description = "Windows: Reopen the last closed window" })
 key("SUPER + SHIFT + ALT + Q", run("hyprctl kill"), { description = "Windows: Force a window to quit (click it)" })
 key("ALT + F4", function()   -- still reaches the app (virtual machines use it), with a reminder
     hl.exec_cmd("notify-send -a Daimler \"Super+Q closes windows\" \"Alt+F4 is passed on to the app (for virtual machines).\"")

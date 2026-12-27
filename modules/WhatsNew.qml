@@ -24,10 +24,12 @@ Overlay {
                                     "Notifications": "notifications", "Calendar": "calendar", "Mouse & touchpad": "mouse",
                                     "Accessibility": "access", "Desktop & dock": "desktop", "Display": "display", "Atlas": "atlas",
                                     "Battery & power": "power", "Keyboard": "keyboard", "About": "about", "Island": "island",
-                                    "Layouts": "layouts", "Privacy & security": "privacy" })
+                                    "Layouts": "layouts", "Privacy & security": "privacy", "VPN": "vpn" })
     function iconFor(t) {
         const s = t.toLowerCase();
-        return /calendar|event/.test(s) ? "calendar_month" : /iphone/.test(s) ? "phone_iphone" : /phone/.test(s) ? "smartphone"
+        return /^voice|dictat/.test(s) ? "mic" : /^qr/.test(s) ? "qr_code" : /^vpn/.test(s) ? "vpn_key" : /^copied password/.test(s) ? "password"
+             : /^reopen/.test(s) ? "undo" : /^eye break/.test(s) ? "visibility" : /^60 hz/.test(s) ? "eco"
+             : /calendar|event/.test(s) ? "calendar_month" : /iphone/.test(s) ? "phone_iphone" : /phone/.test(s) ? "smartphone"
              : /light mode|dark mode|colour|color/.test(s) ? "contrast" : /version|update/.test(s) ? "update"
              : /weather|rain/.test(s) ? "partly_cloudy_day" : /layout/.test(s) ? "dashboard_customize" : /cop(y|ies)|files/.test(s) ? "file_copy"
              : /screen shar|sharing/.test(s) ? "screen_share" : /island/.test(s) ? "widgets"
@@ -37,9 +39,17 @@ Overlay {
         return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "$1")
                 .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
     }
+    function vcmp(a, b) {        // "0.2.10" > "0.2.9"; anything that isn't a version counts as 0
+        const x = String(a).split(".").map(n => parseInt(n) || 0), y = String(b).split(".").map(n => parseInt(n) || 0);
+        for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0);
+        return 0;
+    }
     function parse(md) {
         const parts = md.split(/^## /m).slice(1);
-        const sec = parts.find(p => p.split("\n")[0].trim().split(/\s/)[0] === ov.version) ?? parts[0] ?? "";
+        // every version since the one you had (an update can skip some), else just this one
+        const ver = p => p.split("\n")[0].trim().split(/\s/)[0];
+        const since = ov.from ? parts.filter(p => ov.vcmp(ver(p), ov.from) > 0 && ov.vcmp(ver(p), ov.version) <= 0) : [];
+        const sec = since.length ? since.join("\n") : (parts.find(p => ver(p) === ov.version) ?? parts[0] ?? "");
         const lines = [];
         for (const l of sec.split("\n").slice(1)) {
             if (/^\s*[-*] /.test(l)) lines.push(l.replace(/^\s*[-*] /, "").trim());
@@ -66,10 +76,11 @@ Overlay {
     function decide() {
         if (decided || !ov.version || !logF.got || !seenF.done) return;
         decided = true;
-        ov.parse(logF.text());
         const seen = seenF.got ? seenF.text().trim() : "";
+        if (seen && seen !== ov.version) ov.from = seen;
+        ov.parse(logF.text());
         if (!seen) { seenF.setText(ov.version); return; }          // the first install: nothing is "new"
-        if (seen !== ov.version) { ov.from = seen; showT.start(); }
+        if (seen !== ov.version) showT.start();
     }
     Timer { id: showT; interval: 8000; onTriggered: { if (Ui.locked || Ui.picker !== "" || Ui.settings) { restart(); return; } Ui.picker = "whatsnew"; } }
     IpcHandler { target: "whatsnew"; function open(): void { ov.parse(logF.text()); Ui.closeAll(); Ui.picker = "whatsnew"; } }
@@ -94,7 +105,7 @@ Overlay {
                 Row {
                     spacing: 14
                     Rectangle { width: 52; height: 52; radius: 26; color: Theme.fill
-                        Sym { anchors.centerIn: parent; icon: "new_releases"; size: 28; fill: true; color: Theme.inverse } }
+                        Sym { anchors.centerIn: parent; icon: "update"; size: 28; fill: true; color: Theme.inverse } }
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 2

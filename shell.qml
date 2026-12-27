@@ -26,6 +26,7 @@ ShellRoot {
     Polkit {}
     Cheatsheet {}
     WhatsNew {}
+    QrView {}
     Lock {}
     Settings {}
     Store {}
@@ -76,6 +77,9 @@ ShellRoot {
 
     // tools
     Key { name: "screenshotRegion"; action: () => root.sh("pidof slurp || hyprshot --freeze --clipboard-only --mode region --silent") }
+    Key { name: "voiceType"; action: () => Dictate.toggle() }
+    Key { name: "reopenClosed"; action: () => Closed.reopen() }
+    Key { name: "scanQr"; action: () => { if (Ui.opt("qrScan")) Qr.scan(); } }
     Key { name: "searchScreen"; action: () => root.sh(`pidof slurp || ${root.scripts}/lens.sh`) }
     Key { name: "copyText"; action: () => root.sh(`pidof slurp || { grim -g "$(slurp)" /tmp/daimler_ocr.png && tesseract /tmp/daimler_ocr.png stdout -l $(tesseract --list-langs | awk 'NR>1{print $1}' | paste -sd+) | wl-copy && notify-send -a Daimler "Text copied" "$(wl-paste | head -c 200)"; rm -f /tmp/daimler_ocr.png; }`) }
     Key { name: "translateScreen"; action: () => root.sh(`pidof slurp || { grim -g "$(slurp)" /tmp/daimler_tr.png && t=$(tesseract /tmp/daimler_tr.png stdout -l $(tesseract --list-langs | awk 'NR>1{print $1}' | paste -sd+)) && r=$(trans -b :en "$t") && printf %s "$r" | wl-copy && notify-send -a Daimler "Translated (copied)" "$r"; rm -f /tmp/daimler_tr.png; }`) }

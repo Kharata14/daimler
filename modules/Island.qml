@@ -185,13 +185,32 @@ Rectangle {
         function onStarting(e) { if (!Ui.dnd || Ui.allowedNow("Calendar"))
             root.showFlash("info", "event_available", e.title, "Now" + (e.join ? " · click to join" : e.where ? " · " + e.where : ""), -1, 20000, e.join ? () => Agenda.join(e) : null); }
     }
+    // voice typing, QR codes, reopening windows, eye breaks, sharing and copied passwords: short notes
+    Connections { target: Dictate; function onFailed(why) { root.showFlash("info", "mic_off", "Voice typing", why, -1, 5000); } }
+    Connections { target: Qr
+        function onProblem(why) { root.showFlash("info", "qr_code", "QR code", why, -1, 4000); }
+        function onScanned(r) {
+            if (!r.ok) { if (r.error) root.showFlash("info", "qr_code_scanner", "QR code", r.error, -1, 4000); return; }
+            Quickshell.execDetached(["wl-copy", r.text]);
+            root.showFlash("info", "qr_code_scanner", r.url ? "Link from the QR code" : "Text from the QR code", (r.url ? "Click to open · " : "Copied · ") + r.text.slice(0, 60), -1, 9000,
+                           r.url ? () => Quickshell.execDetached(["xdg-open", r.url]) : null);
+        } }
+    Connections { target: Closed
+        function onReopened(name) { root.showFlash("info", "undo", "Opening " + name + " again", "", -1, 2500); }
+        function onNothing(why) { root.showFlash("info", "undo", "Reopen", why, -1, 3000); } }
+    Connections { target: Breaks; function onDue() {
+        root.showFlash("info", "visibility", "Rest your eyes", "Look at something far away for 20 seconds · click: later", -1, 20000, () => Breaks.later()); } }
+    Connections { target: Auto
+        function onShareQuiet(on) { root.showFlash("info", on ? "do_not_disturb_on" : "do_not_disturb_off", on ? "Notifications wait while you share" : "Sharing ended",
+                                                   on ? "Nobody sees them on your screen" : "Notifications pop up again · the ones that came in are in Control Center", -1, 4500); }
+        function onPasswordCleared() { root.showFlash("info", "password", "Copied password cleared", "It's no longer on the clipboard", -1, 3000); } }
     Connections { target: Privacy; function onStarted(what, app) { if (Ui.opt("privacyAlert"))
         root.showFlash("info", what === "cam" ? "videocam" : what === "mic" ? "mic" : "screen_share", app,
                        what === "cam" ? "Turned on the camera" : what === "mic" ? "Is using the microphone" : "Is sharing your screen", -1, 5000); } }
     Connections { target: Weather; function onRainSoon(m) { if (!Ui.dnd)
         root.showFlash("info", "rainy", "Rain in about " + m + " min", (Weather.now.place ? Weather.now.place + " · " : "") + "take an umbrella", -1, 12000); } }
     Connections { target: Updates; function onNewVersion(v) {
-        root.showFlash("info", "new_releases", "Daimler " + v + " is available", "Click to see what's new", -1, 9000, () => Ui.openSettings("about")); } }
+        root.showFlash("info", "update", "Daimler " + v + " is available", "Click to see what's new", -1, 9000, () => Ui.openSettings("about")); } }
     Connections { target: GameMode; function onSwitched(on, name) {
         root.showFlash("info", "sports_esports", on ? "Game mode" : "Game mode off", on ? "Performance · quiet" : "Back to normal", -1, 2600, () => Ui.openSettings("power")); } }
     // something wrong with the laptop (Health): once on the island, and kept in the notifications
@@ -1203,7 +1222,8 @@ Rectangle {
                     DTxt { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 12; color: Theme.islandAccent; font.weight: Font.DemiBold
                            text: (Activities.top?.progress ?? -1) >= 0 ? Math.round(Activities.top.progress * 100) + "%" : (Activities.top?.sub ?? "") }
                     LiveBtn { visible: Activities.top?.kind === "phonecam"; icon: "stop"; onClicked: { if (Activities.top.id === "phonecam") Phone.camOff(); else Phone.micOff(); } }
-                    LiveBtn { visible: Activities.top?.kind === "copy"; icon: "close"; onClicked: Activities.cancel(Activities.top.id) } }
+                    LiveBtn { visible: Activities.top?.kind === "copy"; icon: "close"; onClicked: Activities.cancel(Activities.top.id) }
+                    LiveBtn { visible: Activities.top?.id === "dictate" && Dictate.stage === "listening"; icon: "stop"; accent: true; onClicked: Dictate.stop() } }
             }
             Rectangle {   // screen recording
                 visible: Sys.recording

@@ -22,6 +22,9 @@ everything, so you never need a terminal or a config file to change something.
   notifications, battery and power, privacy, default and startup apps, and more.
 - **Store**: install apps (Arch packages, Flatpak, AppImage) in a window.
 - **Session restore**, per-app keyboard language, window positions remembered, Time Machine (Snapper).
+- **Tools**: voice typing anywhere (Super+H, Georgian or English, with your Gemini key), QR codes
+  (share Wi-Fi with a phone, read one off the screen with Super+Shift+Q), reopen a closed window
+  (Super+Shift+Z), VPN (WireGuard and OpenVPN files), eye-break reminders.
 - Frosted "liquid glass" look and spring animations; colours follow your wallpaper (apps and terminal too).
 - Optional: the **Atlas** voice assistant add-on.
 
@@ -77,6 +80,7 @@ you use them:
 |---|---|---|
 | Weather on the island | wttr.in, once a day | nothing; it answers with the town your internet connection is in (skipped if you type a place) |
 | Weather and rain forecast | Open-Meteo (open-meteo.com) | that town's coordinates, or the place you typed in Settings › Island |
+| Voice typing (Super+H) | Google's Gemini API, with Atlas's key | the recording, only while you use it (deleted afterwards) |
 | Song lyrics | lrclib.net | the song's title and artist |
 | Teams you follow | ESPN's public scoreboards | the team or league |
 | Search the screen (Super+Shift+A) | uguu.se, then Google Lens | **the part of the screen you choose**, uploaded to a public file host for a few hours. Asks first. |
@@ -88,7 +92,7 @@ you use them:
 | Calendar (Settings › Calendar) | your calendar's own server (Google, Outlook, iCloud…) | the calendar address you added, every 10 minutes; your events stay on this computer |
 | iPhone set-up (Settings › Phone › iPhone) | Codeberg, crates.io | downloading and building [ancs-client](https://codeberg.org/chf/ancs-client); the iPhone's notifications themselves only travel over Bluetooth |
 
-Copying text from the screen (Super+Shift+X) works offline. The optional Atlas add-on uses Google
+Copying text from the screen (Super+Shift+X), QR codes, VPN switching and clearing copied passwords work offline. The optional Atlas add-on uses Google
 Gemini with your own API key; see its README.
 
 ## Wallpapers

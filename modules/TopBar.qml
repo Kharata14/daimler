@@ -257,6 +257,7 @@ Variants {
                         }
                     }
                 }
+                Sym { visible: Ui.opt("vpnBar") && !!Vpn.active; icon: "vpn_lock"; size: 16; anchors.verticalCenter: parent.verticalCenter }   // a VPN is on
                 Sym { icon: Sys.airplane ? "flight" : Sys.wifi ? (Sys.ssid ? "wifi" : "wifi_find") : "wifi_off"; size: 17; anchors.verticalCenter: parent.verticalCenter }
                 Sym { visible: Sys.bt; icon: "bluetooth"; size: 16; anchors.verticalCenter: parent.verticalCenter }
                 Sym { visible: Ui.dnd; icon: "do_not_disturb_on"; size: 16; anchors.verticalCenter: parent.verticalCenter }

@@ -300,6 +300,16 @@ PanelWindow {
                 Toggle { idx: 8; icon: "screenshot_region"; label: "Screenshot"; onClicked: { Ui.cc = false; Sys.screenshot(); } }
                 Toggle { idx: 9; on: Sys.recording; warn: true; icon: Sys.recording ? "stop_circle" : "screen_record"
                          label: Sys.recording ? "Stop recording" : "Record"; onClicked: { Ui.cc = false; Sys.toggleRecording(); } }
+                // the third row (Settings › Desktop & dock › Control Center chooses which)
+                Toggle { idx: 9; visible: Ui.opt("ccVpn") && Vpn.list.length > 0; on: !!Vpn.active
+                         icon: Vpn.active ? "vpn_lock" : "vpn_key"; label: Vpn.busy ? "Connecting…" : Vpn.active ? Vpn.active.name : "VPN"
+                         onClicked: Vpn.toggle() }
+                Toggle { idx: 9; visible: Ui.opt("ccQr") && Sys.wifi && !!Sys.ssid; icon: "qr_code"; label: "Share Wi-Fi"
+                         onClicked: Qr.wifi() }
+                Toggle { idx: 9; visible: Ui.opt("ccDictate") && Ui.opt("dictate"); on: Dictate.stage !== ""; icon: "mic"; label: Dictate.stage === "listening" ? "Listening…" : "Voice typing"
+                         onClicked: { Ui.cc = false; Dictate.toggle(); } }
+                Toggle { idx: 9; visible: Ui.opt("ccScan") && Ui.opt("qrScan"); icon: "qr_code_scanner"; label: "Scan QR"
+                         onClicked: { Ui.cc = false; Qr.scan(); } }
             }
 
             Slider { idx: 10; icon: "light_mode"; label: "Brightness"; value: Bright.value; onMoved: (v) => Bright.set(v) }

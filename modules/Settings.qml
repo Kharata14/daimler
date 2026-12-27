@@ -38,6 +38,7 @@ Scope {
                 { id: "bt", label: "Bluetooth", icon: "bluetooth", group: "Connections" },
                 { id: "sound", label: "Sound", icon: "volume_up", group: "Connections" },
                 { id: "phone", label: "Phone", icon: "smartphone", group: "Connections" },
+                { id: "vpn", label: "VPN", icon: "vpn_key", group: "Connections" },
                 { id: "look", label: "Appearance", icon: "palette", group: "Desktop" },
                 { id: "notifications", label: "Notifications", icon: "notifications", group: "Desktop" },
                 { id: "island", label: "Island", icon: "widgets", group: "Desktop" },
@@ -68,19 +69,20 @@ Scope {
                 sound: "sound volume speakers microphone mic output input audio headphones",
                 phone: "phone samsung android kde connect mirror screen sms messages camera files share pair iphone ios apple bluetooth notifications",
                 look: "appearance dark light mode wallpaper background colour color theme pointer cursor dock hide icons",
-                notifications: "notifications do not disturb dnd quiet pop-ups alerts apps",
-                island: "island live progress downloads copies copying files steam store weather temperature rain umbrella celsius fahrenheit place city lyrics",
+                notifications: "notifications do not disturb dnd quiet pop-ups alerts apps screen sharing presenting",
+                vpn: "vpn wireguard openvpn private network tunnel lock",
+                island: "island live progress downloads copies copying files steam store weather temperature rain umbrella celsius fahrenheit place city lyrics eye breaks rest 20",
                 layouts: "layouts workspaces apps open together work games save arrange windows",
                 calendar: "calendar google outlook icloud events meetings ics ical webcal reminders schedule agenda join zoom meet teams",
                 mouse: "mouse touchpad trackpad pointer speed acceleration scroll natural tap click left-handed",
                 access: "accessibility zoom magnifier text size font bigger pointer cursor colour filter color blind grey invert motion animations",
-                desktop: "desktop dock bar island widgets workspaces",
+                desktop: "desktop dock bar island widgets workspaces control center buttons vpn qr",
                 display: "display screen monitor resolution refresh rate hz scale brightness night light hdmi external",
                 atlas: "atlas assistant voice ai gemini api key chat wake",
-                power: "battery power charging saver performance sleep lid",
-                keyboard: "keyboard layout language georgian english shortcuts key repeat typing windows alt tab alt+tab f4 snap win",
+                power: "battery power charging saver performance sleep lid refresh rate hz 60 144",
+                keyboard: "keyboard layout language georgian english shortcuts key repeat typing windows alt tab alt+tab f4 snap win voice typing dictation speech reopen closed window qr code scan",
                 time: "date time clock zone timezone 24-hour 12-hour region",
-                privacy: "privacy security camera microphone screen sharing dots indicator firewall encryption lock screen sleep idle clipboard history",
+                privacy: "privacy security password clipboard clear camera microphone screen sharing dots indicator firewall encryption lock screen sleep idle clipboard history",
                 printers: "printers printing scanner cups",
                 apps: "default apps browser mail music video files open with",
                 startup: "startup login autostart apps",
@@ -293,6 +295,7 @@ Scope {
                 if (pg === "calendar") Agenda.refresh(false);
                 if (pg === "island") Weather.refresh(false);
                 if (pg === "layouts") Layouts.refresh();
+                if (pg === "vpn") Vpn.refresh();
                 if (pg === "about") Updates.checkDaimler(false);
                 if (pg === "mouse" || pg === "access" || pg === "keyboard") hyP.running = true;
                 if (pg === "keyboard") wkP.running = true;
@@ -508,6 +511,13 @@ Scope {
                             visible: scope.page === "desktop"; title: "Windows"
                             Row2 { icon: "view_week"; title: "Scrolling row"; sub: "New windows open beside the current one at half width; Super + arrows move along the row" }
                             Row2 { icon: "swipe"; title: "Touchpad"; sub: "3 fingers: move a window · 4 fingers left/right: workspaces · 4 fingers up: app library, down: Control Center" }
+                        }
+                        Group {
+                            visible: scope.page === "desktop"; title: "Control Center buttons"
+                            Row2 { icon: "vpn_key"; title: "VPN"; sub: "When you have one (Settings › VPN)"; Toggle { on: Ui.opt("ccVpn"); onToggled: Ui.setOpt("ccVpn", !Ui.opt("ccVpn")) } }
+                            Row2 { icon: "qr_code"; title: "Share Wi-Fi"; sub: "A QR code a phone can scan to join"; Toggle { on: Ui.opt("ccQr"); onToggled: Ui.setOpt("ccQr", !Ui.opt("ccQr")) } }
+                            Row2 { icon: "mic"; title: "Voice typing"; Toggle { on: Ui.opt("ccDictate"); onToggled: Ui.setOpt("ccDictate", !Ui.opt("ccDictate")) } }
+                            Row2 { icon: "qr_code_scanner"; title: "Scan a QR code"; Toggle { on: Ui.opt("ccScan"); onToggled: Ui.setOpt("ccScan", !Ui.opt("ccScan")) } }
                         }
 
                         // ------------------------------------------------ display
@@ -841,6 +851,9 @@ Scope {
                                    Segments { options: [["power-saver", "Quiet"], ["balanced", "Balanced"], ["performance", "Performance"]]; value: Sys.profile; onPicked: (v) => Sys.setProfile(v) } }
                             Row2 { icon: "coffee"; title: "Keep awake"; sub: "Don't dim, lock or sleep while this is on"
                                    Toggle { on: Sys.awake; onToggled: Sys.awake = !Sys.awake } }
+                            Row2 { visible: Sys.hasBattery; icon: "eco"; title: "Slower screen on battery"
+                                   sub: "The laptop screen at 60 Hz while unplugged (not during games), back when you plug in. Saves battery"
+                                   Toggle { on: Ui.opt("lowHzOnBattery"); onToggled: Ui.setOpt("lowHzOnBattery", !Ui.opt("lowHzOnBattery")) } }
                         }
                         Group {
                             visible: scope.page === "power" && Sys.hasBattery; title: "Battery use today"
@@ -903,6 +916,24 @@ Scope {
                             Row2 { icon: "keyboard_command_key"; title: "All keyboard shortcuts"; sub: "Tap Super for the app library · Super + / for this list"; clickable: true
                                    onClicked: { Ui.settings = false; Ui.picker = "keys"; }
                                    Sym { icon: "chevron_right"; size: 20; color: Theme.sub } }
+                        }
+                        Group {
+                            visible: scope.page === "keyboard"; title: "Voice typing · Super + H"
+                            Row2 { icon: "mic"; title: "Voice typing"; sub: Dictate.error ? Dictate.error : "Press Super+H, talk, press it again: the words are typed where you are. Uses Atlas's Gemini key"
+                                   Toggle { on: Ui.opt("dictate"); onToggled: Ui.setOpt("dictate", !Ui.opt("dictate")) } }
+                            Row2 { visible: Ui.opt("dictate"); icon: "translate"; title: "Language"
+                                   Segments { options: [["auto", "Both"], ["ka", "ქართული"], ["en", "English"]]; value: Ui.opt("dictateLang"); onPicked: (v) => Ui.setOpt("dictateLang", v) } }
+                            Row2 { visible: Ui.opt("dictate"); icon: "auto_fix"; title: "Tidy it up"; sub: "Leave out “um” and false starts, and add punctuation"
+                                   Toggle { on: Ui.opt("dictateTidy"); onToggled: Ui.setOpt("dictateTidy", !Ui.opt("dictateTidy")) } }
+                            Row2 { visible: Ui.opt("dictate"); icon: "keyboard"; title: "A space after it"; sub: "So the next words don't stick to it"
+                                   Toggle { on: Ui.opt("dictateSpace"); onToggled: Ui.setOpt("dictateSpace", !Ui.opt("dictateSpace")) } }
+                        }
+                        Group {
+                            visible: scope.page === "keyboard"; title: "More shortcuts"
+                            Row2 { icon: "undo"; title: "Reopen a closed window · Super + Shift + Z"; sub: "The last ten you closed, each on its workspace again"
+                                   Toggle { on: Ui.opt("reopenClosed"); onToggled: Ui.setOpt("reopenClosed", !Ui.opt("reopenClosed")) } }
+                            Row2 { icon: "qr_code_scanner"; title: "Read a QR code · Super + Shift + Q"; sub: "Pick it on the screen: a link opens, text is copied"
+                                   Toggle { on: Ui.opt("qrScan"); onToggled: Ui.setOpt("qrScan", !Ui.opt("qrScan")) } }
                         }
                         Group {
                             visible: scope.page === "keyboard"; title: "Windows-style shortcuts"
@@ -1031,6 +1062,29 @@ Scope {
                             }
                         }
 
+                        // ------------------------------------------------ vpn
+                        Group {
+                            visible: scope.page === "vpn"; title: Vpn.list.length ? "Your VPNs" : ""
+                            Repeater {
+                                model: scope.page === "vpn" ? Vpn.list : []
+                                Row2 {
+                                    required property var modelData
+                                    icon: modelData.active ? "vpn_lock" : "vpn_key"; title: modelData.name
+                                    sub: modelData.kind + (Vpn.busy === modelData.uuid ? " · connecting…" : modelData.active ? " · on" : "")
+                                    Btn { text: "Remove"; danger: true; onClicked: Vpn.remove(modelData) }
+                                    Toggle { on: modelData.active; onToggled: Vpn.toggle(modelData) }
+                                }
+                            }
+                            Row2 { visible: !Vpn.list.length; icon: "vpn_key"; title: "No VPN yet"; sub: "Your VPN service gives you a file: WireGuard (.conf) or OpenVPN (.ovpn)" }
+                            Row2 { icon: "upload_file"; title: "Add one from a file"; sub: Vpn.error || "A WireGuard .conf or an OpenVPN .ovpn file"
+                                   Btn { text: "Choose file…"; primary: !Vpn.list.length; onClicked: Vpn.importFile() } }
+                        }
+                        Group {
+                            visible: scope.page === "vpn"; title: "Showing it"
+                            Row2 { icon: "lock"; title: "A lock in the top bar while it's on"; Toggle { on: Ui.opt("vpnBar"); onToggled: Ui.setOpt("vpnBar", !Ui.opt("vpnBar")) } }
+                            Row2 { icon: "tune"; title: "A button in Control Center"; Toggle { on: Ui.opt("ccVpn"); onToggled: Ui.setOpt("ccVpn", !Ui.opt("ccVpn")) } }
+                        }
+
                         // ------------------------------------------------ island
                         Txt { visible: scope.page === "island"; text: "What the island in the middle of the top bar shows. Everything here can be turned off."; color: Theme.sub; font.pixelSize: 13 }
                         Group {
@@ -1097,6 +1151,13 @@ Scope {
                                    Toggle { on: Ui.opt("healthIsland"); onToggled: Ui.setOpt("healthIsland", !Ui.opt("healthIsland")) } }
                             Row2 { icon: "wb_twilight"; title: "Good morning card"; sub: "The first time you use the laptop each morning: weather, events, reminders"
                                    Toggle { on: Ui.opt("morningCard"); onToggled: Ui.setOpt("morningCard", !Ui.opt("morningCard")) } }
+                        }
+                        Group {
+                            visible: scope.page === "island"; title: "Eye breaks"
+                            Row2 { icon: "visibility"; title: "Remind me to rest my eyes"; sub: "Look away for 20 seconds. Not during games, fullscreen video, calls or Do not disturb"
+                                   Segments { visible: Ui.opt("breaks"); options: [["20", "20 min"], ["30", "30 min"], ["50", "50 min"], ["60", "1 hour"]]
+                                              value: String(Ui.opt("breakEvery")); onPicked: (v) => Ui.setOpt("breakEvery", Number(v)) }
+                                   Toggle { on: Ui.opt("breaks"); onToggled: Ui.setOpt("breaks", !Ui.opt("breaks")) } }
                         }
                         Group {
                             visible: scope.page === "island"; title: "Suggestions · a tap does it, nothing happens by itself"
@@ -1179,6 +1240,11 @@ Scope {
                                    Segments { visible: Ui.sleepAuto.on; options: [["6", "6:00"], ["7", "7:00"], ["8", "8:00"], ["9", "9:00"]]
                                               value: String(Ui.sleepAuto.to); onPicked: (v) => { Ui.sleepAuto = Object.assign({}, Ui.sleepAuto, { to: Number(v) }); Ui.save(); } }
                                    Toggle { on: Ui.sleepAuto.on; onToggled: { Ui.sleepAuto = Object.assign({}, Ui.sleepAuto, { on: !Ui.sleepAuto.on }); Ui.save(); } } }
+                        }
+                        Group {
+                            visible: scope.page === "notifications"; title: "By itself"
+                            Row2 { icon: "screen_share"; title: "Do not disturb while sharing the screen"; sub: "In a call or a presentation nobody sees your messages; they wait in Control Center"
+                                   Toggle { on: Ui.opt("shareDnd"); onToggled: Ui.setOpt("shareDnd", !Ui.opt("shareDnd")) } }
                         }
                         Group {
                             visible: scope.page === "notifications"; title: "History"
@@ -1303,6 +1369,13 @@ Scope {
                                    Toggle { on: Ui.opt("privacyScreen"); onToggled: Ui.setOpt("privacyScreen", !Ui.opt("privacyScreen")) } }
                             Row2 { icon: "campaign"; title: "Tell me when an app starts"; sub: "A note on the island the moment an app turns one on"
                                    Toggle { on: Ui.opt("privacyAlert"); onToggled: Ui.setOpt("privacyAlert", !Ui.opt("privacyAlert")) } }
+                        }
+                        Group {
+                            visible: scope.page === "privacy"; title: "Copied passwords"
+                            Row2 { icon: "password"; title: "Clear copied passwords"; sub: "From a password manager: gone from the clipboard after a while, never in history"
+                                   Segments { visible: Ui.opt("clearPasswords"); options: [["15", "15 s"], ["30", "30 s"], ["60", "1 min"]]
+                                              value: String(Ui.opt("clearAfter")); onPicked: (v) => Ui.setOpt("clearAfter", Number(v)) }
+                                   Toggle { on: Ui.opt("clearPasswords"); onToggled: Ui.setOpt("clearPasswords", !Ui.opt("clearPasswords")) } }
                         }
                         Group {
                             visible: scope.page === "privacy"
@@ -1491,7 +1564,7 @@ Scope {
                         }
                         Group {
                             visible: scope.page === "about"; title: "Updates"
-                            Row2 { icon: Updates.daimler.newer ? "new_releases" : "verified"
+                            Row2 { icon: Updates.daimler.newer ? "update" : "verified"
                                    title: Updates.daimler.newer ? "Daimler " + Updates.daimler.latest + " is available" : Updates.daimler.latest ? "You have the newest version" : "Daimler updates"
                                    sub: Updates.updating || (Updates.daimler.newer ? "Update whenever you like: your settings stay, and if it doesn't start, this version comes back"
                                         : Updates.daimler.checked ? "Checked " + Qt.formatDateTime(new Date(Updates.daimler.checked), "ddd d MMM, " + Ui.timeFmt) : "Not checked yet")

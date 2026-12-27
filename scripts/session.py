@@ -13,6 +13,8 @@ Layouts (Settings › Layouts, and search): a named set of apps on their workspa
     session.py layout-rename <id> <name> / layout-remove <id>
 Kept in ~/.config/daimler/layouts.json.
 
+    session.py reopen <class> <initialClass> <workspace>   open a closed window's app again (Super+Shift+Z)
+
 Daimler saves every 2 minutes and right before Log out / Restart / Shut down. An empty desktop only
 replaces a saved session when it's still empty at the next save (so apps closing during a
 shutdown don't wipe it).
@@ -265,6 +267,23 @@ def layout_edit(lid, name=None, remove=False):
     print(json.dumps({"ok": True}))
 
 
+def reopen(cls, init, ws):
+    w = {"class": cls, "initialClass": init, "argv": []}
+    if SKIP.match(cls):
+        print(json.dumps({"ok": False}))
+        return
+    name, cmd = command_for(w, desktop_entries())
+    if not cmd or cmd == cls and not find_entry(cls, init, [], desktop_entries()):
+        print(json.dumps({"ok": False, "error": "Don't know how to open " + cls}))
+        return
+    ws = int(ws)
+    if ws > 0:
+        subprocess.run(["hyprctl", "dispatch", f"hl.dsp.focus({{ workspace = {ws} }})"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    lua = f'hl.dsp.exec_cmd({json.dumps(cmd, ensure_ascii=False)}' + (f', {{ workspace = "{ws}" }})' if ws > 0 else ")")
+    subprocess.run(["hyprctl", "dispatch", lua], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    print(json.dumps({"ok": True, "name": name}, ensure_ascii=False))
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     cmd = a[0] if a else ""
@@ -276,6 +295,8 @@ if __name__ == "__main__":
         layout_open(a[1])
     elif cmd == "layout-rename" and len(a) == 3:
         layout_edit(a[1], name=a[2])
+    elif cmd == "reopen" and len(a) == 4:
+        reopen(a[1], a[2], a[3])
     elif cmd == "layout-remove" and len(a) == 2:
         layout_edit(a[1], remove=True)
     else:

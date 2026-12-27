@@ -34,7 +34,9 @@ NICE=("wf-recorder:wf-recorder:screen recording" "tesseract:tesseract:copying te
       "tesseract-data-eng::copying text from the screen (English)" "translate-shell:trans:translating the screen"
       "hyprpicker:hyprpicker:colour picker" "hyprsunset:hyprsunset:night light" "kdeconnect:kdeconnect-cli:your phone"
       "scrcpy:scrcpy:your phone's screen" "snapper:snapper:Time Machine (file history)" "ufw:ufw:firewall switch"
-      "power-profiles-daemon:powerprofilesctl:power modes" "cups:lpstat:printers" "kitty:kitty:the terminal Daimler colours")
+      "power-profiles-daemon:powerprofilesctl:power modes" "cups:lpstat:printers" "kitty:kitty:the terminal Daimler colours"
+      "qrencode:qrencode:QR codes (sharing Wi-Fi)" "zbar:zbarimg:reading QR codes" "wtype:wtype:voice typing"
+      "python-gobject::file copies on the island")
 has() { local pkg="${1%%:*}" cmd="${1#*:}"; cmd="${cmd%%:*}"
         if [[ -n "$cmd" ]]; then command -v "$cmd" >/dev/null 2>&1; else pacman -Q "$pkg" >/dev/null 2>&1; fi; }
 missing=(); for d in "${NEED[@]}"; do has "$d" || missing+=("${d%%:*}"); done

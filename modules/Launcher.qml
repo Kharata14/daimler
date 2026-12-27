@@ -68,6 +68,7 @@ Overlay {
                       .map(x => ({ e: x.e, s: x.s + Math.min(1, (Pins.usage[x.e.id] || 0) / 20) }))
                       .sort((a, b) => b.s - a.s).map(x => ({ e: x.e, name: x.e.name }));
     }
+    Process { id: qrClip; command: ["wl-paste", "-n", "-t", "text"]; stdout: StdioCollector { onStreamFinished: Qr.show(text, "What's copied") } }
     readonly property var frequent: {
         const u = Pins.usage;
         return allApps.filter(e => u[e.id]).sort((a, b) => u[b.id] - u[a.id]).slice(0, 8);
@@ -92,6 +93,13 @@ Overlay {
             } catch (e) {}
         }
         for (const a of actions) if ((!a.atlas || Atlas.voice) && (score(q, a.name) > 0 || score(q, a.sub) >= 3 || score(q, a.keys) >= 3)) out.push(Object.assign({ kind: "action" }, a));
+        // "qr <text>": a QR code of it; "qr" alone: of what's copied; "qr wifi": the Wi-Fi you're on
+        const qrm = field.text.trim().match(/^qr(?:\s+(.+))?$/i);
+        if (qrm) {
+            if (qrm[1] && /^(wi-?fi|wlan)$/i.test(qrm[1].trim())) out.unshift({ kind: "action", prime: true, name: "Show a QR code of this Wi-Fi", sub: "For a phone to join", icon: "qr_code", run: () => Qr.wifi() });
+            else if (qrm[1]) out.unshift({ kind: "action", prime: true, name: "Show it as a QR code", sub: "“" + qrm[1] + "”", icon: "qr_code", run: () => Qr.show(qrm[1], "QR code") });
+            else out.unshift({ kind: "action", prime: true, name: "Show what's copied as a QR code", sub: "or type: qr <text> · qr wifi", icon: "qr_code", run: () => qrClip.running = true });
+        }
         // your layouts (Settings › Layouts): "work", "layout", "layout work"
         if (Ui.opt("layoutsSearch"))
             for (const l of Layouts.list)

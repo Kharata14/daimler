@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.3
+
+- **Voice typing**: press Super+H, talk, press it again, and the words are typed where you are, in Georgian
+  or English. It uses Atlas's Gemini key (Settings › Keyboard)
+- **QR codes**: share the Wi-Fi you're on with a phone from Control Center, type "qr" and a link in
+  search, or read a QR code on the screen with Super+Shift+Q (Settings › Keyboard)
+- **Reopen a closed window**: Super+Shift+Z brings back the last one you closed, on its workspace (Settings › Keyboard)
+- **60 Hz on battery**: the laptop screen slows down while unplugged and saves power; back when you plug in (Settings › Battery & power)
+- **Do not disturb while sharing the screen**: nobody sees your messages in a call or presentation (Settings › Notifications)
+- **Copied passwords clear themselves**: one from a password manager leaves the clipboard after 30 seconds and
+  never goes into clipboard history (Settings › Privacy & security)
+- **VPN**: add a WireGuard or OpenVPN file, switch it from Control Center, see a lock in the top bar (Settings › VPN)
+- **Eye breaks**: a reminder to look away for 20 seconds, every 20 to 60 minutes; off until you turn it on (Settings › Island)
+- Control Center has a new row of buttons for these; choose which in Settings › Desktop & dock
+
 ## 0.2.2
 
 - **Island settings** (Settings › Island): turn each thing the island shows on or off, in one place
