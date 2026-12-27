@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 - **Windows-style shortcuts**, for hands used to Windows (Settings › Keyboard): Alt+Tab, Alt+F4, Super+arrows
   to snap, Super+D for the desktop, Super+S to search, Super+Print. Each one is off until you turn it on
