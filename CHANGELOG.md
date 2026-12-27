@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.6
+
+- **Screens you plug in**: choose, once per screen, whether your workspaces move to it and which layout
+  opens there; the next time you plug it in, it happens by itself. Unplug it and everything comes back
+  to the laptop (Settings › Display)
+- **Stays awake while copying or downloading**: no dimming, locking or sleeping in the middle of a file
+  copy, download or install; the island says so. Closing the lid still sleeps (Settings › Battery & power)
+
 ## 0.2.5
 
 - Uses less battery in the background: Daimler now waits to be told when something changes (recording,

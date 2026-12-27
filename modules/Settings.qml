@@ -656,6 +656,29 @@ Scope {
                             }
                         }
                         Group {
+                            visible: scope.page === "display"; title: "When a screen is plugged in"
+                            Row2 { icon: "cable"; title: "Set up screens I plug in"
+                                   sub: Object.keys(Screens.known).length ? "Each screen below remembers what you chose. Unplug it and everything comes back to the laptop"
+                                        : "Plug in a screen once, then choose here what happens when you plug it in again"
+                                   Toggle { on: Ui.opt("screenProfiles"); onToggled: Ui.setOpt("screenProfiles", !Ui.opt("screenProfiles")) } }
+                            Repeater {
+                                model: scope.page === "display" && Ui.opt("screenProfiles") ? Object.keys(Screens.known) : []
+                                Column {
+                                    required property string modelData
+                                    readonly property var sp: Screens.known[modelData] || ({})
+                                    width: parent.width
+                                    Row2 { icon: "desktop_windows"; title: sp.label || modelData; sub: Screens.connected(modelData) ? "Connected now" : "Not connected"
+                                           Segments { options: [["none", "Leave workspaces"], ["all", "Move them here"]]; value: sp.move || "none"; onPicked: (v) => Screens.set(modelData, "move", v) }
+                                           Btn { text: "Forget"; danger: true; onClicked: Screens.forget(modelData) } }
+                                    Row2 { icon: "dashboard_customize"; title: "Then open"
+                                           sub: Layouts.list.length ? "A layout from Settings › Layouts" : "Save a layout in Settings › Layouts to open it here"
+                                           Segments { visible: Layouts.list.length > 0
+                                                      options: [["", "Nothing"], ...Layouts.list.slice(0, 4).map(l => [l.id, l.name])]; value: sp.layout || ""
+                                                      onPicked: (v) => Screens.set(modelData, "layout", v) } }
+                                }
+                            }
+                        }
+                        Group {
                             visible: scope.page === "display" && Quickshell.screens.length > 1; title: "Dock"
                             Row2 { icon: "dock_to_bottom"; title: "Show the dock on"; sub: "The top bar is on every screen"
                                    Segments { options: [["all", "All screens"], ...Quickshell.screens.map(s => [s.name, s.name.startsWith("eDP") ? "Laptop" : (win.dEdit.find(m => m.name === s.name) ? win.dLabel(win.dEdit.find(m => m.name === s.name)).split(" ")[0] : s.name)])]
@@ -859,6 +882,9 @@ Scope {
                                    Segments { options: [["power-saver", "Quiet"], ["balanced", "Balanced"], ["performance", "Performance"]]; value: Sys.profile; onPicked: (v) => Sys.setProfile(v) } }
                             Row2 { icon: "coffee"; title: "Keep awake"; sub: "Don't dim, lock or sleep while this is on"
                                    Toggle { on: Sys.awake; onToggled: Sys.awake = !Sys.awake } }
+                            Row2 { icon: "downloading"; title: "Stay awake while copying or downloading"
+                                   sub: Sys.busyAwake ? "Staying awake until " + Activities.busyWhat + " finishes" : "No dimming, locking or sleeping until a file copy, download or install is done. Closing the lid still sleeps"
+                                   Toggle { on: Ui.opt("awakeBusy"); onToggled: Ui.setOpt("awakeBusy", !Ui.opt("awakeBusy")) } }
                             Row2 { visible: Sys.hasBattery; icon: "eco"; title: "Slower screen on battery"
                                    sub: "The laptop screen at 60 Hz while unplugged (not during games), back when you plug in. Saves battery"
                                    Toggle { on: Ui.opt("lowHzOnBattery"); onToggled: Ui.setOpt("lowHzOnBattery", !Ui.opt("lowHzOnBattery")) } }

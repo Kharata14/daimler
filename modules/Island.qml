@@ -198,6 +198,14 @@ Rectangle {
     Connections { target: Closed
         function onReopened(name) { root.showFlash("info", "undo", "Opening " + name + " again", "", -1, 2500); }
         function onNothing(why) { root.showFlash("info", "undo", "Reopen", why, -1, 3000); } }
+    Connections { target: Screens
+        function onPlugIn(label, what) {
+            root.showFlash("info", "desktop_windows", label + " connected", what === "new" ? "Choose what happens when you plug it in" : what === "setup" ? "Setting it up…" : "Display settings",
+                           -1, what === "new" ? 8000 : 3000, () => Ui.openSettings("display")); }
+        function onApplied(label) { root.showFlash("info", "desktop_windows", label, "Set up the way you chose", -1, 3000); } }
+    // a copy or download that has run a minute keeps the laptop awake: say so, once
+    Timer { id: awakeSay; interval: 60000; running: Sys.busyAwake
+            onTriggered: root.showFlash("info", "coffee", "Staying awake", "Until " + Activities.busyWhat + " finishes · closing the lid still sleeps", -1, 5000) }
     Connections { target: Breaks; function onDue() {
         root.showFlash("info", "visibility", "Rest your eyes", "Look at something far away for 20 seconds · click: later", -1, 20000, () => Breaks.later()); } }
     Connections { target: Auto
@@ -273,7 +281,8 @@ Rectangle {
     property int screenCount: Quickshell.screens.length
     Connections { target: Quickshell; function onScreensChanged() {
         const n = Quickshell.screens.length;
-        if (n !== root.screenCount) root.showFlash("info", n > root.screenCount ? "desktop_windows" : "laptop", n > root.screenCount ? "Screen connected" : "Screen disconnected", "Display settings", -1, 3000, () => Ui.openSettings("display"));
+        // (a screen plugged in says so through Screens, which knows its name, unless that's off)
+        if (n !== root.screenCount && !(n > root.screenCount && Ui.opt("screenProfiles"))) root.showFlash("info", n > root.screenCount ? "desktop_windows" : "laptop", n > root.screenCount ? "Screen connected" : "Screen disconnected", "Display settings", -1, 3000, () => Ui.openSettings("display"));
         root.screenCount = n;
     } }
     // something dropped on the island (TopBar's drop zone hands it over)

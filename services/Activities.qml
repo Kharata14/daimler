@@ -21,9 +21,29 @@ Singleton {
     function set(it) {
         if (!root.allowed(it.kind)) return;
         const i = root.items.findIndex(x => x.id === it.id);
-        if (i < 0) root.items = [it, ...root.items];
-        else { const l = root.items.slice(); l[i] = Object.assign({}, l[i], it); root.items = l; }
+        if (i < 0) root.items = [Object.assign({ t: Date.now() }, it), ...root.items];
+        else {
+            const l = root.items.slice();
+            const moved = l[i].progress !== it.progress || l[i].sub !== it.sub;     // t: when it last moved on
+            l[i] = Object.assign({}, l[i], it, { t: moved ? Date.now() : l[i].t });
+            root.items = l;
+        }
     }
+
+    // something worth staying awake for (Sys keeps the laptop from dozing off): a copy, download or
+    // install that moved on in the last 10 minutes (a stuck one doesn't keep it up for ever)
+    readonly property var busyKinds: ["download", "steam", "copy", "store", "script"]
+    property bool busy: false
+    property string busyWhat: ""
+    function updBusy() {
+        const now = Date.now();
+        const l = root.items.filter(x => root.busyKinds.includes(x.kind) && now - (x.t || now) < 600000);
+        root.busy = l.length > 0;
+        const k = l.length ? l[0].kind : "";
+        root.busyWhat = k === "copy" ? "the copy" : k === "steam" ? "the game install" : k === "store" ? "the install" : k === "download" ? "the download" : k ? "it" : "";
+    }
+    onItemsChanged: updBusy()
+    Timer { running: root.items.length > 0; interval: 30000; repeat: true; onTriggered: root.updBusy() }
     function drop(id) { root.items = root.items.filter(x => x.id !== id); }
     function finish(it) { drop(it.id); if (root.allowed(it.kind)) root.finished(it); }
     function cancel(id) { if (String(id).startsWith("kjob")) jobsP.write("cancel " + id + "\n"); }

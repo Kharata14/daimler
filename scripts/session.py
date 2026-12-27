@@ -15,6 +15,11 @@ Kept in ~/.config/daimler/layouts.json.
 
     session.py reopen <class> <initialClass> <workspace>   open a closed window's app again (Super+Shift+Z)
 
+Screens (Settings › Display › When a screen is plugged in):
+    session.py screen <monitor> <move: all|none> [layout id]
+        a screen was just plugged in: move the laptop screen's workspaces to it (the one you were on
+        stays the one you see), then open a layout there. Unplugging it brings them back by itself.
+
 Daimler saves every 2 minutes and right before Log out / Restart / Shut down. An empty desktop only
 replaces a saved session when it's still empty at the next save (so apps closing during a
 shutdown don't wipe it).
@@ -284,6 +289,38 @@ def reopen(cls, init, ws):
     print(json.dumps({"ok": True, "name": name}, ensure_ascii=False))
 
 
+def screen(mon, move, lid):
+    def hypr(lua):
+        subprocess.run(["hyprctl", "dispatch", lua], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    def j(what):
+        try:
+            return json.loads(subprocess.run(["hyprctl", what, "-j"], capture_output=True, text=True, timeout=5).stdout or "[]")
+        except Exception:
+            return []
+    mons = j("monitors")
+    if not any(m.get("name") == mon for m in mons):
+        print(json.dumps({"ok": False, "error": "That screen isn't connected"}))
+        return
+    moved = []
+    if move == "all":
+        laptop = {m["name"] for m in mons if m["name"].startswith(("eDP", "LVDS", "DSI"))} \
+            or {m["name"] for m in mons if m["name"] != mon}      # a desktop: from the other screens
+        seen = next((m["activeWorkspace"]["id"] for m in mons if m["name"] in laptop and m.get("focused")), 0) \
+            or next((m["activeWorkspace"]["id"] for m in mons if m["name"] in laptop), 0)
+        for w in sorted(j("workspaces"), key=lambda w: w["id"]):
+            if w["id"] > 0 and w.get("monitor") in laptop and (w.get("windows") or w["id"] == seen):
+                hypr(f'hl.dsp.workspace.move({{ workspace = {int(w["id"])}, monitor = {json.dumps(mon)} }})')
+                moved.append(w["id"])
+        if seen in moved:
+            hypr(f"hl.dsp.focus({{ workspace = {int(seen)} }})")
+    if not moved:
+        hypr(f"hl.dsp.focus({{ monitor = {json.dumps(mon)} }})")
+    if lid:
+        layout_open(lid)
+    else:
+        print(json.dumps({"ok": True, "moved": moved}))
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     cmd = a[0] if a else ""
@@ -295,6 +332,8 @@ if __name__ == "__main__":
         layout_open(a[1])
     elif cmd == "layout-rename" and len(a) == 3:
         layout_edit(a[1], name=a[2])
+    elif cmd == "screen" and len(a) in (3, 4):
+        screen(a[1], a[2], a[3] if len(a) == 4 else "")
     elif cmd == "reopen" and len(a) == 4:
         reopen(a[1], a[2], a[3])
     elif cmd == "layout-remove" and len(a) == 2:

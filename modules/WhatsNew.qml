@@ -27,7 +27,7 @@ Overlay {
                                     "Layouts": "layouts", "Privacy & security": "privacy", "VPN": "vpn" })
     function iconFor(t) {
         const s = t.toLowerCase();
-        return /^shake/.test(s) ? "arrow_selector_tool" : /^voice|dictat/.test(s) ? "mic" : /^qr/.test(s) ? "qr_code" : /^vpn/.test(s) ? "vpn_key" : /^copied password/.test(s) ? "password"
+        return /^screens you plug/.test(s) ? "desktop_windows" : /^stays awake/.test(s) ? "downloading" : /^shake/.test(s) ? "arrow_selector_tool" : /^voice|dictat/.test(s) ? "mic" : /^qr/.test(s) ? "qr_code" : /^vpn/.test(s) ? "vpn_key" : /^copied password/.test(s) ? "password"
              : /^reopen/.test(s) ? "undo" : /^eye break/.test(s) ? "visibility" : /^60 hz/.test(s) ? "eco"
              : /calendar|event/.test(s) ? "calendar_month" : /iphone/.test(s) ? "phone_iphone" : /phone/.test(s) ? "smartphone"
              : /light mode|dark mode|colour|color/.test(s) ? "contrast" : /version|update/.test(s) ? "update"

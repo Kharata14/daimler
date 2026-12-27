@@ -131,6 +131,7 @@ Singleton {
         lowHzOnBattery: true, shareDnd: true, clearPasswords: true, clearAfter: 30,                                // automatic things (services/Auto.qml)
         dictate: true, dictateLang: "auto", dictateTidy: true, dictateSpace: true,                                 // voice typing
         qrScan: true, reopenClosed: true, breaks: false, breakEvery: 50,                                           // QR, reopen, eye breaks
+        screenProfiles: true, screens: ({}), awakeBusy: true,                                                    // screens you plug in, staying awake while busy
         ccVpn: true, ccQr: true, ccDictate: true, ccScan: true, vpnBar: true                                       // Control Center buttons, VPN lock
     })
     property var opts: ({})

@@ -35,6 +35,11 @@ Singleton {
     // (setpriv --pdeathsig: it ends with Daimler, so a restart can't leave the laptop unable to sleep)
     Process { running: root.awake; command: ["setpriv", "--pdeathsig", "KILL", "systemd-inhibit", "--what=idle:sleep", "--who=Daimler", "--why=Keep awake is on",
                                             "setpriv", "--pdeathsig", "KILL", "sleep", "infinity"] }
+    // staying awake while a copy, download or install runs (Settings › Power): only the idle dimming,
+    // locking and sleeping wait; closing the lid still sleeps. Not on a nearly empty battery.
+    readonly property bool busyAwake: Ui.opt("awakeBusy") && Activities.busy && !root.awake && !(UPower.onBattery && root.battery < 0.1)
+    Process { running: root.busyAwake; command: ["setpriv", "--pdeathsig", "KILL", "systemd-inhibit", "--what=idle", "--who=Daimler", "--why=Waiting for a copy or download to finish",
+                                                "setpriv", "--pdeathsig", "KILL", "sleep", "infinity"] }
 
     // screen recording: start a region recording (scripts/record.sh), or stop the running one
     function toggleRecording() {
