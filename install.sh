@@ -68,9 +68,21 @@ keep() {   # keep a copy of a file/folder before replacing it (skipped if it's a
 bold "Installing"
 mkdir -p "$Q" "$BIN" "$H/custom" "$DATA/applications" "$DATA/kio/servicemenus"
 if [[ "$SRC" != "$Q/daimler" ]]; then
+  # an update: the version you have now is the one to fall back to, if the new one doesn't start
+  [[ -f "$Q/daimler/shell.qml" ]] && rsync -a --delete "$Q/daimler/" "$Q/daimler.good/"
   rsync -a --delete --exclude .git "$SRC/" "$Q/daimler/"
 fi
-rsync -a --delete "$Q/daimler/" "$Q/daimler.good/"            # the version to fall back to if an update breaks
+[[ -d "$Q/daimler.good" ]] || rsync -a "$Q/daimler/" "$Q/daimler.good/"   # first install: this one
+# which version, and the folder it came from (Settings › About, and updates: scripts/update.py)
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}"; mkdir -p "$STATE/daimler"
+python3 -I - "$SRC" "$STATE/daimler/installed.json" <<'PY'
+import json, os, subprocess, sys, time
+src, dst = sys.argv[1], sys.argv[2]
+git = os.path.isdir(os.path.join(src, ".git"))
+rev = subprocess.run(["git", "-C", src, "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip() if git else ""
+ver = open(os.path.join(src, "VERSION")).read().strip() if os.path.exists(os.path.join(src, "VERSION")) else ""
+json.dump({"version": ver, "commit": rev, "source": src if git else "", "installed": int(time.time())}, open(dst, "w"))
+PY
 for t in daimler-deploy daimler-watchdog desktop-snapshot desktop-restore; do install -m755 "$SRC/bin/$t" "$BIN/$t"; done
 note "desktop: $Q/daimler   tools: $BIN"
 

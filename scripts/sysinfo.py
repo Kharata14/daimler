@@ -82,7 +82,18 @@ def about() -> dict:
         pass
     du = shutil.disk_usage("/")
     up = float(open("/proc/uptime").read().split()[0]) if os.path.exists("/proc/uptime") else 0
-    daimler = sh("git", "-C", os.path.join(HOME, ".config/quickshell/daimler-dev"), "log", "-1", "--format=%h · %cd", "--date=short")
+    # the version install.sh recorded (and the commit, from a git checkout)
+    try:
+        with open(os.path.join(os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state", "daimler", "installed.json")) as f:
+            ins = json.load(f)
+    except (OSError, ValueError):
+        ins = {}
+    try:
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "VERSION")) as f:
+            ver = f.read().strip()
+    except OSError:
+        ver = ins.get("version", "")
+    daimler = ver + (" · " + ins["commit"] if ins.get("commit") else "")
     return {"os": osr.get("PRETTY_NAME", "Linux"), "kernel": platform.release(), "host": platform.node(),
             "model": open("/sys/devices/virtual/dmi/id/product_name").read().strip() if os.path.exists("/sys/devices/virtual/dmi/id/product_name") else "",
             "cpu": cpu, "gpus": [(re.findall(r"\[([^\]]+)\]", g) or [g])[-1] for g in gpus],

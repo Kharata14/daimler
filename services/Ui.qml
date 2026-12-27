@@ -80,6 +80,8 @@ Singleton {
     function setCursor(name, size) { root.cursor = name; root.cursorSize = size ?? root.cursorSize; root.save(); root.syncApps(); }
     Connections { target: Theme; function onLightChanged() { root.syncApps(); } }   // finished downloads land on the island's shelf
     property bool phoneShots: true   // new phone screenshots come to the island
+    property bool calIsland: true    // calendar events on the island (Settings › Calendar)
+    property bool updateCheck: true  // look for a new Daimler version once a day (never installs by itself)
     property bool lyrics: true       // the song's words on the island while music plays
     property string shelfTab: "shelf"   // the shelf's pages: shelf | phone
     property bool islandDrag: false    // dragging something out of the island right now
@@ -109,18 +111,20 @@ Singleton {
         else picker = which;
     }
 
-    function save() { if (loaded) settings.setText(JSON.stringify({ dockAutoHide: root.dockAutoHide, dnd: root.dnd, dockOn: root.dockOn, gameAuto: root.gameAuto, phoneShots: root.phoneShots, lyrics: root.lyrics, shelfDownloads: root.shelfDownloads, cursor: root.cursor, cursorSize: root.cursorSize, clock24: root.clock24, notifRules: root.notifRules, notifApps: root.notifApps, reduceMotion: root.reduceMotion, textScale: root.textScale, sessionRestore: root.sessionRestore, layoutPerApp: root.layoutPerApp, appLayouts: root.appLayouts, notifHistory: root.notifHistory, focus: root.focus, focusAllow: root.focusAllow, sleepAuto: root.sleepAuto })); }
+    function save() { if (loaded) settings.setText(JSON.stringify({ dockAutoHide: root.dockAutoHide, dnd: root.dnd, dockOn: root.dockOn, gameAuto: root.gameAuto, phoneShots: root.phoneShots, calIsland: root.calIsland, updateCheck: root.updateCheck, lyrics: root.lyrics, shelfDownloads: root.shelfDownloads, cursor: root.cursor, cursorSize: root.cursorSize, clock24: root.clock24, notifRules: root.notifRules, notifApps: root.notifApps, reduceMotion: root.reduceMotion, textScale: root.textScale, sessionRestore: root.sessionRestore, layoutPerApp: root.layoutPerApp, appLayouts: root.appLayouts, notifHistory: root.notifHistory, focus: root.focus, focusAllow: root.focusAllow, sleepAuto: root.sleepAuto })); }
     function setDockAutoHide(v) { root.dockAutoHide = v; save(); }
     onDockOnChanged: save()
     onGameAutoChanged: save()
     onPhoneShotsChanged: save()
+    onCalIslandChanged: save()
+    onUpdateCheckChanged: save()
     onLyricsChanged: save()
     property bool loaded: false
     FileView {
         id: settings
         path: Quickshell.env("HOME") + "/.local/state/quickshell/daimler-settings.json"
         onLoaded: { try { const s = JSON.parse(text()); root.dockAutoHide = s.dockAutoHide ?? true; root.dnd = s.dnd ?? false;
-                                     root.dockOn = s.dockOn ?? "all"; root.gameAuto = s.gameAuto ?? true; root.phoneShots = s.phoneShots ?? true; root.lyrics = s.lyrics ?? true; root.shelfDownloads = s.shelfDownloads ?? true; root.cursor = s.cursor ?? "Adwaita"; root.cursorSize = s.cursorSize ?? 24; root.clock24 = s.clock24 ?? true; root.notifRules = s.notifRules ?? ({}); root.notifApps = s.notifApps ?? []; root.reduceMotion = s.reduceMotion ?? false; root.textScale = s.textScale ?? 1.0; root.sessionRestore = s.sessionRestore ?? "ask"; root.layoutPerApp = s.layoutPerApp ?? true; root.appLayouts = s.appLayouts ?? ({}); root.notifHistory = s.notifHistory ?? true; root.focusAllow = s.focusAllow ?? ({ work: [], sleep: [] }); root.sleepAuto = s.sleepAuto ?? ({ on: false, from: 23, to: 7 }); root._settingDnd = true; root.focus = s.focus ?? ""; root._settingDnd = false; } catch (e) {} root.loaded = true; root.syncApps(); }
+                                     root.dockOn = s.dockOn ?? "all"; root.gameAuto = s.gameAuto ?? true; root.phoneShots = s.phoneShots ?? true; root.calIsland = s.calIsland ?? true; root.updateCheck = s.updateCheck ?? true; root.lyrics = s.lyrics ?? true; root.shelfDownloads = s.shelfDownloads ?? true; root.cursor = s.cursor ?? "Adwaita"; root.cursorSize = s.cursorSize ?? 24; root.clock24 = s.clock24 ?? true; root.notifRules = s.notifRules ?? ({}); root.notifApps = s.notifApps ?? []; root.reduceMotion = s.reduceMotion ?? false; root.textScale = s.textScale ?? 1.0; root.sessionRestore = s.sessionRestore ?? "ask"; root.layoutPerApp = s.layoutPerApp ?? true; root.appLayouts = s.appLayouts ?? ({}); root.notifHistory = s.notifHistory ?? true; root.focusAllow = s.focusAllow ?? ({ work: [], sleep: [] }); root.sleepAuto = s.sleepAuto ?? ({ on: false, from: 23, to: 7 }); root._settingDnd = true; root.focus = s.focus ?? ""; root._settingDnd = false; } catch (e) {} root.loaded = true; root.syncApps(); }
         onLoadFailed: root.loaded = true
     }
 }

@@ -85,8 +85,12 @@ Rectangle {
     readonly property real atlasW: Atlas.mode === "awake" ? 236 : Atlas.mode === "done" ? 170 : Math.max(320, Math.min(640, tm.advanceWidth + 120))
     readonly property real atlasH: Atlas.mode === "awake" || Atlas.mode === "done" ? 38 : tm.advanceWidth > 520 ? 88 : 66
     readonly property bool hasReminder: Atlas.nextMinutes > 0 && Atlas.nextMinutes <= 60
+    // the next calendar event within the hour (Settings › Calendar): it shares the reminder's spot, the sooner one shows
+    readonly property bool hasEvent: Ui.calIsland && Agenda.upMinutes > 0 && Agenda.upMinutes <= 60
+    readonly property bool eventFirst: hasEvent && (!hasReminder || Agenda.upMinutes < Atlas.nextMinutes)
+    readonly property bool hasSlot: hasReminder || hasEvent
     readonly property var sizes: ({
-        idle: [(hasReminder ? 250 : 190) + (Shelf.items.length ? 46 : 0), 34], hover: [(hasReminder ? 300 : 250) + (Shelf.items.length ? 46 : 0), 38],
+        idle: [(hasSlot ? 250 : 190) + (Shelf.items.length ? 46 : 0), 34], hover: [(hasSlot ? 300 : 250) + (Shelf.items.length ? 46 : 0), 38],
         shelf: [Shelf.items.length ? Math.min(660, Math.max(480, Shelf.items.length * 92 + 44)) : 480, Shelf.items.length ? 168 : 128],
         info: [Math.max(280, Math.min(480, doneTm.advanceWidth + 140)), 40],
         snap: [400, 96], phone: [640, 344], pnote: [460, replyNote && st === "pnote" ? 128 : 90],
@@ -170,6 +174,14 @@ Rectangle {
     // updates waiting (once a day): click opens them in the Store
     Connections { target: Updates; function onRemind(n) {
         root.showFlash("info", "system_update", n === 1 ? "1 update" : n + " updates", "Store", -1, 6000, () => Quickshell.execDetached(["qs", "-c", "daimler", "ipc", "call", "store", "page", "updates"])); } }
+    Connections { target: Agenda   // calendar events: 10 minutes before, and at the start
+        function onSoon(e, m) { if (!Ui.dnd || Ui.allowedNow("Calendar"))
+            root.showFlash("info", "event", e.title, "In " + m + " min" + (e.join ? " · click to join" : e.where ? " · " + e.where : ""), -1, 15000, e.join ? () => Agenda.join(e) : null); }
+        function onStarting(e) { if (!Ui.dnd || Ui.allowedNow("Calendar"))
+            root.showFlash("info", "event_available", e.title, "Now" + (e.join ? " · click to join" : e.where ? " · " + e.where : ""), -1, 20000, e.join ? () => Agenda.join(e) : null); }
+    }
+    Connections { target: Updates; function onNewVersion(v) {
+        root.showFlash("info", "new_releases", "Daimler " + v + " is available", "Click to see what's new", -1, 9000, () => Ui.openSettings("about")); } }
     Connections { target: GameMode; function onSwitched(on, name) {
         root.showFlash("info", "sports_esports", on ? "Game mode" : "Game mode off", on ? "Performance · quiet" : "Back to normal", -1, 2600, () => Ui.openSettings("power")); } }
     // something wrong with the laptop (Health): once on the island, and kept in the notifications
@@ -340,7 +352,7 @@ Rectangle {
                 required property int index
                 width: 3; height: 14; radius: 1.5
                 anchors.bottom: parent.bottom
-                color: Theme.accent
+                color: Theme.islandAccent
                 transformOrigin: Item.Bottom
                 scale: 0.3
                 // Animators run on the render thread: the bars move every frame without waking
@@ -367,17 +379,17 @@ Rectangle {
         Timer { running: true; repeat: true; interval: 5000; triggeredOnStart: true; onTriggered: clock.text = Qt.formatTime(new Date(), Ui.timeFmt) }
         Row {
             visible: Shelf.items.length > 0
-            anchors.right: parent.right; anchors.rightMargin: root.hasReminder ? 62 : 14; anchors.verticalCenter: parent.verticalCenter
+            anchors.right: parent.right; anchors.rightMargin: root.hasSlot ? 62 : 14; anchors.verticalCenter: parent.verticalCenter
             spacing: 4
             DSym { icon: "inventory_2"; size: 15; color: Qt.rgba(1, 1, 1, 0.66); anchors.verticalCenter: parent.verticalCenter }
             DTxt { text: Shelf.items.length; font.pixelSize: 12; color: Qt.rgba(1, 1, 1, 0.66); anchors.verticalCenter: parent.verticalCenter }
         }
         Row {
-            visible: root.hasReminder
+            visible: root.hasSlot
             anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
             spacing: 4
-            DSym { icon: "alarm"; size: 15; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
-            DTxt { text: Atlas.nextMinutes + "m"; font.pixelSize: 12; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+            DSym { icon: root.eventFirst ? "event" : "alarm"; size: 15; color: Theme.islandAccent; anchors.verticalCenter: parent.verticalCenter }
+            DTxt { text: (root.eventFirst ? Agenda.upMinutes : Atlas.nextMinutes) + "m"; font.pixelSize: 12; color: Theme.islandAccent; anchors.verticalCenter: parent.verticalCenter }
         }
     }
 
@@ -399,9 +411,9 @@ Rectangle {
             spacing: 2
             Row {
                 spacing: 5
-                DSym { visible: Atlas.mode === "doing"; icon: "bolt"; size: 13; fill: true; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+                DSym { visible: Atlas.mode === "doing"; icon: "bolt"; size: 13; fill: true; color: Theme.islandAccent; anchors.verticalCenter: parent.verticalCenter }
                 DTxt { text: Atlas.mode === "heard" ? "You" : Atlas.mode === "doing" ? "Atlas is on it" : "Atlas"
-                      font.pixelSize: 11; font.weight: Font.DemiBold; color: Theme.accent }
+                      font.pixelSize: 11; font.weight: Font.DemiBold; color: Theme.islandAccent }
             }
             Text {
                 width: parent.width
@@ -527,7 +539,7 @@ Rectangle {
                 Rectangle {
                     Spring { id: bar; target: root.osdValue; k: 300; c: 26; precision: 0.001 }
                     Connections { target: root; function onOsdFreshChanged() { if (root.osdFresh) bar.snap(); } }
-                    width: parent.width * bar.value; height: parent.height; radius: 3; color: Theme.accent }
+                    width: parent.width * bar.value; height: parent.height; radius: 3; color: Theme.islandAccent }
             }
             DTxt { width: 36; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; text: root.osdPct; font.pixelSize: 13; color: Qt.rgba(1, 1, 1, 0.66) }
         }
@@ -552,7 +564,7 @@ Rectangle {
             anchors.right: parent.right; anchors.rightMargin: 14
             anchors.verticalCenter: parent.verticalCenter
             spacing: 8
-            DTxt { text: root.flashSub; font.pixelSize: 13; color: root.st === "layout" || (root.st === "info" && root.flashAct) ? Theme.accent : Qt.rgba(1, 1, 1, 0.66); font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+            DTxt { text: root.flashSub; font.pixelSize: 13; color: root.st === "layout" || (root.st === "info" && root.flashAct) ? Theme.islandAccent : Qt.rgba(1, 1, 1, 0.66); font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
             Rectangle {   // a battery that fills to its level
                 visible: root.flashLevel >= 0
                 width: 26; height: 13; radius: 4
@@ -663,7 +675,7 @@ Rectangle {
             anchors.left: parent.left; anchors.right: send.left; anchors.leftMargin: 14; anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
             color: "#ffffff"; font.family: Theme.font; font.pixelSize: 13; clip: true
-            selectionColor: Theme.accent
+            selectionColor: Theme.islandAccent
             Text { visible: !rin.text; text: "Reply to " + (rb.target?.title || rb.target?.app || "") + "…"; color: Qt.rgba(1, 1, 1, 0.45)
                    font: rin.font; elide: Text.ElideRight; width: rin.width }
             Keys.onReturnPressed: rb.go()
@@ -680,7 +692,7 @@ Rectangle {
         Rectangle {
             id: send
             anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter
-            width: 26; height: 26; radius: 13; color: rin.text.trim() ? Theme.accent : Qt.rgba(1, 1, 1, 0.12)
+            width: 26; height: 26; radius: 13; color: rin.text.trim() ? Theme.islandAccent : Qt.rgba(1, 1, 1, 0.12)
             DSym { anchors.centerIn: parent; icon: "arrow_upward"; size: 16 }
             MouseArea { anchors.fill: parent; onClicked: rb.go() }
         }
@@ -726,7 +738,7 @@ Rectangle {
                     Pill { required property var modelData; label: modelData.text; icon: "touch_app"
                            onClicked: { try { modelData.invoke(); } catch (e) {} root.flash = ""; } }
                 }
-                Pill { visible: !!root.pnote?.reply && !root.replyNote; icon: "reply"; label: "Reply"; tint: Theme.accent
+                Pill { visible: !!root.pnote?.reply && !root.replyNote; icon: "reply"; label: "Reply"; tint: Theme.islandAccent
                        onClicked: root.replyNote = root.pnote }
                 Pill { visible: !root.pnote?.ev; icon: "inventory_2"; onClicked: { Phone.keep(root.pnote); root.flash = ""; } }
             }
@@ -756,7 +768,7 @@ Rectangle {
                 Pill { icon: "content_paste_go"; label: "Clipboard"; onClicked: { Phone.sendClipboard(); root.showFlash("info", "content_paste_go", "Clipboard sent", Phone.name, -1, 1500); } }
             }
             // screenshots
-            DTxt { id: shLbl; y: 36; text: root.dropHover ? "Let go to send it to " + Phone.name : "Screenshots"; font.pixelSize: 12; font.weight: Font.DemiBold; color: root.dropHover ? Theme.accent : Qt.rgba(1, 1, 1, 0.7) }
+            DTxt { id: shLbl; y: 36; text: root.dropHover ? "Let go to send it to " + Phone.name : "Screenshots"; font.pixelSize: 12; font.weight: Font.DemiBold; color: root.dropHover ? Theme.islandAccent : Qt.rgba(1, 1, 1, 0.7) }
 
             ListView {
                 id: shotList
@@ -772,7 +784,7 @@ Rectangle {
                     width: 58; height: 82
                     ClippingRectangle {
                         anchors.fill: parent; radius: 10; color: Qt.rgba(1, 1, 1, 0.08)
-                        border.width: stm.containsMouse ? 2 : 0; border.color: Theme.accent
+                        border.width: stm.containsMouse ? 2 : 0; border.color: Theme.islandAccent
                         Image { anchors.fill: parent; source: "file://" + st1.modelData.path; sourceSize: Qt.size(116, 164); fillMode: Image.PreserveAspectCrop; asynchronous: true }
                     }
                     Drag.dragType: Drag.Automatic
@@ -844,7 +856,7 @@ Rectangle {
         }
         Rectangle {   // dropping: a glowing edge
             anchors.fill: parent; radius: root.radius; color: "transparent"
-            border.width: 2; border.color: Theme.accent; visible: root.dropHover
+            border.width: 2; border.color: Theme.islandAccent; visible: root.dropHover
         }
     }
 
@@ -898,7 +910,7 @@ Rectangle {
                     Rectangle {   // keep it on the shelf
                         visible: ctm.containsMouse || ckm.containsMouse
                         anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 4
-                        width: 22; height: 22; radius: 11; color: ckm.containsMouse ? Theme.accent : Qt.rgba(0.2, 0.2, 0.22, 0.95)
+                        width: 22; height: 22; radius: 11; color: ckm.containsMouse ? Theme.islandAccent : Qt.rgba(0.2, 0.2, 0.22, 0.95)
                         DSym { anchors.centerIn: parent; icon: "inventory_2"; size: 13 }
                         MouseArea { id: ckm; anchors.fill: parent; hoverEnabled: true
                                     onClicked: { Shelf.keepClip(ct.modelData); root.showFlash("info", "inventory_2", "Kept on the shelf", "", -1, 1200); } }
@@ -924,6 +936,9 @@ Rectangle {
             MRow { icon: mornCol.w.icon ?? "partly_cloudy_day"; tint: "#ffd60a"
                    text: mornCol.w.temp !== undefined ? mornCol.w.temp + "°, " + (mornCol.w.desc ?? "").toLowerCase() + (mornCol.w.feels !== mornCol.w.temp ? " · feels " + mornCol.w.feels + "°" : "") : "" }
             MRow { icon: "alarm"; tint: "#ff9f0a"; text: Atlas.nextMinutes > 0 ? "A reminder in " + (Atlas.nextMinutes >= 60 ? Math.round(Atlas.nextMinutes / 60) + " h" : Atlas.nextMinutes + " min") : "" }
+            MRow { icon: "event"; tint: "#0a84ff"
+                   readonly property var evs: Ui.calIsland ? Agenda.today.filter(e => !e.allDay && e.end > Date.now()) : []
+                   text: !evs.length ? "" : (evs.length === 1 ? "1 event today: " : evs.length + " events today, first: ") + evs[0].title + " at " + Qt.formatTime(new Date(evs[0].start), Ui.timeFmt) }
             Repeater {
                 model: mornCol.games
                 MRow { required property var modelData; icon: Follow.icon(modelData.t.sport); tint: "#30d158"
@@ -1057,7 +1072,7 @@ Rectangle {
                     Rectangle {   // send it to your phone (KDE Connect)
                         visible: Phone.near && !!tile.modelData.path && (tm2.containsMouse || pm3.containsMouse || xm.containsMouse)
                         anchors.left: parent.left; anchors.top: parent.top; anchors.margins: 3
-                        width: 20; height: 20; radius: 10; color: pm3.containsMouse ? Theme.accent : Qt.rgba(0.2, 0.2, 0.22, 0.95)
+                        width: 20; height: 20; radius: 10; color: pm3.containsMouse ? Theme.islandAccent : Qt.rgba(0.2, 0.2, 0.22, 0.95)
                         DSym { anchors.centerIn: parent; icon: "send_to_mobile"; size: 13 }
                         MouseArea { id: pm3; anchors.fill: parent; hoverEnabled: true
                                     onClicked: { Phone.share(tile.modelData.path); root.showFlash("info", "send_to_mobile", "Sent to " + (Phone.info.name ?? "phone"), tile.modelData.name, -1, 1800); } }
@@ -1074,7 +1089,7 @@ Rectangle {
         }
         Rectangle {   // dropping: a glowing edge
             anchors.fill: parent; radius: root.radius; color: "transparent"
-            border.width: 2; border.color: Theme.accent; visible: root.dropHover
+            border.width: 2; border.color: Theme.islandAccent; visible: root.dropHover
         }
     }
 
@@ -1143,7 +1158,7 @@ Rectangle {
                 Column {
                     anchors.left: pArt.right; anchors.leftMargin: 10; anchors.right: pMedBtns.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
                     DTxt { width: parent.width; text: Media.title; font.pixelSize: 13; font.weight: Font.DemiBold }
-                    DTxt { width: parent.width; text: Lyrics.current || Media.artist; font.pixelSize: 12; color: Lyrics.current ? Theme.accent : Qt.rgba(1, 1, 1, 0.62) }
+                    DTxt { width: parent.width; text: Lyrics.current || Media.artist; font.pixelSize: 12; color: Lyrics.current ? Theme.islandAccent : Qt.rgba(1, 1, 1, 0.62) }
                 }
                 Row { id: pMedBtns; anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; spacing: 4
                     LiveBtn { icon: "skip_previous"; onClicked: Media.prev() }
@@ -1167,11 +1182,11 @@ Rectangle {
             Rectangle {   // a download, an install, a live score…
                 visible: !!Activities.top
                 width: parent.width; height: 40; radius: 14; color: Qt.rgba(1, 1, 1, 0.07)
-                DSym { id: pActI; x: 12; anchors.verticalCenter: parent.verticalCenter; icon: Activities.top?.icon || "downloading"; size: 19; color: Activities.top?.kind === "score" ? "#30d158" : Theme.accent }
+                DSym { id: pActI; x: 12; anchors.verticalCenter: parent.verticalCenter; icon: Activities.top?.icon || "downloading"; size: 19; color: Activities.top?.kind === "score" ? "#30d158" : Theme.islandAccent }
                 DTxt { anchors.left: pActI.right; anchors.leftMargin: 10; anchors.right: pActR.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
                        font.pixelSize: 13; text: (Activities.top?.title ?? "") + (Activities.items.length > 1 ? "  +" + (Activities.items.length - 1) : "") }
                 Row { id: pActR; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 6
-                    DTxt { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 12; color: Theme.accent; font.weight: Font.DemiBold
+                    DTxt { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 12; color: Theme.islandAccent; font.weight: Font.DemiBold
                            text: (Activities.top?.progress ?? -1) >= 0 ? Math.round(Activities.top.progress * 100) + "%" : (Activities.top?.sub ?? "") }
                     LiveBtn { visible: Activities.top?.kind === "phonecam"; icon: "stop"; onClicked: { if (Activities.top.id === "phonecam") Phone.camOff(); else Phone.micOff(); } } }
             }
@@ -1189,7 +1204,17 @@ Rectangle {
                        readonly property var d: peekL.bat
                        text: Math.round(Sys.battery * 100) + "%" + (Sys.charging ? ((d?.timeToFull ?? 0) > 60 ? " · full in " + peekL.dur(d.timeToFull) : " · charging")
                                                                    : (d?.timeToEmpty ?? 0) > 60 ? " · " + peekL.dur(d.timeToEmpty) + " left" : "") }
-                DTxt { visible: root.hasReminder; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13; color: Theme.accent; text: (Sys.hasBattery ? "   " : "") + "⏰ in " + Atlas.nextMinutes + " min" }
+                DTxt { visible: root.hasReminder; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13; color: Theme.islandAccent; text: (Sys.hasBattery ? "   " : "") + "⏰ in " + Atlas.nextMinutes + " min" }
+            }
+            Row {   // the next calendar event (today or tomorrow)
+                visible: Ui.calIsland && !!Agenda.next && Agenda.next.start - Agenda.now < 36 * 3600000
+                spacing: 8
+                DSym { icon: "event"; size: 17; color: Agenda.minutes === 0 ? "#30d158" : "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+                DTxt { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13; width: Math.min(implicitWidth, peekCol.width - 120); elide: Text.ElideRight
+                       text: !Agenda.next ? "" : Agenda.next.title + " · " + (Agenda.minutes === 0 ? "now" : Agenda.minutes <= 60 ? "in " + Agenda.minutes + " min" : Agenda.when(Agenda.next)) }
+                Rectangle { visible: !!Agenda.next?.join; width: joinT.implicitWidth + 20; height: 24; radius: 12; color: jm.containsMouse ? "#3ddc6a" : "#30d158"; anchors.verticalCenter: parent.verticalCenter
+                    DTxt { id: joinT; anchors.centerIn: parent; text: "Join"; font.pixelSize: 12; font.weight: Font.DemiBold; color: "#06240f" }
+                    MouseArea { id: jm; anchors.fill: parent; hoverEnabled: true; onClicked: Agenda.join(Agenda.next) } }
             }
             Row {   // your phone
                 visible: Phone.paired
@@ -1260,7 +1285,7 @@ Rectangle {
         id: tr
         property real size: 18
         property real line: 2.5
-        property color tint: Theme.accent
+        property color tint: Theme.islandAccent
         property real value: -1          // 0..1 filled; -1 = follow the countdown
         width: size; height: size
         preferredRendererType: Shape.CurveRenderer
@@ -1373,9 +1398,9 @@ Rectangle {
         shown: root.st === "tip"
         Rectangle {
             id: tipIcon
-            width: 32; height: 32; radius: 16; color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.25)
+            width: 32; height: 32; radius: 16; color: Qt.rgba(Theme.islandAccent.r, Theme.islandAccent.g, Theme.islandAccent.b, 0.25)
             anchors.left: parent.left; anchors.leftMargin: 9; anchors.verticalCenter: parent.verticalCenter
-            DSym { anchors.centerIn: parent; icon: Suggest.current?.icon ?? "lightbulb"; size: 19; fill: true; color: Theme.accent }
+            DSym { anchors.centerIn: parent; icon: Suggest.current?.icon ?? "lightbulb"; size: 19; fill: true; color: Theme.islandAccent }
         }
         Column {
             anchors.left: tipIcon.right; anchors.leftMargin: 11; anchors.right: tipGo.left; anchors.rightMargin: 10
@@ -1387,7 +1412,7 @@ Rectangle {
             id: tipGo
             width: tipGoT.implicitWidth + 26; height: 30; radius: 15
             anchors.right: tipX.left; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
-            color: tgm.pressed ? Qt.darker(Theme.accent, 1.2) : Theme.accent
+            color: tgm.pressed ? Qt.darker(Theme.islandAccent, 1.2) : Theme.islandAccent
             Spring { id: tgs; target: tgm.pressed ? 0.92 : 1; k: 300; c: 26; precision: 0.001 }
             scale: tgs.value
             Txt { id: tipGoT; anchors.centerIn: parent; text: Suggest.current?.action ?? ""; font.pixelSize: 13; font.weight: Font.DemiBold; color: Theme.onAccent }
@@ -1408,7 +1433,7 @@ Rectangle {
         TimerRing {
             id: aring
             visible: (Activities.top?.progress ?? -1) >= 0
-            size: 18; tint: Theme.accent; value: Activities.top?.progress ?? 0
+            size: 18; tint: Theme.islandAccent; value: Activities.top?.progress ?? 0
             anchors.left: parent.left; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter
         }
         DSym { visible: Activities.top?.kind === "score"; icon: Activities.top?.icon ?? "sports_score"; size: 18; fill: true; color: "#30d158"
@@ -1417,7 +1442,7 @@ Rectangle {
             visible: !aring.visible && Activities.top?.kind !== "score"
             width: 18; height: 18
             anchors.left: parent.left; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter
-            TimerRing { anchors.fill: parent; size: 18; tint: Theme.accent; value: 0.72
+            TimerRing { anchors.fill: parent; size: 18; tint: Theme.islandAccent; value: 0.72
                 RotationAnimator on rotation { running: root.st === "act" && !aring.visible && !Ui.still; loops: Animation.Infinite; from: 0; to: 360; duration: 1100 } }
         }
         DTxt {
@@ -1430,7 +1455,7 @@ Rectangle {
             anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
             spacing: 6
             DTxt { text: (Activities.top?.progress ?? -1) >= 0 ? Math.round(Activities.top.progress * 100) + "%" : (Activities.top?.sub ?? "")
-                   font.pixelSize: 12; color: Theme.accent; font.weight: Font.DemiBold; font.features: { "tnum": 1 }
+                   font.pixelSize: 12; color: Theme.islandAccent; font.weight: Font.DemiBold; font.features: { "tnum": 1 }
                    anchors.verticalCenter: parent.verticalCenter }
             Rectangle {   // more than one thing going on
                 visible: Activities.items.length > 1

@@ -40,6 +40,7 @@ Scope {
                 { id: "phone", label: "Phone", icon: "smartphone", group: "Connections" },
                 { id: "look", label: "Appearance", icon: "palette", group: "Desktop" },
                 { id: "notifications", label: "Notifications", icon: "notifications", group: "Desktop" },
+                { id: "calendar", label: "Calendar", icon: "calendar_month", group: "Desktop" },
                 { id: "mouse", label: "Mouse & touchpad", icon: "mouse", group: "Desktop" },
                 { id: "access", label: "Accessibility", icon: "accessibility_new", group: "Desktop" },
                 { id: "desktop", label: "Desktop & dock", icon: "dock_to_bottom", group: "Desktop" },
@@ -66,6 +67,7 @@ Scope {
                 phone: "phone samsung android kde connect mirror screen sms messages camera files share pair iphone ios apple bluetooth notifications",
                 look: "appearance dark light mode wallpaper background colour color theme pointer cursor dock hide icons",
                 notifications: "notifications do not disturb dnd quiet pop-ups alerts apps",
+                calendar: "calendar google outlook icloud events meetings ics ical webcal reminders schedule agenda join zoom meet teams",
                 mouse: "mouse touchpad trackpad pointer speed acceleration scroll natural tap click left-handed",
                 access: "accessibility zoom magnifier text size font bigger pointer cursor colour filter color blind grey invert motion animations",
                 desktop: "desktop dock bar island widgets workspaces",
@@ -182,10 +184,11 @@ Scope {
                 id: bt
                 property string text: ""
                 property bool danger: false
+                property bool primary: false   // the main thing to do here
                 signal clicked()
                 width: btTxt.implicitWidth + 28; height: 32; radius: 16
-                color: bm2.pressed ? Theme.ink(0.26) : bm2.containsMouse ? Theme.tileHover : Theme.tile
-                Txt { id: btTxt; anchors.centerIn: parent; text: bt.text; font.pixelSize: 13; font.weight: Font.DemiBold; color: bt.danger ? "#ff453a" : Theme.text }
+                color: bt.primary ? (bm2.pressed ? Qt.darker(Theme.fill, 1.15) : Theme.fill) : bm2.pressed ? Theme.ink(0.26) : bm2.containsMouse ? Theme.tileHover : Theme.tile
+                Txt { id: btTxt; anchors.centerIn: parent; text: bt.text; font.pixelSize: 13; font.weight: Font.DemiBold; color: bt.primary ? Theme.inverse : bt.danger ? "#ff453a" : Theme.text }
                 MouseArea { id: bm2; anchors.fill: parent; hoverEnabled: true; onClicked: bt.clicked() }
             }
             function gb(n) { return n >= 1e12 ? (n / 1e12).toFixed(1) + " TB" : n >= 1e9 ? (n / 1e9).toFixed(1) + " GB" : Math.round(n / 1e6) + " MB"; }
@@ -275,6 +278,8 @@ Scope {
                                             timeP.running = true; secP.running = true; prnP.running = true; } }
             function sys2(args) { sysP.command = args; sysP.running = true; }
             function loadPage(pg) {
+                if (pg === "calendar") Agenda.refresh(false);
+                if (pg === "about") Updates.checkDaimler(false);
                 if (pg === "mouse" || pg === "access" || pg === "keyboard") hyP.running = true;
                 if (pg === "time") timeP.running = true;
                 if (pg === "privacy") secP.running = true;
@@ -734,6 +739,51 @@ Scope {
                                       text: keySetP.running ? "Saving…" : "Save"; enabled: keyIn.text.length > 0
                                       function save() { if (!keyIn.text || keySetP.running) return; win.keyPending = keyIn.text; keyIn.text = ""; keySetP.running = true; }
                                       onClicked: save() }
+                            }
+                        }
+                        // ------------------------------------------------ calendar
+                        Group {
+                            visible: scope.page === "calendar"; title: "Your calendars"
+                            Row2 { visible: !Agenda.cals.length; icon: "calendar_month"; title: "No calendar yet"
+                                   sub: "Add one below: the island tells you 10 minutes before an event, and video calls get a Join" }
+                            Repeater {
+                                model: Agenda.cals
+                                Row2 { required property var modelData; icon: "calendar_month"; title: modelData.name
+                                       sub: modelData.error ? modelData.error
+                                            : Agenda.events.filter(e => e.cal === modelData.name).length + " events in the next week"
+                                              + (modelData.checked ? " · updated " + Qt.formatTime(new Date(modelData.checked), Ui.timeFmt) : "")
+                                       Btn { text: "Remove"; danger: true; onClicked: Agenda.remove(modelData.id) } }
+                            }
+                            Item {
+                                width: parent.width; height: 48
+                                Rectangle {
+                                    x: 12; width: parent.width - 24 - calAdd.width - 8; height: 36; anchors.verticalCenter: parent.verticalCenter; radius: 12
+                                    color: Theme.tile; border.width: calIn.activeFocus ? 1.5 : 0; border.color: Theme.accent
+                                    TextInput { id: calIn; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter
+                                                color: Theme.text; font.family: Theme.font; font.pixelSize: 13; clip: true
+                                                echoMode: activeFocus ? TextInput.Normal : TextInput.Password; passwordCharacter: "•"   // it's private: hidden when you look away
+                                                Keys.onReturnPressed: calAdd.add()
+                                                Txt { visible: !calIn.text; text: "Paste the calendar's iCal address (https://… or webcal://…)"; color: Theme.sub; font.pixelSize: 13
+                                                      anchors.verticalCenter: parent.verticalCenter } }
+                                }
+                                Btn { id: calAdd; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
+                                      text: Agenda.busy ? "Adding…" : "Add"; primary: calIn.text.length > 0
+                                      function add() { if (!calIn.text || Agenda.busy) return; Agenda.add(calIn.text); calIn.text = ""; }
+                                      onClicked: add() }
+                            }
+                            Txt { visible: !!Agenda.error; x: 46; width: parent.width - 62; wrapMode: Text.WordWrap; font.pixelSize: 12; color: "#ff453a"; text: Agenda.error }
+                            Row2 { icon: "notifications_active"; title: "Events on the island"; sub: "10 minutes before, and when it starts. Focus mode keeps them quiet"
+                                   Toggle { on: Ui.calIsland; onToggled: Ui.calIsland = !Ui.calIsland } }
+                        }
+                        Group {
+                            visible: scope.page === "calendar"; title: "Where to find the address"
+                            Txt {
+                                x: 16; width: parent.width - 32; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.sub; lineHeight: 1.35; textFormat: Text.StyledText
+                                text: "<b>Google Calendar</b>: on calendar.google.com, Settings › your calendar (left) › Integrate calendar › <i>Secret address in iCal format</i>.<br>"
+                                    + "<b>Outlook</b>: on outlook.com, Settings › Calendar › Shared calendars › Publish a calendar (Can view all details) › the ICS link.<br>"
+                                    + "<b>iCloud</b>: in the Calendar app, share the calendar as a Public Calendar and copy its link.<br><br>"
+                                    + "The address is like a key to your calendar: Daimler keeps it where only you can read it, and only ever sends it to your calendar's own server. "
+                                    + "Events are read every 10 minutes and stay on this computer."
                             }
                         }
                         Group {
@@ -1262,6 +1312,21 @@ Scope {
                             Row2 { icon: "memory"; title: win.about.cpu ?? ""; sub: (win.about.gpus ?? []).join(" · ") }
                             Row2 { icon: "memory_alt"; title: win.gb(win.about.memory ?? 0) + " memory"; sub: "Storage: " + win.gb(win.about.disk?.[1] ?? 0) + " (" + win.gb((win.about.disk?.[1] ?? 0) - (win.about.disk?.[0] ?? 0)) + " free)" }
                             Row2 { icon: "auto_awesome"; title: "Daimler desktop"; sub: "Version " + (win.about.daimler ?? "") + " · up " + Math.floor((win.about.uptime ?? 0) / 3600) + " h " + Math.floor((win.about.uptime ?? 0) % 3600 / 60) + " min" }
+                        }
+                        Group {
+                            visible: scope.page === "about"; title: "Updates"
+                            Row2 { icon: Updates.daimler.newer ? "new_releases" : "verified"
+                                   title: Updates.daimler.newer ? "Daimler " + Updates.daimler.latest + " is available" : Updates.daimler.latest ? "You have the newest version" : "Daimler updates"
+                                   sub: Updates.updating || (Updates.daimler.newer ? "Update whenever you like: your settings stay, and if it doesn't start, this version comes back"
+                                        : Updates.daimler.checked ? "Checked " + Qt.formatDateTime(new Date(Updates.daimler.checked), "ddd d MMM, " + Ui.timeFmt) : "Not checked yet")
+                                   Btn { visible: !!Updates.daimler.newer; text: "What's new"; onClicked: Qt.openUrlExternally(Updates.daimler.url) }
+                                   Btn { visible: !!Updates.daimler.newer; text: Updates.daimlerBusy ? "Updating…" : "Update"; primary: true; onClicked: Updates.updateDaimler() }
+                                   Btn { visible: !Updates.daimler.newer && !Updates.daimlerBusy; text: "Check now"; onClicked: Updates.checkDaimler(true) } }
+                            Txt { visible: !!Updates.daimler.newer && !!Updates.daimler.notes; x: 46; width: parent.width - 62; wrapMode: Text.WordWrap
+                                  font.pixelSize: 12; color: Theme.sub; lineHeight: 1.25; maximumLineCount: 8; elide: Text.ElideRight
+                                  text: (Updates.daimler.notes ?? "").replace(/[`*#]/g, "") }
+                            Row2 { icon: "notifications"; title: "Tell me about new versions"; sub: "Once a day Daimler asks GitHub for the newest version. It never updates by itself"
+                                   Toggle { on: Ui.updateCheck; onToggled: Ui.updateCheck = !Ui.updateCheck } }
                         }
                     }
                 }

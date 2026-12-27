@@ -45,6 +45,8 @@ Singleton {
     readonly property color tile: light ? Qt.rgba(1, 1, 1, 0.62) : Qt.rgba(1, 1, 1, 0.11)
     readonly property color tileHover: light ? Qt.rgba(1, 1, 1, 0.85) : Qt.rgba(1, 1, 1, 0.19)
     readonly property color island: "#000000"     // the island stays black in both, like a phone's
+    // the accent on the black island: in light mode the accent is dark, so a light shade of it there
+    readonly property color islandAccent: light ? Qt.hsla(accent.hslHue, Math.min(1, accent.hslSaturation + 0.1), 0.76, 1) : accent
 
     // DAIMLER_TEST=1: running inside the test desktop. Then nothing that would fight the real
     // desktop for system-wide jobs (notifications, password prompts) is started.

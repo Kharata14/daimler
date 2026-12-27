@@ -14,7 +14,8 @@ everything, so you never need a terminal or a config file to change something.
 
 - **The island** shows what's going on: music, timers, downloads, recordings, calls and notifications
   from your phone (Android through KDE Connect; iPhone notifications and calls over Bluetooth, see
-  Settings › Phone › iPhone), the weather, battery, keyboard language.
+  Settings › Phone › iPhone), your next calendar event (with Join for video calls), the weather,
+  battery, keyboard language.
 - **Control Center** (Super+N): Wi-Fi, Bluetooth, sound, brightness, Focus modes, notifications.
 - **App library** (tap Super): search apps, files, settings, quick answers and commands.
 - **Settings** (Super+I): appearance, wallpaper colours, mouse and touchpad, displays, keyboard,
@@ -42,6 +43,9 @@ and the GPU readout show up only when there is one). Screens need room for about
 1080p at up to 1.5× scale, or 4K at 2×.
 
 ## Update
+
+Daimler tells you when there's a new version (once, on the island) and never updates by itself.
+Update whenever you like: **Settings › About › Update**, or by hand:
 
 ```bash
 cd ~/daimler
@@ -79,6 +83,8 @@ you use them:
 | Search the web (app library) | DuckDuckGo, in your browser | what you typed |
 | Store | Arch's package mirrors, the AUR, Flathub | what you search for |
 | Install, updates | GitHub | downloading Daimler, its fonts and wallpapers |
+| New-version reminder (Settings › About, can be turned off) | GitHub | nothing: once a day it reads the public page of the latest release |
+| Calendar (Settings › Calendar) | your calendar's own server (Google, Outlook, iCloud…) | the calendar address you added, every 10 minutes; your events stay on this computer |
 | iPhone set-up (Settings › Phone › iPhone) | Codeberg, crates.io | downloading and building [ancs-client](https://codeberg.org/chf/ancs-client); the iPhone's notifications themselves only travel over Bluetooth |
 
 Copying text from the screen (Super+Shift+X) works offline. The optional Atlas add-on uses Google

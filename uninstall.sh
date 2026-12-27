@@ -85,12 +85,14 @@ for v in gtk-3.0 gtk-4.0; do
 done
 
 # your Daimler settings and caches
+away "$STATE/daimler"                     # which version was installed, which reminders were shown
 if ((PURGE)); then
   for f in "$STATE"/quickshell/daimler-*; do away "$f"; done
   away "$CACHE/daimler"
+  away "$CFG/daimler"                     # your calendars' addresses (Settings › Calendar)
   note "your Daimler settings were removed too"
 else
-  note "kept your Daimler settings ($STATE/quickshell/daimler-*): ./uninstall.sh --purge removes them"
+  note "kept your Daimler settings ($STATE/quickshell/daimler-*, calendars in $CFG/daimler): ./uninstall.sh --purge removes them"
 fi
 
 [[ -d "$OUT" ]] && note "everything taken away is in $OUT"
