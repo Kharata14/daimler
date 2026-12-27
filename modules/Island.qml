@@ -198,6 +198,8 @@ Rectangle {
     Connections { target: Closed
         function onReopened(name) { root.showFlash("info", "undo", "Opening " + name + " again", "", -1, 2500); }
         function onNothing(why) { root.showFlash("info", "undo", "Reopen", why, -1, 3000); } }
+    Connections { target: Wifi5
+        function onNeedsCountry(name) { root.showFlash("info", "wifi_channel", "5 GHz Wi-Fi may be hidden", "Set the Wi-Fi country to " + name + " · click", -1, 9000, () => Ui.openSettings("wifi")); } }
     Connections { target: Looks
         function onUsed(name) { if (name) root.showFlash("info", "palette", name, "Look put on", -1, 2500); }
         function onAdded(name) { root.showFlash("info", "palette", name, "Added to your looks · Settings › Style", -1, 3500, () => Ui.openSettings("style")); } }

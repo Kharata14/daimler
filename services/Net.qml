@@ -7,7 +7,7 @@ import Quickshell.Io
 // password for a new secured network), disconnect, forget. All through nmcli.
 Singleton {
     id: root
-    property var networks: []        // [{ ssid, signal, secure, active, known }], best first
+    property var networks: []        // [{ ssid, signal, secure, active, known, band: "2.4"|"5"|"6"|"2.4 & 5"… }], best first
     property bool scanning: false
     property string busy: ""         // the network being joined right now
     property string failed: ""       // the network the last join failed for
@@ -16,7 +16,7 @@ Singleton {
     function scan(fresh) {
         if (scanProc.running) return;
         root.scanning = true;
-        scanProc.command = ["sh", "-c", "nmcli -t -f NAME,TYPE con show; echo ---; nmcli -t -e yes -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list --rescan " + (fresh ? "yes" : "no")];
+        scanProc.command = ["sh", "-c", "nmcli -t -f NAME,TYPE con show; echo ---; nmcli -t -e yes -f IN-USE,SSID,SIGNAL,SECURITY,FREQ dev wifi list --rescan " + (fresh ? "yes" : "no")];
         scanProc.running = true;
     }
 
@@ -59,16 +59,19 @@ Singleton {
                     const i = line.lastIndexOf(":");
                     if (i > 0 && line.slice(i + 1) === "802-11-wireless") known.add(line.slice(0, i).replace(/\\:/g, ":"));
                 }
-                const best = {};
+                const best = {}, bands = {};
                 for (const line of (listPart || "").split("\n")) {
                     if (!line) continue;
-                    const [inUse, ssid, signal, security] = root.fields(line);
+                    const [inUse, ssid, signal, security, freq] = root.fields(line);
                     if (!ssid) continue;
+                    const mhz = parseInt(freq) || 0;      // which bands this network is on (one name can be on both)
+                    (bands[ssid] = bands[ssid] || new Set()).add(mhz >= 5925 ? "6" : mhz >= 5000 ? "5" : mhz > 0 ? "2.4" : "");
                     const n = { ssid: ssid, signal: parseInt(signal) || 0, secure: !!security && security !== "--",
                                 active: inUse === "*", known: known.has(ssid) };
                     const old = best[ssid];
                     if (!old || n.active || (!old.active && n.signal > old.signal)) best[ssid] = n;
                 }
+                for (const k in best) best[k].band = ["2.4", "5", "6"].filter(b => bands[k].has(b)).join(" & ");
                 root.networks = Object.values(best).sort((a, b) =>
                     (b.active - a.active) || (b.known - a.known) || (b.signal - a.signal));
                 root.scanning = false;

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.9
+
+- **5 GHz Wi-Fi**: a laptop with no Wi-Fi country set (common on a fresh install) often doesn't see 5 GHz
+  networks at all. Daimler notices, says so once on the island, and fixes it in one click: it sets the
+  country your time zone is in, asking for your password (Settings › Wi-Fi). If the Wi-Fi card itself
+  only does 2.4 GHz, it says that instead
+- The Wi-Fi list shows which band each network is on (2.4 GHz, 5 GHz or both)
+- Fixed: the top bar showed no Wi-Fi icon while Wi-Fi was on but not connected
+
 ## 0.2.8
 
 - Fixed: updating from Settings › About could leave Hyprland saying "cannot open hyprland.lua" (the file

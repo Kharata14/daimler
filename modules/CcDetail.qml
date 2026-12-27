@@ -385,7 +385,7 @@ Item {
                             title: modelData.ssid
                             sub: Net.busy === modelData.ssid ? "Connecting…"
                                : Net.failed === modelData.ssid ? Net.error
-                               : modelData.active ? "Connected" : modelData.known ? "Saved" : ""
+                               : [modelData.active ? "Connected" : modelData.known ? "Saved" : "", modelData.band ? modelData.band + " GHz" : ""].filter(x => x).join(" · ")
                             onClicked: {
                                 if (modelData.active || Net.busy) return;
                                 if (Net.needsPassword(modelData)) { pass.asking = modelData.ssid; pass.text = ""; pass.forceActiveFocus(); }
@@ -423,6 +423,37 @@ Item {
                                    onClicked: if (pass.text.length >= 8) { Net.join(netItem.modelData.ssid, pass.text); pass.asking = ""; pass.text = ""; } }
                         }
                     }
+                }
+
+                // 5 GHz networks: why they're missing, and the fix (scripts/wifi5.py)
+                Entry {
+                    visible: root.page === "wifi" && Sys.wifi && Wifi5.info.state === "no-country"
+                    Layout.topMargin: 6
+                    icon: "wifi_channel"; hot: true
+                    title: Wifi5.fixing ? "Setting the Wi-Fi country…" : "5 GHz networks may be hidden"
+                    sub: Wifi5.msg || ("No Wi-Fi country is set, so this Wi-Fi card leaves 5 GHz out."
+                         + (Wifi5.info.suggest ? " Set it to " + Wifi5.info.suggestName + "? (asks for your password)" : " Set one in Settings › Wi-Fi"))
+                    onClicked: if (Wifi5.info.suggest) Wifi5.fix(Wifi5.info.suggest)
+                    Pill { visible: !!Wifi5.info.suggest && !Wifi5.fixing; text: "Fix"; onClicked: Wifi5.fix(Wifi5.info.suggest) }
+                }
+                Entry {
+                    visible: root.page === "wifi" && Sys.wifi && Wifi5.info.state === "card-24"
+                    Layout.topMargin: 6
+                    icon: "wifi"
+                    title: "This Wi-Fi card only does 2.4 GHz"
+                    sub: (Wifi5.info.card ? Wifi5.info.card + ": " : "") + "5 GHz networks need a different card or a small USB Wi-Fi adapter"
+                }
+                // the country itself, to check or change (Settings only)
+                Entry {
+                    visible: root.embedded && root.page === "wifi" && Sys.wifi && Wifi5.info.state === "ok" && !!Wifi5.info.country && !Wifi5.info.selfManaged
+                    Layout.topMargin: 6
+                    icon: "public"
+                    title: "Wi-Fi country: " + (Wifi5.info.countryName || Wifi5.info.country)
+                    sub: Wifi5.msg || (Wifi5.info.suggest && Wifi5.info.suggest !== Wifi5.info.country
+                         ? "Your time zone says " + Wifi5.info.suggestName + ": the channels you may use depend on it"
+                         : "Which 2.4 and 5 GHz channels this computer may use")
+                    Pill { visible: !!Wifi5.info.suggest && Wifi5.info.suggest !== Wifi5.info.country && !Wifi5.fixing
+                           text: "Use " + Wifi5.info.suggestName; onClicked: Wifi5.fix(Wifi5.info.suggest) }
                 }
 
                 // ---------------------------------------------------------- Bluetooth
@@ -554,7 +585,7 @@ Item {
     // scanning only while a page is open
     property alias passState: pass
     QtObject { id: pass; property string asking: ""; property string text: ""; function forceActiveFocus() {} }
-    onPageChanged: { pass.asking = ""; pass.text = ""; flick.contentY = 0; listWalls(); }
+    onPageChanged: { pass.asking = ""; pass.text = ""; flick.contentY = 0; listWalls(); if (page === "wifi") Wifi5.check(); }
     // the list nmcli already has right away, then a fresh scan, then every 12 s
     Timer {
         id: rescan
