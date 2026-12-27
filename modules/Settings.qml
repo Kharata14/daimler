@@ -376,8 +376,8 @@ Scope {
             Process { id: setP; onExited: { defP.running = true; autoP.running = true; } }
             function sys(args) { setP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/sysinfo.py", ...args]; setP.running = true; }
             Connections { target: scope; function onPageChanged() { if (scope.page === "storage") { if (!win.storage) storP.running = true; if (!junkP.running) junkP.running = true; win.junkArmed = ""; }
-                                                                    win.loadPage(scope.page); if (scope.page === "health") Health.refresh(); if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "privacy") Finger.refresh(); if (scope.page === "phone") Phone.camStatus(); if (scope.page === "style") Looks.refresh(); } }
-            Component.onCompleted: { win.loadPage(scope.page); if (scope.page === "storage") { storP.running = true; junkP.running = true; } if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; } if (scope.page === "health") Health.refresh(); if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "privacy") Finger.refresh(); }
+                                                                    win.loadPage(scope.page); if (scope.page === "health") Health.refresh(); if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); } if (scope.page === "phone") Phone.camStatus(); if (scope.page === "style") Looks.refresh(); } }
+            Component.onCompleted: { win.loadPage(scope.page); if (scope.page === "storage") { storP.running = true; junkP.running = true; } if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; } if (scope.page === "health") Health.refresh(); if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); } }
 
             // ---------------------------------------------------------- sidebar
             Rectangle {
@@ -1597,11 +1597,42 @@ Scope {
                                    Toggle { on: Finger.st.prompts; onToggled: if (!Finger.busy) Finger.prompts(!Finger.st.prompts) } }
                         }
                         Group {
+                            visible: scope.page === "privacy" && Perms.apps.length > 0; title: "App permissions"
+                            Row2 { icon: "info"; title: "Flatpak apps"; sub: "What each one may use. Switch something off and the app loses it the next time it starts" }
+                            Repeater {
+                                model: Perms.apps
+                                Item {
+                                    id: pa
+                                    required property var modelData
+                                    width: parent.width; height: 74
+                                    Image { id: pi; x: 12; y: 10; width: 26; height: 26; sourceSize: Qt.size(52, 52)
+                                            source: Quickshell.iconPath(pa.modelData.id, true) || Quickshell.iconPath("application-x-executable", true) }
+                                    Txt { x: 50; y: 13; width: parent.width - 150; elide: Text.ElideRight; text: pa.modelData.name; font.pixelSize: 14 }
+                                    Txt { visible: pa.modelData.changed; anchors.right: parent.right; anchors.rightMargin: 12; y: 13
+                                          text: "Reset"; color: Theme.accent; font.pixelSize: 12; font.weight: Font.DemiBold
+                                          MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: Perms.reset(pa.modelData.id) } }
+                                    Row {
+                                        x: 50; y: 38; spacing: 6
+                                        Repeater {
+                                            model: pa.modelData.asks
+                                            Chip { required property string modelData
+                                                   text: Perms.labels[modelData] ?? modelData; on: pa.modelData.on.includes(modelData)
+                                                   onClicked: Perms.set(pa.modelData.id, modelData, !on) }
+                                        }
+                                        Txt { visible: pa.modelData.asks.length === 0; text: "Asks for nothing special"; color: Theme.sub; font.pixelSize: 12 }
+                                    }
+                                }
+                            }
+                        }
+                        Group {
                             visible: scope.page === "privacy"; title: "When something is watching or listening"
                             Row2 { icon: "radio_button_checked"; title: "Dots in the top bar"; sub: "Green: camera · orange: microphone · blue: screen sharing. Click them to see which app"
                                    Toggle { on: Ui.opt("privacyDots"); onToggled: Ui.setOpt("privacyDots", !Ui.opt("privacyDots")) } }
                             Row2 { icon: "screen_share"; title: "Screen sharing too"; sub: "While an app sees your screen (a call, a recording)"
                                    Toggle { on: Ui.opt("privacyScreen"); onToggled: Ui.setOpt("privacyScreen", !Ui.opt("privacyScreen")) } }
+                            Row2 { icon: "mic_off"; title: "Microphone off while locked"
+                                   sub: "Muted while locked, back when you unlock. The lock screen also says if an app is using the camera"
+                                   Toggle { on: Ui.opt("lockMute"); onToggled: Ui.setOpt("lockMute", !Ui.opt("lockMute")) } }
                             Row2 { icon: "campaign"; title: "Tell me when an app starts"; sub: "A note on the island the moment an app turns one on"
                                    Toggle { on: Ui.opt("privacyAlert"); onToggled: Ui.setOpt("privacyAlert", !Ui.opt("privacyAlert")) } }
                         }

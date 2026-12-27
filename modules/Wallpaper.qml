@@ -1,6 +1,8 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import QtMultimedia
+import Quickshell.Services.UPower
 import qs
 import qs.services
 import qs.components
@@ -42,6 +44,28 @@ Variants {
             cache: false
             opacity: status === Image.Ready ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+        }
+        // Live wallpaper: the video plays over its still frame, only while you can see it: not
+        // behind windows, not on battery (unless allowed), not while locked or during a game.
+        readonly property bool covered: Hypr.clients.some(c => c.workspace?.id === Hypr.wsOn(w.modelData) && !c.hidden
+                                                         && (!c.floating || c.fullscreen))
+        readonly property bool livePlay: !!Theme.live && !covered && !Ui.locked && !GameMode.active && !Ui.cc
+                                       && (!UPower.onBattery || Ui.opt("liveOnBattery"))
+        Loader {
+            active: !!Theme.live
+            x: img.x; y: 0; width: img.width; height: img.height
+            sourceComponent: Video {
+                source: "file://" + Theme.live
+                loops: MediaPlayer.Infinite
+                muted: true
+                fillMode: VideoOutput.PreserveAspectCrop
+                opacity: playbackState !== MediaPlayer.StoppedState ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
+                readonly property bool want: w.livePlay
+                onWantChanged: want ? play() : pause()
+                Component.onCompleted: { if (want) play(); else { play(); pauseSoon.start(); } }
+                Timer { id: pauseSoon; interval: 250; onTriggered: if (!parent.want) parent.pause() }   // show its first frame, then wait
+            }
         }
         DesktopWidgets {
             anchors.fill: parent

@@ -287,12 +287,35 @@ Item {
                             color: Theme.ink(0.1)
                             Image { anchors.fill: parent; source: "file://" + wp.filePath; fillMode: Image.PreserveAspectCrop
                                     sourceSize.width: 200; asynchronous: true }
+                            // a live (video) wallpaper: its still frame, with a play badge
+                            Rectangle { visible: wp.filePath.indexOf("/daimler/live/") >= 0
+                                        anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 5
+                                        width: 20; height: 20; radius: 10; color: Qt.rgba(0, 0, 0, 0.55)
+                                        Sym { anchors.centerIn: parent; icon: "play_arrow"; size: 15; color: "#ffffff" } }
                             Rectangle { anchors.fill: parent; radius: Theme.r(12); color: "transparent"
                                         border.width: wp.cur ? 3 : wpm.containsMouse ? 2 : 0; border.color: wp.cur ? Theme.accent : Theme.ink(0.6) }
                             MouseArea { id: wpm; anchors.fill: parent; hoverEnabled: true
                                 onClicked: Quickshell.execDetached(["python3", "-I", Quickshell.shellDir + "/scripts/theme.py", "wallpaper", wp.filePath]) }
                         }
                     }
+                }
+                Entry {
+                    visible: root.page === "look"
+                    Layout.topMargin: 6
+                    icon: "add_photo_alternate"
+                    title: "Choose a picture or video…"
+                    sub: "A video becomes a live wallpaper. Or put them in Pictures › Wallpapers to see them here"
+                    onClicked: { pickP.running = false; pickP.running = true; }
+                    Process { id: pickP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/theme.py", "pick"]; onExited: root.listWalls() }
+                }
+                Entry {
+                    visible: root.page === "look" && !!Theme.live
+                    Layout.topMargin: 6
+                    icon: "battery_charging_full"
+                    title: "Play the live wallpaper on battery"
+                    sub: "It pauses behind windows anyway; on battery it also stops, unless this is on"
+                    onClicked: Ui.setOpt("liveOnBattery", !Ui.opt("liveOnBattery"))
+                    Switch { on: Ui.opt("liveOnBattery"); onToggled: Ui.setOpt("liveOnBattery", !Ui.opt("liveOnBattery")) }
                 }
                 Entry {
                     visible: root.page === "look"

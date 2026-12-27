@@ -59,6 +59,7 @@ Singleton {
     readonly property string home: Quickshell.env("HOME")
 
     property string wallpaper: ""
+    property string live: ""                      // a video wallpaper (wallpaper is then its still frame)
     // Appearance choices (scripts/theme.py keeps them with the wallpaper)
     property string accentFrom: "wallpaper"      // wallpaper | wallpaper:N | #rrggbb
     property string colorStyle: "auto"           // auto | soft | vivid | playful | muted | grey
@@ -84,7 +85,7 @@ Singleton {
         path: root.home + "/.local/state/quickshell/daimler-theme.json"     // the wallpaper you chose
         watchChanges: true
         onFileChanged: reload()
-        onLoaded: { try { const t = JSON.parse(text()); root.wallpaper = t.wallpaper || ""; root.accentFrom = t.accent || "wallpaper";
+        onLoaded: { try { const t = JSON.parse(text()); root.wallpaper = t.wallpaper || ""; root.live = t.live || ""; root.accentFrom = t.accent || "wallpaper";
                           root.colorStyle = t.style || "auto"; root.islandStyle = t.island || "black"; root.glassLevel = t.glass || "normal";
                           root.corners = t.corners || "round"; root.glow = !!t.glow; root.gaps = t.gaps || "normal"; root.border = t.border ?? 1;
                           root.dim = t.dim || "light"; root.fontChoice = t.font || ""; } catch (e) {} }

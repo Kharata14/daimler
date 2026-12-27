@@ -60,6 +60,9 @@ Scope {
     Connections { target: Ui; function onLockedChanged() {
         if (Ui.locked) { Ui.closeAll(); root.pw = ""; root.failed = false; root.leaving = false; }
         Quickshell.execDetached(Ui.locked ? ["touch", root.flag] : ["rm", "-f", root.flag]);
+        // microphones off while locked (Settings › Privacy & security); unlocking puts back the ones it muted
+        if (!Theme.test && (Ui.opt("lockMute") || !Ui.locked))
+            Quickshell.execDetached(["sh", Quickshell.shellDir + "/scripts/lockmute.sh", Ui.locked ? "mute" : "restore"]);
     } }
     // Remember "locked" across a crash: if the shell dies while locked, Hyprland keeps the session
     // locked, the watchdog restarts the shell, and this file makes it lock again straight away, so
@@ -132,6 +135,8 @@ Scope {
                     }
                     Chip { icon: glance.w.icon ?? "partly_cloudy_day"; tint: "#ffd60a"; text: glance.w.temp !== undefined ? glance.w.temp + "° · " + (glance.w.desc ?? "") : "" }
                     Chip { icon: "alarm"; tint: "#ff9f0a"; text: Atlas.nextMinutes > 0 ? "Reminder in " + (Atlas.nextMinutes >= 60 ? Math.round(Atlas.nextMinutes / 60) + " h" : Atlas.nextMinutes + " min") : "" }
+                    Chip { icon: "videocam"; tint: "#ff453a"; text: Privacy.cam ? "Camera in use: " + Privacy.camApps.join(", ") : "" }
+                    Chip { icon: "mic_off"; tint: "#ff9f0a"; text: Ui.opt("lockMute") && !Theme.test ? "Microphone off while locked" : "" }
                     Chip { icon: "notifications"; text: Notifs.list.length ? Notifs.list.length + (Notifs.list.length === 1 ? " notification" : " notifications") : "" }
                     Chip { icon: "smartphone"; text: Phone.near ? (Phone.unread ? Phone.unread + " from phone · " : "") + (Phone.info.battery >= 0 ? Phone.info.battery + "%" : "nearby") : "" }
                 }

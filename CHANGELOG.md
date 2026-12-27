@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.1
+
+- **Live wallpapers**: use a video (MP4, WebM, MKV, MOV) as your wallpaper. It plays only while you
+  can see it: it pauses behind windows, while locked, during games and on battery (unless you allow
+  it), so it costs almost nothing. Colours, the lock screen and the blur use its still frame. Choose
+  one with "Choose a picture or video…", or put videos in Pictures › Wallpapers (Settings › Appearance)
+- **App permissions**: what each Flatpak app may use (internet, your files, sound and mic, camera
+  and devices), with a switch for each and Reset. Only for you, no password; the app gets the change
+  the next time it starts (Settings › Privacy & security)
+- **Microphone off while locked**: every mic is muted while the screen is locked and comes back when
+  you unlock (a mic you muted yourself stays muted). The lock screen also says if an app is using the
+  camera (Settings › Privacy & security)
+
 ## 0.3.0
 
 - **Desktop widgets**: a clock, weather, calendar, system load and a note on your wallpaper, under

@@ -139,6 +139,8 @@ Singleton {
     // newer on/off switches and choices, all in one map (Settings): Ui.opt("name"), Ui.setOpt("name", v)
     readonly property var optDefaults: ({
         deskWidgets: [],
+        liveOnBattery: false,        // live wallpapers also play on battery (modules/Wallpaper.qml)
+        lockMute: true,              // microphones muted while the screen is locked (modules/Lock.qml)
         lowBattAction: "save",       // battery almost empty: save (hibernate, else sleep) | sleep | off (services/LowBatt.qml)
         lowBattAt: 3,
         cleanMic: false,

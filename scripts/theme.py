@@ -35,7 +35,7 @@ Saved: ~/.local/state/quickshell/daimler-theme.json (wallpaper, mode, accent, st
 Made:  ~/.local/state/quickshell/daimler-colors/ (colors.json for the desktop, hyprland.lua,
        kitty.conf, sequences.txt for other terminals) and ~/.config/gtk-{3,4}.0/gtk.css
 """
-import colorsys, glob, json, os, random, re, subprocess, sys, tempfile, time
+import colorsys, glob, hashlib, json, os, random, re, shutil, subprocess, sys, tempfile, time
 
 HOME = os.path.expanduser("~")
 STATE = os.path.join((os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state"), "quickshell")
@@ -43,6 +43,8 @@ CONF = (os.environ.get("XDG_CONFIG_HOME") or HOME + "/.config")
 SAVED = os.path.join(STATE, "daimler-theme.json")
 OUT = os.path.join(STATE, "daimler-colors")
 IMAGES = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".jxl", ".avif")
+VIDEOS = (".mp4", ".webm", ".mkv", ".mov", ".m4v")      # live wallpapers
+LIVE = os.path.join(os.environ.get("XDG_CACHE_HOME") or HOME + "/.cache", "daimler", "live")
 DATA = (os.environ.get("XDG_DATA_HOME") or HOME + "/.local/share")
 DAIMLER_WALLS = os.path.join(DATA, "wallpapers", "Daimler")
 FIRST = "fuji-sunset.jpg"   # what a new install starts with
@@ -100,12 +102,53 @@ def pair_key(path):
     return path
 
 
+# --- live wallpapers: a video plays on the desktop; its still frame (the poster) is what everything
+# else uses (colours, lock screen, blur), so a video is "set" by setting its poster ---------------
+
+def poster(video):
+    """The still frame of a video wallpaper (made once, kept in ~/.cache/daimler/live)."""
+    st = os.stat(video)
+    name = hashlib.sha1(f"{video}|{st.st_size}|{int(st.st_mtime)}".encode()).hexdigest()[:16] + ".jpg"
+    out = os.path.join(LIVE, name)
+    if not os.path.isfile(out):
+        os.makedirs(LIVE, exist_ok=True)
+        run("ffmpeg", "-v", "error", "-y", "-ss", "1", "-i", video, "-frames:v", "1",
+            "-vf", "scale='min(2560,iw)':-2", "-q:v", "3", out, timeout=60)
+        if not os.path.isfile(out):          # shorter than a second
+            run("ffmpeg", "-v", "error", "-y", "-i", video, "-frames:v", "1", "-q:v", "3", out, timeout=60)
+    if not os.path.isfile(out):
+        return ""
+    idx = live_index()
+    if idx.get(out) != video:
+        idx[out] = video
+        write(os.path.join(LIVE, "index.json"), json.dumps(idx, indent=1))
+    return out
+
+
+def live_index():
+    try:
+        with open(os.path.join(LIVE, "index.json")) as f:
+            return {k: v for k, v in json.load(f).items() if os.path.isfile(k) and os.path.isfile(v)}
+    except (OSError, ValueError):
+        return {}
+
+
 def wallpapers(mode=None):
-    """Every wallpaper once (a dark/light pair counts as one, shown in the current mode)."""
+    """Every wallpaper once (a dark/light pair counts as one, shown in the current mode). Videos are
+    listed by their poster (under ~/.cache/daimler/live/)."""
     mode = mode or load().get("mode") or system_mode()
     seen, out = set(), []
     for d in wallpaper_dirs():
         for p in sorted(glob.glob(d + "/*")):
+            if p.lower().endswith(VIDEOS):
+                if p in seen:
+                    continue
+                seen.add(p)
+                if shutil.which("ffmpeg"):
+                    pp = poster(p)
+                    if pp:
+                        out.append(pp)
+                continue
             if not p.lower().endswith(IMAGES) or pair_key(p) in seen:
                 continue
             seen.add(pair_key(p))
@@ -357,6 +400,7 @@ def apply(wallpaper=None, mode=None):
     mode = mode or system_mode()
     if wallpaper:
         wallpaper = variant(wallpaper, mode)
+    live = live_index().get(wallpaper, "") if wallpaper else s.get("live", "")
     if mode in ("light", "dark"):
         run("gsettings", "set", "org.gnome.desktop.interface", "color-scheme", "prefer-" + mode)
         run("gsettings", "set", "org.gnome.desktop.interface", "gtk-theme", "adw-gtk3" + ("-dark" if mode == "dark" else ""))
@@ -367,7 +411,7 @@ def apply(wallpaper=None, mode=None):
     if accent.startswith("wallpaper:") and pair_key(wallpaper) != pair_key(s.get("wallpaper", "")):
         accent = "wallpaper"          # the Nth colour of the old wallpaper means nothing for a new one
     pal = palette(wallpaper, accent, s.get("style") or "auto")
-    save(dict(load(), wallpaper=wallpaper, mode=mode, accent=accent))
+    save(dict(load(), wallpaper=wallpaper, mode=mode, accent=accent, live=live))
     tell_apps(write_all(pal, mode, wallpaper))
     return {"ok": True, "wallpaper": wallpaper, "mode": mode, "accent": pal[mode]["primary"]}
 
@@ -628,8 +672,14 @@ def main(a):
     cmd = a[0] if a else "apply"
     if cmd == "wallpaper" and len(a) > 1:
         p = os.path.abspath(os.path.expanduser(a[1]))
+        if p.lower().endswith(VIDEOS) and os.path.isfile(p):
+            pp = poster(p) if shutil.which("ffmpeg") else ""
+            if not pp:
+                notify("Can't use that video", "Daimler couldn't read a frame from it.")
+                return {"ok": False, "error": "no frame"}
+            return apply(pp)
         if not p.lower().endswith(IMAGES) or not os.path.isfile(p):
-            notify("Can't use that as a wallpaper", "Pick a picture (JPG, PNG, WebP…).")
+            notify("Can't use that as a wallpaper", "Pick a picture (JPG, PNG, WebP…) or a video (MP4, WebM…).")
             return {"ok": False, "error": "not an image"}
         return apply(p)
     if cmd == "random":
@@ -641,7 +691,7 @@ def main(a):
         return apply(random.choice(pics))
     if cmd == "pick":
         start = (wallpaper_dirs() or [pictures()])[0]
-        r = subprocess.run(["kdialog", "--getopenfilename", start, "Images (" + " ".join("*" + e for e in IMAGES) + ")",
+        r = subprocess.run(["kdialog", "--getopenfilename", start, "Pictures and videos (" + " ".join("*" + e for e in IMAGES + VIDEOS) + ")",
                             "--title", "Choose wallpaper"], capture_output=True, text=True)
         p = r.stdout.strip()
         return main(["wallpaper", p]) if p else {"ok": False, "error": "cancelled"}
