@@ -29,8 +29,31 @@ Overlay {
         if (k in names) k = names[k];
         else if (k.startsWith("XF86")) k = k.slice(4).replace(/([a-z])([A-Z])/g, "$1 $2");
         else if (k.length === 1) k = k.toUpperCase();
+        else k = k.replace(/_/g, " ");   // Page_Up → Page Up
         if (k) out.push(k);
         return out;
+    }
+    // "Go to 1" … "Go to 10" on Super+1 … Super+0: one row, "Super 1…0  Go to 1–10", so the sheet stays short
+    function fold(binds) {
+        const out = [], series = {};
+        for (const b of binds) {
+            const m = b.what.match(/^(.*\S) (\d+)$/), last = b.keys[b.keys.length - 1];
+            if (m && /^\d$/.test(last)) {
+                const id = b.keys.slice(0, -1).join("+") + "|" + m[1];
+                if (!series[id]) { series[id] = { keys: b.keys.slice(0, -1), what: m[1], nums: [], items: [], at: out.length }; out.push(null); }
+                series[id].nums.push(parseInt(m[2]));
+                series[id].items.push(b);
+                continue;
+            }
+            out.push(b);
+        }
+        for (const id in series) {
+            const r = series[id];
+            out[r.at] = r.items.length < 3 ? r.items
+                : [{ keys: r.keys.concat([Math.max(...r.nums) >= 10 ? "1…0" : "1…" + Math.max(...r.nums)]),
+                    what: r.what + " " + Math.min(...r.nums) + "–" + Math.max(...r.nums) }];
+        }
+        return [].concat(...out);
     }
     Process {
         id: proc
@@ -52,6 +75,7 @@ Overlay {
                     seen.add(id);
                     (byGroup[g] = byGroup[g] || []).push({ keys: keys, what: what });
                 }
+                for (const g in byGroup) byGroup[g] = ov.fold(byGroup[g]);
                 ov.groups = Object.keys(byGroup).sort((a, b) => byGroup[b].length - byGroup[a].length)
                                   .map(n => ({ name: n, binds: byGroup[n] }));
             }
