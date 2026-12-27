@@ -19,6 +19,42 @@ Scope {
     property var ups: []
     property real upsAt: 0
 
+    // One job at a time. It lives out here, not in the window: closing the window must not kill an
+    // install halfway (the island would then say "Installing…" for ever)
+    readonly property string py: Quickshell.shellDir + "/scripts/store.py"
+    property var job: null            // { label, src, name, kind }
+    property var jobLog: []
+    property string jobResult: ""     // "", "ok", "fail"
+    property var queue: []
+    signal jobEnded()
+    function act(kind, src, name, label) {
+        const j = { kind: kind, src: src, name: name, label: label };
+        if (scope.job) { scope.queue = [...scope.queue, j]; return; }
+        start(j);
+    }
+    function start(j) {
+        scope.job = j; scope.jobLog = []; scope.jobResult = "";
+        jobP.command = ["python3", "-I", scope.py, "run", ...(j.kind === "update" ? ["update"] : [j.kind, j.src, j.name])];
+        jobP.running = true;
+    }
+    function busy(name) { return (scope.job && scope.job.name === name) || scope.queue.some(q => q.name === name); }
+    Process {
+        id: jobP
+        stdout: SplitParser { onRead: (line) => {
+            let m; try { m = JSON.parse(line); } catch (e) { return; }
+            if (m.op === "log") scope.jobLog = [...scope.jobLog.slice(-60), m.text];
+            else if (m.op === "done") scope.jobResult = m.ok ? "ok" : "fail";
+        } }
+        onExited: {
+            if (!scope.jobResult) scope.jobResult = "fail";
+            if (scope.job.kind === "update") scope.upsAt = 0;   // the list of updates is out of date now
+            doneT.restart();
+            scope.jobEnded();
+        }
+    }
+    Timer { id: doneT; interval: scope.jobResult === "ok" ? 1800 : 15000
+            onTriggered: { scope.job = null; if (scope.queue.length) { const n = scope.queue[0]; scope.queue = scope.queue.slice(1); scope.start(n); } } }
+
     IpcHandler {
         target: "store"
         function start(): void { Ui.closeAll(); Ui.store = true; }
@@ -92,38 +128,18 @@ Scope {
                 function onPageChanged() { pageIn.jump(0); if (scope.page === "downloads") dlP.running = true; } }
             Component.onCompleted: if (scope.file) inspP.running = true
 
-            // ---------------------------------------------------------- one job at a time
-            property var job: null            // { label, src, name, kind }
-            property var jobLog: []
-            property string jobResult: ""     // "", "ok", "fail"
-            property var queue: []
-            function act(kind, src, name, label) {
-                const j = { kind: kind, src: src, name: name, label: label };
-                if (win.job) { win.queue = [...win.queue, j]; return; }
-                start(j);
-            }
-            function start(j) {
-                win.job = j; win.jobLog = []; win.jobResult = "";
-                jobP.command = ["python3", "-I", win.py, "run", ...(j.kind === "update" ? ["update"] : [j.kind, j.src, j.name])];
-                jobP.running = true;
-            }
-            function busy(name) { return (win.job && win.job.name === name) || win.queue.some(q => q.name === name); }
-            Process {
-                id: jobP
-                stdout: SplitParser { onRead: (line) => {
-                    let m; try { m = JSON.parse(line); } catch (e) { return; }
-                    if (m.op === "log") win.jobLog = [...win.jobLog.slice(-60), m.text];
-                    else if (m.op === "done") win.jobResult = m.ok ? "ok" : "fail";
-                } }
-                onExited: {
-                    if (!win.jobResult) win.jobResult = "fail";
-                    doneT.restart();
+            // ---------------------------------------------------------- the job (it runs in the scope)
+            readonly property var job: scope.job
+            readonly property var jobLog: scope.jobLog
+            readonly property string jobResult: scope.jobResult
+            readonly property var queue: scope.queue
+            function act(kind, src, name, label) { scope.act(kind, src, name, label); }
+            function busy(name) { return scope.busy(name); }
+            Connections { target: scope
+                function onJobEnded() {
                     win.load("installed"); win.load("updates"); win.load("downloads");
                     if (win.query.length >= 2) findSoon.restart();
-                }
-            }
-            Timer { id: doneT; interval: win.jobResult === "ok" ? 1800 : 15000
-                    onTriggered: { win.job = null; if (win.queue.length) { const n = win.queue[0]; win.queue = win.queue.slice(1); win.start(n); } } }
+                } }
 
             // ---------------------------------------------------------- building blocks
             component Card: Rectangle { radius: 22; color: Theme.tile }
