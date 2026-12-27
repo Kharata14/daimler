@@ -157,7 +157,8 @@ Singleton {
               stdout: SplitParser { onRead: (l) => { if (l.trim()) root.iphoneMsg = l.trim().slice(0, 200); } }
               stderr: SplitParser { onRead: (l) => { if (/error|fail|denied/i.test(l)) root.iphoneMsg = l.trim().slice(0, 200); } }
               onExited: (code) => { if (code !== 0 && root.iphoneMsg.endsWith("…")) root.iphoneMsg = "That didn't work"; root.iphoneStatus(); } }
-    Timer { running: true; interval: root.iphone.installed ? 20000 : 600000; repeat: true; triggeredOnStart: true; onTriggered: root.iphoneStatus() }
+    // only Settings › Phone shows it: looked at while Settings is open (and when it opens)
+    Timer { running: Ui.settings; interval: root.iphone.installed ? 20000 : 600000; repeat: true; triggeredOnStart: true; onTriggered: root.iphoneStatus() }
 
     function setNotes(l) { root.notes = l.slice(0, 60); saveT.restart(); }
     Timer { id: saveT; interval: 800; onTriggered: store.setText(JSON.stringify(root.notes)) }

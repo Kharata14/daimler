@@ -32,7 +32,7 @@ Singleton {
     // every finished download lands on the shelf (Settings › Desktop › Island)
     Process {
         running: Ui.shelfDownloads && !Quickshell.env("DAIMLER_TEST")
-        command: ["sh", Quickshell.shellDir + "/scripts/dlwatch.sh"]
+        command: ["setpriv", "--pdeathsig", "TERM", "sh", Quickshell.shellDir + "/scripts/dlwatch.sh"]
         stdout: SplitParser { onRead: (line) => { if (line) root.addPath(line, "download"); } }
     }
     // once a week: offer to tidy old installers and zips out of Downloads

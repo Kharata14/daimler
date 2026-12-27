@@ -10,7 +10,7 @@ Singleton {
     signal snapped(string path, string kind)   // kind: shot (screenshot) | pic (a copied picture) | file (saved screenshot)
     Process {
         running: true   // fine in the test desktop too: it has its own clipboard
-        command: ["sh", Quickshell.shellDir + "/scripts/snapwatch.sh"]
+        command: ["setpriv", "--pdeathsig", "TERM", "sh", Quickshell.shellDir + "/scripts/snapwatch.sh"]
         stdout: SplitParser { onRead: (line) => {
             const p = line.split(" ");
             if (p[0] === "clip" && p.length >= 3) root.snapped(p[1], p[2] ?? "pic");

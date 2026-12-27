@@ -45,6 +45,7 @@ Singleton {
     readonly property string home: Quickshell.env("HOME")
     function run(cmd) { Quickshell.execDetached(cmd); poll.restart(); }
     function refresh() { poll.restart(); }
+    signal netEvent()                    // NetworkManager said something changed (Vpn follows it)
 
     // night light: hyprsunset runs while it's on
     Process { running: root.night; command: ["setpriv", "--pdeathsig", "TERM", "hyprsunset", "-t", "4300"] }
@@ -65,17 +66,26 @@ Singleton {
     }
     Timer { id: poll; interval: 400; onTriggered: netProc.running = true }
     // NetworkManager says when something changes (nmcli monitor), so there's no need to ask every
-    // few seconds; a slow poll still catches the power profile / radios changed by other tools.
-    // The watcher quits by itself if the shell is gone.
+    // few seconds. The watchers stop with the shell (parent-death signal).
     Process {
         id: netWatch
         running: true
-        command: ["sh", "-c", "setpriv --pdeathsig KILL nmcli monitor & m=$!; while kill -0 $PPID 2>/dev/null && kill -0 $m 2>/dev/null; do sleep 5; done; kill $m 2>/dev/null"]
-        stdout: SplitParser { onRead: poll.restart() }
+        command: ["setpriv", "--pdeathsig", "KILL", "nmcli", "monitor"]
+        stdout: SplitParser { onRead: { poll.restart(); root.netEvent(); } }
         onExited: netWatchRetry.restart()
     }
     Timer { id: netWatchRetry; interval: 10000; onTriggered: netWatch.running = true }
-    Timer { running: true; repeat: true; interval: 30000; triggeredOnStart: true; onTriggered: netProc.running = true }
+    // the power mode and the radios (airplane mode) also say when they change, so the slow poll is only a safety net
+    Connections { target: PowerProfiles; function onProfileChanged() { poll.restart(); } }
+    Process {
+        id: radioWatch
+        running: true
+        command: ["setpriv", "--pdeathsig", "KILL", "rfkill", "event"]
+        stdout: SplitParser { onRead: poll.restart() }
+        onExited: radioWatchRetry.restart()
+    }
+    Timer { id: radioWatchRetry; interval: 30000; onTriggered: radioWatch.running = true }
+    Timer { running: true; repeat: true; interval: 300000; triggeredOnStart: true; onTriggered: netProc.running = true }
 
     // ---------------------------------------------------------------- things the island announces
     // (only after the first seconds, so nothing pops up just because the shell started)
@@ -124,12 +134,27 @@ Singleton {
     function stopRecording() { Quickshell.execDetached(["pkill", "-INT", "wf-recorder"]); }
     // one small watcher instead of starting pgrep from the shell every 1.5 s; it only speaks
     // when recording starts or stops, and quits by itself if the shell is gone
+    // Hyprland says when any screen capture starts or stops (a recording, a screenshot, screen sharing);
+    // only then is it checked whether that's wf-recorder: no polling while nothing happens
+    property bool _capturing: false
+    property int _recChecks: 0
     Process {
-        id: recWatch
-        running: true
-        command: ["sh", "-c", "p=x; while kill -0 $PPID 2>/dev/null; do if pgrep -x wf-recorder >/dev/null; then n=1; else n=0; fi; [ \"$n\" != \"$p\" ] && echo $n && p=$n; sleep 1.5; done"]
-        stdout: SplitParser { onRead: (d) => root.recording = d.trim() === "1" }
-        onExited: recWatchRetry.restart()
+        id: recCheck
+        command: ["pgrep", "-x", "wf-recorder"]
+        onExited: (code) => {
+            root.recording = code === 0;
+            // capture over but wf-recorder still finishing the file: look again for a little while
+            if (code === 0 && !root._capturing && root._recChecks++ < 30) { recSoon.interval = 1000; recSoon.restart(); }
+        }
     }
-    Timer { id: recWatchRetry; interval: 5000; onTriggered: recWatch.running = true }
+    Timer { id: recSoon; interval: 400; onTriggered: { if (recCheck.running) restart(); else recCheck.running = true; } }
+    Connections {
+        target: Hyprland
+        function onRawEvent(ev) {
+            if (ev.name !== "screencast") return;
+            root._capturing = String(ev.data).startsWith("1"); root._recChecks = 0;
+            recSoon.interval = 400; recSoon.restart();
+        }
+    }
+    Component.onCompleted: recCheck.running = true
 }

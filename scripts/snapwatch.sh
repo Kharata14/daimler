@@ -24,5 +24,5 @@ setpriv --pdeathsig KILL wl-paste --type image --watch sh -c '
   echo "clip $f $kind"
   ls -1t "$1"/clip-* 2>/dev/null | tail -n +21 | xargs -r rm -f
 ' _ "$D" &
-while kill -0 "$PPID" 2>/dev/null; do sleep 5; done
+wait   # until Daimler goes: it starts this with a parent-death signal (TERM), which runs stopall
 stopall

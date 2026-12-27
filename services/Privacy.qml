@@ -70,7 +70,7 @@ Singleton {
     }
     Process {
         running: !Theme.test
-        command: ["sh", Quickshell.shellDir + "/scripts/camwatch.sh"]
+        command: ["setpriv", "--pdeathsig", "TERM", "sh", Quickshell.shellDir + "/scripts/camwatch.sh"]
         stdout: SplitParser { onRead: (line) => root.camApps = line.trim() ? line.trim().split(/\s+/) : [] }
     }
 }

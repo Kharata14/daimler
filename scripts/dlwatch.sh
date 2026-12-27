@@ -10,5 +10,5 @@ setpriv --pdeathsig KILL inotifywait -mq -e close_write,moved_to --format '%w%f'
   sleep 0.4
   [ -s "$f" ] && [ ! -e "$f.part" ] && echo "$f"
 done &
-while kill -0 "$PPID" 2>/dev/null; do sleep 5; done
+wait   # until Daimler goes: it starts this with a parent-death signal (TERM), which runs stopall
 stopall

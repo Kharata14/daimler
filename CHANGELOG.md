@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.5
+
+- Uses less battery in the background: Daimler now waits to be told when something changes (recording,
+  Wi-Fi, airplane mode, power mode, downloads, screenshots) instead of checking every few seconds,
+  about 140 fewer small programs started every minute
+- Shake to find the pointer checks less often while the pointer is still
+- The iPhone helper is only checked while Settings is open, and the VPN list only when something changed
+
 ## 0.2.4
 
 - **Shake to find the pointer**: move the mouse or touchpad quickly back and forth and the pointer grows for

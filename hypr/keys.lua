@@ -313,7 +313,8 @@ do
         local base = tonumber(os.getenv("HYPRCURSOR_SIZE") or os.getenv("XCURSOR_SIZE") or "") or 24
         local big = math.floor(base * (tonumber(o.findCursorScale) or 3) + 0.5)
         local STEP, WINDOW, FLIPS, MIN_SEG, HOLD = 40, 900, 4, 70, 1000   -- ms, ms, direction changes, px, ms
-        local now, last, grown, hold, steps = 0, nil, false, 0, {}
+        local SLOW, still = 200, 0          -- a pointer that hasn't moved for 2 s is looked at 5 times a second
+        local now, last, grown, hold, steps, step, fast, slow = 0, nil, false, 0, {}, STEP, nil, nil
         local axis = { x = { dir = 0, seg = 0, flips = {} }, y = { dir = 0, seg = 0, flips = {} } }
         local function cursor(s) hl.exec_cmd("hyprctl setcursor " .. theme .. " " .. s) end
         local function shaken(a, d)
@@ -327,8 +328,8 @@ do
             while a.flips[1] and now - a.flips[1] > WINDOW do table.remove(a.flips, 1) end
             return #a.flips >= FLIPS
         end
-        hl.timer(function()
-            now = now + STEP
+        local function tick()
+            now = now + step
             if #steps > 0 then cursor(table.remove(steps, 1)) end          -- the grow / shrink animation
             local p = hl.get_cursor_pos()
             if not p then return end
@@ -345,15 +346,24 @@ do
                     end
                 end
             end
+            local moved = not last or p.x ~= last.x or p.y ~= last.y
             last = { x = p.x, y = p.y }
+            still = moved and 0 or still + step
+            local want = (still >= 2000 and not grown and #steps == 0) and SLOW or STEP
+            if want ~= step then          -- two timers, one on at a time (a timer's own interval can't change)
+                step = want; fast:set_enabled(step == STEP); slow:set_enabled(step == SLOW)
+            end
             if grown then
-                hold = hold - STEP
+                hold = hold - step
                 if hold <= 0 then
                     grown = false
                     axis.x.flips, axis.y.flips = {}, {}
                     steps = { math.floor((base + big) / 2), base }
                 end
             end
-        end, { timeout = STEP, type = "repeat" })
+        end
+        fast = hl.timer(tick, { timeout = STEP, type = "repeat" })
+        slow = hl.timer(tick, { timeout = SLOW, type = "repeat" })
+        slow:set_enabled(false)
     end
 end

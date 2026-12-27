@@ -12,5 +12,5 @@ killtree() { for c in $(pgrep -P "$1"); do killtree "$c"; done; kill "$1" 2>/dev
 stopall() { for c in $(pgrep -P $$); do killtree "$c"; done; exit 0; }
 trap stopall TERM INT HUP
 setpriv --pdeathsig KILL inotifywait -mq -e open,close_write,close_nowrite /dev/video* 2>/dev/null | while read -r _; do sleep 0.3; check; done &
-while kill -0 "$PPID" 2>/dev/null; do sleep 5; done   # Daimler gone: stop too
+wait   # until Daimler goes: it starts this with a parent-death signal (TERM), which runs stopall
 stopall
