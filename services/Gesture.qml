@@ -55,7 +55,7 @@ Singleton {
 
     Process {
         id: proc
-        running: !Theme.test
+        running: !Theme.test && Ui.opt("gestures")
         command: ["python3", "-I", Quickshell.shellDir + "/scripts/touchgest.py"]
         stdout: SplitParser {
             onRead: (line) => {

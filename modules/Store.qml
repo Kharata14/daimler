@@ -36,18 +36,29 @@ Scope {
         scope.job = j; scope.jobLog = []; scope.jobResult = "";
         jobP.command = ["python3", "-I", scope.py, "run", ...(j.kind === "update" ? ["update"] : [j.kind, j.src, j.name])];
         jobP.running = true;
+        Activities.set({ id: "store", kind: "store", title: j.label || "Store", sub: "Starting…", progress: -1, icon: "storefront" });
     }
     function busy(name) { return (scope.job && scope.job.name === name) || scope.queue.some(q => q.name === name); }
     Process {
         id: jobP
         stdout: SplitParser { onRead: (line) => {
             let m; try { m = JSON.parse(line); } catch (e) { return; }
-            if (m.op === "log") scope.jobLog = [...scope.jobLog.slice(-60), m.text];
+            if (m.op === "log") {
+                scope.jobLog = [...scope.jobLog.slice(-60), m.text];
+                // pacman / flatpak count their steps: "(3/12) upgrading ..."
+                const n = String(m.text).match(/\((\d+)\/(\d+)\)/);
+                Activities.set({ id: "store", kind: "store", title: scope.job?.label || "Store", sub: String(m.text).trim().slice(0, 60),
+                                 progress: n && +n[2] > 0 ? Math.min(1, +n[1] / +n[2]) : -1, icon: "storefront" });
+            }
             else if (m.op === "done") scope.jobResult = m.ok ? "ok" : "fail";
         } }
         onExited: {
             if (!scope.jobResult) scope.jobResult = "fail";
             if (scope.job.kind === "update") scope.upsAt = 0;   // the list of updates is out of date now
+            const ok = scope.jobResult === "ok";
+            Activities.drop("store");
+            if (Activities.allowed("store")) Activities.finished({ title: scope.job.label || "Store", sub: ok ? "Done" : "That didn't work · see the Store",
+                                                                    icon: ok ? "task_alt" : "error", path: "", ok: ok, kind: "store" });
             doneT.restart();
             scope.jobEnded();
         }

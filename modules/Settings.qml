@@ -40,7 +40,9 @@ Scope {
                 { id: "phone", label: "Phone", icon: "smartphone", group: "Connections" },
                 { id: "look", label: "Appearance", icon: "palette", group: "Desktop" },
                 { id: "notifications", label: "Notifications", icon: "notifications", group: "Desktop" },
+                { id: "island", label: "Island", icon: "widgets", group: "Desktop" },
                 { id: "calendar", label: "Calendar", icon: "calendar_month", group: "Desktop" },
+                { id: "layouts", label: "Layouts", icon: "dashboard_customize", group: "Desktop" },
                 { id: "mouse", label: "Mouse & touchpad", icon: "mouse", group: "Desktop" },
                 { id: "access", label: "Accessibility", icon: "accessibility_new", group: "Desktop" },
                 { id: "desktop", label: "Desktop & dock", icon: "dock_to_bottom", group: "Desktop" },
@@ -67,6 +69,8 @@ Scope {
                 phone: "phone samsung android kde connect mirror screen sms messages camera files share pair iphone ios apple bluetooth notifications",
                 look: "appearance dark light mode wallpaper background colour color theme pointer cursor dock hide icons",
                 notifications: "notifications do not disturb dnd quiet pop-ups alerts apps",
+                island: "island live progress downloads copies copying files steam store weather temperature rain umbrella celsius fahrenheit place city lyrics",
+                layouts: "layouts workspaces apps open together work games save arrange windows",
                 calendar: "calendar google outlook icloud events meetings ics ical webcal reminders schedule agenda join zoom meet teams",
                 mouse: "mouse touchpad trackpad pointer speed acceleration scroll natural tap click left-handed",
                 access: "accessibility zoom magnifier text size font bigger pointer cursor colour filter color blind grey invert motion animations",
@@ -76,7 +80,7 @@ Scope {
                 power: "battery power charging saver performance sleep lid",
                 keyboard: "keyboard layout language georgian english shortcuts key repeat typing windows alt tab alt+tab f4 snap win",
                 time: "date time clock zone timezone 24-hour 12-hour region",
-                privacy: "privacy security camera microphone firewall encryption lock screen sleep idle clipboard history",
+                privacy: "privacy security camera microphone screen sharing dots indicator firewall encryption lock screen sleep idle clipboard history",
                 printers: "printers printing scanner cups",
                 apps: "default apps browser mail music video files open with",
                 startup: "startup login autostart apps",
@@ -278,6 +282,7 @@ Scope {
                                             timeP.running = true; secP.running = true; prnP.running = true; } }
             function sys2(args) { sysP.command = args; sysP.running = true; }
             // Settings › Keyboard › Windows-style shortcuts (scripts/hyprset.py keys / key; end of hypr/keys.lua)
+            property string layoutRenaming: ""
             property var wk: ({})
             Process { id: wkP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/hyprset.py", "keys"]
                       stdout: StdioCollector { onStreamFinished: { try { win.wk = JSON.parse(text); } catch (e) {} } } }
@@ -286,6 +291,8 @@ Scope {
                                       wkSetP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/hyprset.py", "key", name, on ? "on" : "off"]; wkSetP.running = true; }
             function loadPage(pg) {
                 if (pg === "calendar") Agenda.refresh(false);
+                if (pg === "island") Weather.refresh(false);
+                if (pg === "layouts") Layouts.refresh();
                 if (pg === "about") Updates.checkDaimler(false);
                 if (pg === "mouse" || pg === "access" || pg === "keyboard") hyP.running = true;
                 if (pg === "keyboard") wkP.running = true;
@@ -1024,6 +1031,135 @@ Scope {
                             }
                         }
 
+                        // ------------------------------------------------ island
+                        Txt { visible: scope.page === "island"; text: "What the island in the middle of the top bar shows. Everything here can be turned off."; color: Theme.sub; font.pixelSize: 13 }
+                        Group {
+                            visible: scope.page === "island"; title: "Live progress"
+                            Row2 { icon: "downloading"; title: "Downloads"; sub: "From your browser, with how much is left"
+                                   Toggle { on: Ui.opt("actDownloads"); onToggled: Ui.setOpt("actDownloads", !Ui.opt("actDownloads")) } }
+                            Row2 { icon: "file_copy"; title: "Copying and moving files"; sub: "From Dolphin and other KDE apps · the × on the island stops it"
+                                   Toggle { on: Ui.opt("actCopies"); onToggled: Ui.setOpt("actCopies", !Ui.opt("actCopies")) } }
+                            Row2 { icon: "storefront"; title: "Store installs and updates"; sub: "What the Daimler Store is doing, while it works"
+                                   Toggle { on: Ui.opt("actStore"); onToggled: Ui.setOpt("actStore", !Ui.opt("actStore")) } }
+                            Row2 { icon: "sports_esports"; title: "Steam installs and updates"
+                                   Toggle { on: Ui.opt("actSteam"); onToggled: Ui.setOpt("actSteam", !Ui.opt("actSteam")) } }
+                            Row2 { icon: "progress_activity"; title: "Progress from other apps"; sub: "Apps that send a notification with a progress bar"
+                                   Toggle { on: Ui.opt("actApps"); onToggled: Ui.setOpt("actApps", !Ui.opt("actApps")) } }
+                            Row2 { icon: "terminal"; title: "Long terminal commands"; sub: "When one that took a while finishes"
+                                   Toggle { on: Ui.opt("actCommands"); onToggled: Ui.setOpt("actCommands", !Ui.opt("actCommands")) } }
+                        }
+                        Group {
+                            visible: scope.page === "island"; title: "Weather"
+                            Row2 { icon: Weather.now.icon || "partly_cloudy_day"; title: "Temperature on the island"
+                                   sub: Weather.now.temp !== undefined ? "Now: " + Weather.now.temp + "°" + (Weather.now.unit || "") + ", " + (Weather.now.desc || "").toLowerCase() + (Weather.now.place ? " · " + Weather.now.place : "")
+                                                                       : "When nothing else is there (events and reminders come first)"
+                                   Toggle { on: Ui.opt("weatherIsland"); onToggled: Ui.setOpt("weatherIsland", !Ui.opt("weatherIsland")) } }
+                            Row2 { icon: "rainy"; title: "Warn me before it rains"; sub: "A note on the island, and the minutes until it starts"
+                                   Segments { visible: Ui.opt("weatherRain"); options: [["15", "15 min"], ["30", "30 min"], ["60", "1 hour"]]
+                                              value: String(Ui.opt("weatherRainLead")); onPicked: (v) => Ui.setOpt("weatherRainLead", Number(v)) }
+                                   Toggle { on: Ui.opt("weatherRain"); onToggled: Ui.setOpt("weatherRain", !Ui.opt("weatherRain")) } }
+                            Row2 { icon: "thermostat"; title: "Units"
+                                   Segments { options: [["auto", "Automatic"], ["c", "°C"], ["f", "°F"]]; value: Ui.opt("weatherUnit"); onPicked: (v) => Ui.setOpt("weatherUnit", v) } }
+                            Row2 { icon: "place"; title: "Place"
+                                   sub: Weather.badPlace ? "Couldn't find “" + Ui.opt("weatherPlace") + "”. Try the name of a town" : Ui.opt("weatherPlace") ? Ui.opt("weatherPlace") : "Where your internet connection is"
+                                   Btn { visible: !!Ui.opt("weatherPlace"); text: "Use my connection"; onClicked: { placeIn.text = ""; Ui.setOpt("weatherPlace", ""); } } }
+                            Item {
+                                width: parent.width; height: 48
+                                Rectangle {
+                                    x: 12; width: parent.width - 24 - placeSet.width - 8; height: 36; anchors.verticalCenter: parent.verticalCenter; radius: 12
+                                    color: Theme.tile; border.width: placeIn.activeFocus ? 1.5 : 0; border.color: Theme.accent
+                                    TextInput { id: placeIn; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter
+                                                color: Theme.text; font.family: Theme.font; font.pixelSize: 13; clip: true; maximumLength: 60
+                                                Keys.onReturnPressed: placeSet.set()
+                                                Txt { visible: !placeIn.text; text: "A town, e.g. Batumi"; color: Theme.sub; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter } }
+                                }
+                                Btn { id: placeSet; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
+                                      text: "Set"; primary: placeIn.text.trim().length > 0
+                                      function set() { if (!placeIn.text.trim()) return; Ui.setOpt("weatherPlace", placeIn.text.trim()); placeIn.text = ""; }
+                                      onClicked: set() }
+                            }
+                        }
+                        Group {
+                            visible: scope.page === "island"; title: "Also on the island"
+                            Row2 { icon: "event"; title: "Calendar events"; sub: "The next one, and a note before it starts (Settings › Calendar)"
+                                   Toggle { on: Ui.calIsland; onToggled: Ui.calIsland = !Ui.calIsland } }
+                            Row2 { icon: "lyrics"; title: "Song lyrics"; sub: "The words of the song that's playing"
+                                   Toggle { on: Ui.lyrics; onToggled: Ui.lyrics = !Ui.lyrics } }
+                            Row2 { icon: "inventory_2"; title: "New downloads on the shelf"; sub: "Drag them from the island to where they go"
+                                   Toggle { on: Ui.shelfDownloads; onToggled: { Ui.shelfDownloads = !Ui.shelfDownloads; Ui.save(); } } }
+                            Row2 { icon: "screenshot"; title: "Screenshots from your phone"
+                                   Toggle { on: Ui.phoneShots; onToggled: Ui.phoneShots = !Ui.phoneShots } }
+                            Row2 { icon: "update"; title: "New Daimler versions"; sub: "A note once per version; it never updates by itself"
+                                   Toggle { on: Ui.updateCheck; onToggled: Ui.updateCheck = !Ui.updateCheck } }
+                            Row2 { icon: "system_update_alt"; title: "Waiting app and system updates"; sub: "At most once a day; the Store has the list"
+                                   Toggle { on: Ui.opt("updatesRemind"); onToggled: Ui.setOpt("updatesRemind", !Ui.opt("updatesRemind")) } }
+                            Row2 { icon: "health_and_safety"; title: "Problems with the laptop"; sub: "A disk, the battery or the temperature (Settings › Health)"
+                                   Toggle { on: Ui.opt("healthIsland"); onToggled: Ui.setOpt("healthIsland", !Ui.opt("healthIsland")) } }
+                            Row2 { icon: "wb_twilight"; title: "Good morning card"; sub: "The first time you use the laptop each morning: weather, events, reminders"
+                                   Toggle { on: Ui.opt("morningCard"); onToggled: Ui.setOpt("morningCard", !Ui.opt("morningCard")) } }
+                        }
+                        Group {
+                            visible: scope.page === "island"; title: "Suggestions · a tap does it, nothing happens by itself"
+                            Row2 { icon: "battery_alert"; title: "Battery low: power saver?"
+                                   Toggle { on: Ui.opt("sugSaver"); onToggled: Ui.setOpt("sugSaver", !Ui.opt("sugSaver")) } }
+                            Row2 { icon: "power"; title: "Plugged in: back to balanced?"
+                                   Toggle { on: Ui.opt("sugBalanced"); onToggled: Ui.setOpt("sugBalanced", !Ui.opt("sugBalanced")) } }
+                            Row2 { icon: "headphones"; title: "Headphones connected: play the music?"
+                                   Toggle { on: Ui.opt("sugResume"); onToggled: Ui.setOpt("sugResume", !Ui.opt("sugResume")) } }
+                            Row2 { icon: "nightlight"; title: "Late in the evening: night light?"
+                                   Toggle { on: Ui.opt("sugNight"); onToggled: Ui.setOpt("sugNight", !Ui.opt("sugNight")) } }
+                        }
+
+                        // ------------------------------------------------ layouts
+                        Txt { visible: scope.page === "layouts"; Layout.fillWidth: true; Layout.preferredWidth: 100; wrapMode: Text.WordWrap; color: Theme.sub; font.pixelSize: 13
+                              text: "Put your apps on their workspaces the way you like them (say, browser and code editor on 1, chat on 2), then save that as a layout. Opening it later starts whatever isn't open yet, each on its workspace." }
+                        Group {
+                            visible: scope.page === "layouts"; title: Layouts.list.length ? "Your layouts" : ""
+                            Repeater {
+                                model: scope.page === "layouts" ? Layouts.list : []
+                                Row2 {
+                                    required property var modelData
+                                    icon: "dashboard_customize"; title: modelData.name
+                                    sub: modelData.apps.slice(0, 5).join(", ") + (modelData.apps.length > 5 ? " +" + (modelData.apps.length - 5) : "")
+                                         + " · " + modelData.spaces + (modelData.spaces === 1 ? " workspace" : " workspaces")
+                                    Btn { text: "Rename"; onClicked: { win.layoutRenaming = modelData.id; layIn.text = modelData.name; layIn.forceActiveFocus(); } }
+                                    Btn { text: "Save open windows"; onClicked: Layouts.update(modelData.id) }
+                                    Btn { text: "Remove"; danger: true; onClicked: Layouts.remove(modelData.id) }
+                                    Btn { text: "Open"; primary: true; onClicked: { Layouts.open(modelData.id); Ui.settings = false; } }
+                                }
+                            }
+                            Row2 { visible: !Layouts.list.length; icon: "dashboard_customize"; title: "No layouts yet"; sub: "Arrange your apps, then save them below" }
+                        }
+                        Group {
+                            visible: scope.page === "layouts"; title: win.layoutRenaming ? "Rename" : "Save what's open now"
+                            Item {
+                                width: parent.width; height: 48
+                                Rectangle {
+                                    x: 12; width: parent.width - 24 - laySave.width - 8; height: 36; anchors.verticalCenter: parent.verticalCenter; radius: 12
+                                    color: Theme.tile; border.width: layIn.activeFocus ? 1.5 : 0; border.color: Theme.accent
+                                    TextInput { id: layIn; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter
+                                                color: Theme.text; font.family: Theme.font; font.pixelSize: 13; clip: true; maximumLength: 40
+                                                Keys.onReturnPressed: laySave.go()
+                                                Keys.onEscapePressed: { win.layoutRenaming = ""; layIn.text = ""; }
+                                                Txt { visible: !layIn.text; text: "A name, e.g. Work or Games"; color: Theme.sub; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter } }
+                                }
+                                Btn { id: laySave; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
+                                      text: win.layoutRenaming ? "Rename" : "Save"; primary: layIn.text.trim().length > 0
+                                      function go() {
+                                          if (!layIn.text.trim()) return;
+                                          if (win.layoutRenaming) Layouts.rename(win.layoutRenaming, layIn.text); else Layouts.save(layIn.text.trim());
+                                          win.layoutRenaming = ""; layIn.text = "";
+                                      }
+                                      onClicked: go() }
+                            }
+                            Txt { visible: !!Layouts.msg; x: 46; width: parent.width - 62; wrapMode: Text.WordWrap; font.pixelSize: 12; color: "#ff453a"; text: Layouts.msg }
+                        }
+                        Group {
+                            visible: scope.page === "layouts"; title: "Opening them"
+                            Row2 { icon: "search"; title: "Show layouts in search"; sub: "Type a layout's name (or “layout”) after tapping Super"
+                                   Toggle { on: Ui.opt("layoutsSearch"); onToggled: Ui.setOpt("layoutsSearch", !Ui.opt("layoutsSearch")) } }
+                        }
+
                         // ------------------------------------------------ notifications
                         Group {
                             visible: scope.page === "notifications"; title: "Focus · hold the Focus button in Control Center to switch"
@@ -1100,6 +1236,8 @@ Scope {
                             Row2 { icon: "swipe_vertical"; title: "Scroll speed"
                                    Segments { options: [["0.4", "Slow"], ["0.7", "Normal"], ["1", "Fast"], ["1.4", "Faster"]]
                                               value: String(win.hy?.["input:touchpad:scroll_factor"] ?? 0.7); onPicked: (v) => win.hset("input:touchpad:scroll_factor", Number(v)) } }
+                            Row2 { icon: "swipe_up"; title: "Four-finger swipes"; sub: "Up: the app library · down: Control Center"
+                                   Toggle { on: Ui.opt("gestures"); onToggled: Ui.setOpt("gestures", !Ui.opt("gestures")) } }
                         }
 
                         // ------------------------------------------------ accessibility
@@ -1158,14 +1296,23 @@ Scope {
 
                         // ------------------------------------------------ privacy & security
                         Group {
+                            visible: scope.page === "privacy"; title: "When something is watching or listening"
+                            Row2 { icon: "radio_button_checked"; title: "Dots in the top bar"; sub: "Green: camera · orange: microphone · blue: screen sharing. Click them to see which app"
+                                   Toggle { on: Ui.opt("privacyDots"); onToggled: Ui.setOpt("privacyDots", !Ui.opt("privacyDots")) } }
+                            Row2 { icon: "screen_share"; title: "Screen sharing too"; sub: "While an app sees your screen (a call, a recording)"
+                                   Toggle { on: Ui.opt("privacyScreen"); onToggled: Ui.setOpt("privacyScreen", !Ui.opt("privacyScreen")) } }
+                            Row2 { icon: "campaign"; title: "Tell me when an app starts"; sub: "A note on the island the moment an app turns one on"
+                                   Toggle { on: Ui.opt("privacyAlert"); onToggled: Ui.setOpt("privacyAlert", !Ui.opt("privacyAlert")) } }
+                        }
+                        Group {
                             visible: scope.page === "privacy"
-                            title: Privacy.history.length ? "Camera and microphone · this week" : "Camera and microphone"
+                            title: Privacy.history.length ? "Camera, microphone and screen · this week" : "Camera, microphone and screen"
                             Repeater {
                                 model: scope.page === "privacy" ? Privacy.history.slice(0, 25) : []
                                 Row2 {
                                     required property var modelData
-                                    icon: modelData.what === "cam" ? "videocam" : "mic"
-                                    title: modelData.app + " used the " + (modelData.what === "cam" ? "camera" : "microphone")
+                                    icon: modelData.what === "cam" ? "videocam" : modelData.what === "screen" ? "screen_share" : "mic"
+                                    title: modelData.app + (modelData.what === "screen" ? " saw your screen" : " used the " + (modelData.what === "cam" ? "camera" : "microphone"))
                                     sub: new Date(modelData.t).toLocaleString(Qt.locale(), "ddd d MMM, ") + Qt.formatTime(new Date(modelData.t), Ui.timeFmt)
                                 }
                             }

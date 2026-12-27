@@ -88,9 +88,14 @@ Rectangle {
     // the next calendar event within the hour (Settings › Calendar): it shares the reminder's spot, the sooner one shows
     readonly property bool hasEvent: Ui.calIsland && Agenda.upMinutes > 0 && Agenda.upMinutes <= 60
     readonly property bool eventFirst: hasEvent && (!hasReminder || Agenda.upMinutes < Atlas.nextMinutes)
-    readonly property bool hasSlot: hasReminder || hasEvent
+    // the weather when nothing else is there (Settings › Weather): the temperature, or rain coming in X min
+    readonly property bool hasWeather: Ui.opt("weatherIsland") && Weather.now.temp !== undefined
+    readonly property bool rainSlot: Ui.opt("weatherRain") && Weather.rainIn >= 0 && Weather.rainIn <= Ui.opt("weatherRainLead")
+    readonly property string slotKind: eventFirst ? "event" : hasReminder ? "alarm" : hasEvent ? "event" : rainSlot ? "rain" : hasWeather ? "weather" : ""
+    readonly property bool hasSlot: slotKind !== ""
+    readonly property real slotW: slotKind === "weather" ? 44 : 60
     readonly property var sizes: ({
-        idle: [(hasSlot ? 250 : 190) + (Shelf.items.length ? 46 : 0), 34], hover: [(hasSlot ? 300 : 250) + (Shelf.items.length ? 46 : 0), 38],
+        idle: [(hasSlot ? 190 + slotW : 190) + (Shelf.items.length ? 46 : 0), 34], hover: [(hasSlot ? 240 + slotW : 250) + (Shelf.items.length ? 46 : 0), 38],
         shelf: [Shelf.items.length ? Math.min(660, Math.max(480, Shelf.items.length * 92 + 44)) : 480, Shelf.items.length ? 168 : 128],
         info: [Math.max(280, Math.min(480, doneTm.advanceWidth + 140)), 40],
         snap: [400, 96], phone: [640, 344], pnote: [460, replyNote && st === "pnote" ? 128 : 90],
@@ -172,7 +177,7 @@ Rectangle {
         }
     }
     // updates waiting (once a day): click opens them in the Store
-    Connections { target: Updates; function onRemind(n) {
+    Connections { target: Updates; function onRemind(n) { if (!Ui.opt("updatesRemind")) return;
         root.showFlash("info", "system_update", n === 1 ? "1 update" : n + " updates", "Store", -1, 6000, () => Quickshell.execDetached(["qs", "-c", "daimler", "ipc", "call", "store", "page", "updates"])); } }
     Connections { target: Agenda   // calendar events: 10 minutes before, and at the start
         function onSoon(e, m) { if (!Ui.dnd || Ui.allowedNow("Calendar"))
@@ -180,12 +185,17 @@ Rectangle {
         function onStarting(e) { if (!Ui.dnd || Ui.allowedNow("Calendar"))
             root.showFlash("info", "event_available", e.title, "Now" + (e.join ? " · click to join" : e.where ? " · " + e.where : ""), -1, 20000, e.join ? () => Agenda.join(e) : null); }
     }
+    Connections { target: Privacy; function onStarted(what, app) { if (Ui.opt("privacyAlert"))
+        root.showFlash("info", what === "cam" ? "videocam" : what === "mic" ? "mic" : "screen_share", app,
+                       what === "cam" ? "Turned on the camera" : what === "mic" ? "Is using the microphone" : "Is sharing your screen", -1, 5000); } }
+    Connections { target: Weather; function onRainSoon(m) { if (!Ui.dnd)
+        root.showFlash("info", "rainy", "Rain in about " + m + " min", (Weather.now.place ? Weather.now.place + " · " : "") + "take an umbrella", -1, 12000); } }
     Connections { target: Updates; function onNewVersion(v) {
         root.showFlash("info", "new_releases", "Daimler " + v + " is available", "Click to see what's new", -1, 9000, () => Ui.openSettings("about")); } }
     Connections { target: GameMode; function onSwitched(on, name) {
         root.showFlash("info", "sports_esports", on ? "Game mode" : "Game mode off", on ? "Performance · quiet" : "Back to normal", -1, 2600, () => Ui.openSettings("power")); } }
     // something wrong with the laptop (Health): once on the island, and kept in the notifications
-    Connections { target: Health; function onAlert(a) {
+    Connections { target: Health; function onAlert(a) { if (!Ui.opt("healthIsland")) return;
         const icon = a.kind === "disk" ? "hard_drive" : a.kind === "space" ? "storage" : a.kind === "battery" ? "battery_alert" : a.kind === "hot" ? "device_thermostat" : "bug_report";
         root.showFlash("info", icon, a.title, a.sub, -1, 7000, () => Ui.openSettings("health"));
         Notifs.add({ app: "Daimler", summary: a.title, body: a.sub, icon: "dialog-warning", time: Date.now() }, true);
@@ -223,7 +233,7 @@ Rectangle {
                                 root.snapPath = path; root.snapKind = "phone"; root.flash = "snap"; flashTimer.interval = 7000; flashTimer.restart(); }
         function onAlert(icon, title, sub) { root.showFlash("info", icon, title, sub, -1, 2600, () => { Ui.shelfTab = "phone"; Ui.shelfScreen = ""; Ui.shelf = true; }); }
     }
-    Connections { target: Away; function onMorning() { if (!root.focusedScreen) return; Weather.refresh(); root.flash = "morning"; flashTimer.interval = 14000; flashTimer.restart(); } }
+    Connections { target: Away; function onMorning() { if (!root.focusedScreen || !Ui.opt("morningCard")) return; Weather.refresh(); root.flash = "morning"; flashTimer.interval = 14000; flashTimer.restart(); } }
     Connections { target: Phone
         function onHotspotOffer() { root.showFlash("info", "wifi_tethering", "Wi-Fi is gone", "Click to use " + Phone.hotspotName, -1, 15000, () => Phone.hotspot()); }
         function onHotspotResult(ok) { root.showFlash("info", ok ? "wifi_tethering" : "portable_wifi_off", ok ? "Connected to " + Phone.hotspotName : "Couldn't connect",
@@ -379,7 +389,7 @@ Rectangle {
         Timer { running: true; repeat: true; interval: 5000; triggeredOnStart: true; onTriggered: clock.text = Qt.formatTime(new Date(), Ui.timeFmt) }
         Row {
             visible: Shelf.items.length > 0
-            anchors.right: parent.right; anchors.rightMargin: root.hasSlot ? 62 : 14; anchors.verticalCenter: parent.verticalCenter
+            anchors.right: parent.right; anchors.rightMargin: root.hasSlot ? root.slotW + 2 : 14; anchors.verticalCenter: parent.verticalCenter
             spacing: 4
             DSym { icon: "inventory_2"; size: 15; color: Qt.rgba(1, 1, 1, 0.66); anchors.verticalCenter: parent.verticalCenter }
             DTxt { text: Shelf.items.length; font.pixelSize: 12; color: Qt.rgba(1, 1, 1, 0.66); anchors.verticalCenter: parent.verticalCenter }
@@ -388,8 +398,12 @@ Rectangle {
             visible: root.hasSlot
             anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
             spacing: 4
-            DSym { icon: root.eventFirst ? "event" : "alarm"; size: 15; color: Theme.islandAccent; anchors.verticalCenter: parent.verticalCenter }
-            DTxt { text: (root.eventFirst ? Agenda.upMinutes : Atlas.nextMinutes) + "m"; font.pixelSize: 12; color: Theme.islandAccent; anchors.verticalCenter: parent.verticalCenter }
+            readonly property color tint: root.slotKind === "weather" ? Qt.rgba(1, 1, 1, 0.75) : root.slotKind === "rain" ? "#64d2ff" : Theme.islandAccent
+            DSym { icon: ({ event: "event", alarm: "alarm", rain: "rainy", weather: Weather.now.icon || "partly_cloudy_day" })[root.slotKind] ?? "alarm"
+                   size: 15; color: parent.tint; anchors.verticalCenter: parent.verticalCenter }
+            DTxt { text: root.slotKind === "event" ? Agenda.upMinutes + "m" : root.slotKind === "alarm" ? Atlas.nextMinutes + "m"
+                       : root.slotKind === "rain" ? Math.max(1, Weather.rainIn) + "m" : (Weather.now.temp ?? "") + "°"
+                   font.pixelSize: 12; color: parent.tint; anchors.verticalCenter: parent.verticalCenter }
         }
     }
 
@@ -1188,7 +1202,8 @@ Rectangle {
                 Row { id: pActR; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 6
                     DTxt { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 12; color: Theme.islandAccent; font.weight: Font.DemiBold
                            text: (Activities.top?.progress ?? -1) >= 0 ? Math.round(Activities.top.progress * 100) + "%" : (Activities.top?.sub ?? "") }
-                    LiveBtn { visible: Activities.top?.kind === "phonecam"; icon: "stop"; onClicked: { if (Activities.top.id === "phonecam") Phone.camOff(); else Phone.micOff(); } } }
+                    LiveBtn { visible: Activities.top?.kind === "phonecam"; icon: "stop"; onClicked: { if (Activities.top.id === "phonecam") Phone.camOff(); else Phone.micOff(); } }
+                    LiveBtn { visible: Activities.top?.kind === "copy"; icon: "close"; onClicked: Activities.cancel(Activities.top.id) } }
             }
             Rectangle {   // screen recording
                 visible: Sys.recording

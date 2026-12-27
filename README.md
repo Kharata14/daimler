@@ -75,7 +75,8 @@ you use them:
 
 | What | Where it goes | What's sent |
 |---|---|---|
-| Weather on the island | wttr.in | your rough location, from your internet connection (or the city you set) |
+| Weather on the island | wttr.in, once a day | nothing; it answers with the town your internet connection is in (skipped if you type a place) |
+| Weather and rain forecast | Open-Meteo (open-meteo.com) | that town's coordinates, or the place you typed in Settings › Island |
 | Song lyrics | lrclib.net | the song's title and artist |
 | Teams you follow | ESPN's public scoreboards | the team or league |
 | Search the screen (Super+Shift+A) | uguu.se, then Google Lens | **the part of the screen you choose**, uploaded to a public file host for a few hours. Asks first. |

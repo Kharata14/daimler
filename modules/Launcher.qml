@@ -92,6 +92,12 @@ Overlay {
             } catch (e) {}
         }
         for (const a of actions) if ((!a.atlas || Atlas.voice) && (score(q, a.name) > 0 || score(q, a.sub) >= 3 || score(q, a.keys) >= 3)) out.push(Object.assign({ kind: "action" }, a));
+        // your layouts (Settings › Layouts): "work", "layout", "layout work"
+        if (Ui.opt("layoutsSearch"))
+            for (const l of Layouts.list)
+                if (score(q, l.name) > 0 || score(q, "layout " + l.name) >= 3 || (q.length >= 3 && "layouts".startsWith(q)))
+                    out.push({ kind: "action", name: "Open layout “" + l.name + "”", sub: l.apps.slice(0, 4).join(", ") + (l.spaces > 1 ? " · " + l.spaces + " workspaces" : ""),
+                               icon: "dashboard_customize", run: () => Layouts.open(l.id) });
         const raw = field.text.trim();
         // typed: Atlas does it quietly (no voice) and answers on the island. "atlas ..." or a
         // question mark puts him first, so Enter asks him even when an app name matches.

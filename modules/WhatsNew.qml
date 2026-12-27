@@ -23,11 +23,14 @@ Overlay {
     readonly property var pages: ({ "Wi-Fi": "wifi", "Bluetooth": "bt", "Sound": "sound", "Phone": "phone", "Appearance": "look",
                                     "Notifications": "notifications", "Calendar": "calendar", "Mouse & touchpad": "mouse",
                                     "Accessibility": "access", "Desktop & dock": "desktop", "Display": "display", "Atlas": "atlas",
-                                    "Battery & power": "power", "Keyboard": "keyboard", "About": "about" })
+                                    "Battery & power": "power", "Keyboard": "keyboard", "About": "about", "Island": "island",
+                                    "Layouts": "layouts", "Privacy & security": "privacy" })
     function iconFor(t) {
         const s = t.toLowerCase();
         return /calendar|event/.test(s) ? "calendar_month" : /iphone/.test(s) ? "phone_iphone" : /phone/.test(s) ? "smartphone"
-             : /light mode|dark mode|colour|color/.test(s) ? "contrast" : /version|update/.test(s) ? "new_releases"
+             : /light mode|dark mode|colour|color/.test(s) ? "contrast" : /version|update/.test(s) ? "update"
+             : /weather|rain/.test(s) ? "partly_cloudy_day" : /layout/.test(s) ? "dashboard_customize" : /cop(y|ies)|files/.test(s) ? "file_copy"
+             : /screen shar|sharing/.test(s) ? "screen_share" : /island/.test(s) ? "widgets"
              : /store|package/.test(s) ? "storefront" : /lock/.test(s) ? "lock" : /shortcut|key/.test(s) ? "keyboard" : "auto_awesome";
     }
     function inline(s) {   // the bits of Markdown a changelog line uses

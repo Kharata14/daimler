@@ -17,7 +17,9 @@ Singleton {
     property var queue: []
     property var spent: ({})              // ids offered in the current situation
 
+    readonly property var optFor: ({ saver: "sugSaver", balanced: "sugBalanced", resume: "sugResume", night: "sugNight" })   // Settings › Island
     function offer(s) {
+        if (root.optFor[s.id] && !Ui.opt(root.optFor[s.id])) return;
         if (root.spent[s.id] || (root.current && root.current.id === s.id) || root.queue.some(q => q.id === s.id)) return;
         const sp = Object.assign({}, root.spent); sp[s.id] = true; root.spent = sp;
         if (!root.current) { root.current = s; life.restart(); } else root.queue = [...root.queue, s];

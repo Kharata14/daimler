@@ -150,15 +150,17 @@ Variants {
         }
         Row {
             id: privacy
-            visible: (Privacy.mic || Privacy.cam) && !Ui.barHidden
+            visible: Ui.opt("privacyDots") && (Privacy.mic || Privacy.cam || Privacy.screen) && !Ui.barHidden
             x: (bubble.visible ? bubble.x + bubble.width : island.x + island.width) + 8
             y: island.y + Math.min(island.height, 34) / 2 - height / 2
             spacing: 5
             Rectangle { visible: Privacy.cam; width: 9; height: 9; radius: 4.5; color: "#30d158" }
             Rectangle { visible: Privacy.mic; width: 9; height: 9; radius: 4.5; color: "#ff9f0a" }
+            Rectangle { visible: Privacy.screen; width: 9; height: 9; radius: 4.5; color: "#0a84ff" }
             HoverHandler { id: privHov }
-            TapHandler { onTapped: island.showFlash("info", Privacy.cam ? "videocam" : "mic", (Privacy.cam ? "Camera" : "Microphone") + " in use",
-                                                    [...Privacy.camApps, ...Privacy.micApps].join(", "), -1, 3000) }
+            TapHandler { onTapped: island.showFlash("info", Privacy.cam ? "videocam" : Privacy.mic ? "mic" : "screen_share",
+                                                    [Privacy.cam ? "Camera" : "", Privacy.mic ? "Microphone" : "", Privacy.screen ? "Screen sharing" : ""].filter(x => x).join(", ") + " in use",
+                                                    [...new Set([...Privacy.camApps, ...Privacy.micApps, ...(Privacy.screen ? Privacy.screenApps : [])])].join(", "), -1, 4000) }
         }
         // drop things on the island to keep them on the shelf: a target a bit bigger than the island
         Item {

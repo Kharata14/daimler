@@ -6,6 +6,13 @@
     session.py peek        JSON {t, apps: [names]} of what would be reopened
     session.py restore     open them again (each on its first workspace, without switching to it)
 
+Layouts (Settings › Layouts, and search): a named set of apps on their workspaces, opened in one go.
+    session.py layouts                 JSON [{id, name, apps: [names], windows, spaces, t}]
+    session.py layout-save <name> [id] the windows open now (over layout <id> if given)
+    session.py layout-open <id>        open what's missing, each on its workspace; then go to the first
+    session.py layout-rename <id> <name> / layout-remove <id>
+Kept in ~/.config/daimler/layouts.json.
+
 Daimler saves every 2 minutes and right before Log out / Restart / Shut down. An empty desktop only
 replaces a saved session when it's still empty at the next save (so apps closing during a
 shutdown don't wipe it).
@@ -153,6 +160,123 @@ def restore():
     print(json.dumps({"opened": done}))
 
 
+LAYOUTS = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "daimler/layouts.json")
+
+
+def layouts_load():
+    try:
+        return json.load(open(LAYOUTS))
+    except (OSError, ValueError):
+        return []
+
+
+def layouts_keep(ls):
+    os.makedirs(os.path.dirname(LAYOUTS), exist_ok=True)
+    tmp = LAYOUTS + ".new"
+    json.dump(ls, open(tmp, "w"), indent=1)
+    os.replace(tmp, LAYOUTS)
+
+
+def command_for(w, entries):
+    e = find_entry(w["class"], w.get("initialClass"), w.get("argv", []), entries)
+    if e:
+        return (e["name"], re.sub(r"\s%[fFuUdDnNickvm]", "", e["exec"]).replace("%%", "%").strip())
+    return (w["class"], shlex.join(w["argv"]) if w.get("argv") else "")
+
+
+def layouts():
+    entries = desktop_entries()
+    out = []
+    for l in layouts_load():
+        names = []
+        for w in l.get("windows", []):
+            n = command_for(w, entries)[0]
+            if n not in names:
+                names.append(n)
+        out.append({"id": l["id"], "name": l["name"], "apps": names, "windows": len(l.get("windows", [])),
+                    "spaces": len({w["ws"] for w in l.get("windows", [])}), "t": l.get("t", 0)})
+    print(json.dumps(out))
+
+
+def layout_save(name, lid=None):
+    cs = clients() or []
+    wins = []
+    for c in sorted(cs, key=lambda c: ((c.get("workspace") or {}).get("id", 0), c.get("at", [0, 0])[0], c.get("at", [0, 0])[1])):
+        cls = c.get("class") or c.get("initialClass") or ""
+        ws = (c.get("workspace") or {}).get("id", 0)
+        if SKIP.match(cls) or ws <= 0:
+            continue
+        wins.append({"class": cls, "initialClass": c.get("initialClass", ""), "argv": cmdline(c.get("pid", 0)), "ws": ws})
+    if not wins:
+        print(json.dumps({"ok": False, "error": "No windows are open"}))
+        return
+    ls = layouts_load()
+    old = next((l for l in ls if l["id"] == lid), None) if lid else None
+    if old:
+        old.update(windows=wins, t=int(time.time()))
+    else:
+        lid = "l%d" % int(time.time() * 1000)
+        ls.append({"id": lid, "name": name.strip()[:40] or "Layout", "windows": wins, "t": int(time.time())})
+    layouts_keep(ls)
+    print(json.dumps({"ok": True, "id": lid, "windows": len(wins)}))
+
+
+def layout_open(lid):
+    l = next((l for l in layouts_load() if l["id"] == lid), None)
+    if not l:
+        print(json.dumps({"ok": False, "error": "No such layout"}))
+        return
+    entries = desktop_entries()
+    def app_key(cls, init, argv):   # the app (its .desktop entry), or else the window class
+        e = find_entry(cls, init, argv, entries)
+        return e["id"] if e else (cls or "").lower()
+    have = {}   # (app, workspace) -> how many are open there already
+    for c in clients() or []:
+        k = (app_key(c.get("class"), c.get("initialClass"), cmdline(c.get("pid", 0))), (c.get("workspace") or {}).get("id", 0))
+        have[k] = have.get(k, 0) + 1
+    opened = []
+    for w in l.get("windows", []):
+        k = (app_key(w["class"], w.get("initialClass"), w.get("argv", [])), w["ws"])
+        if have.get(k, 0) > 0:          # already there: not a second one
+            have[k] -= 1
+            continue
+        name, cmd = command_for(w, entries)
+        if not cmd:
+            continue
+        lua = f'hl.dsp.exec_cmd({json.dumps(cmd, ensure_ascii=False)}, {{ workspace = "{int(w["ws"])} silent" }})'
+        subprocess.run(["hyprctl", "dispatch", lua], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        opened.append(name)
+        time.sleep(0.35)                # in order, so tiled windows line up as they were
+    first = min((w["ws"] for w in l.get("windows", [])), default=0)
+    if first > 0:
+        subprocess.run(["hyprctl", "dispatch", f"hl.dsp.focus({{ workspace = {int(first)} }})"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    print(json.dumps({"ok": True, "opened": opened}))
+
+
+def layout_edit(lid, name=None, remove=False):
+    ls = layouts_load()
+    if remove:
+        ls = [l for l in ls if l["id"] != lid]
+    else:
+        for l in ls:
+            if l["id"] == lid:
+                l["name"] = name.strip()[:40] or l["name"]
+    layouts_keep(ls)
+    print(json.dumps({"ok": True}))
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
-    {"save": save, "peek": peek, "restore": restore, "rotate": rotate}.get(a[0] if a else "", lambda: sys.exit(2))()
+    cmd = a[0] if a else ""
+    if cmd == "layouts":
+        layouts()
+    elif cmd == "layout-save" and len(a) in (2, 3):
+        layout_save(a[1], a[2] if len(a) == 3 else None)
+    elif cmd == "layout-open" and len(a) == 2:
+        layout_open(a[1])
+    elif cmd == "layout-rename" and len(a) == 3:
+        layout_edit(a[1], name=a[2])
+    elif cmd == "layout-remove" and len(a) == 2:
+        layout_edit(a[1], remove=True)
+    else:
+        {"save": save, "peek": peek, "restore": restore, "rotate": rotate}.get(cmd, lambda: sys.exit(2))()

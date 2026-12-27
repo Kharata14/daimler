@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **Island settings** (Settings › Island): turn each thing the island shows on or off, in one place
+- **Weather on the island**: the temperature when nothing else is there, and a warning before it rains
+  (15 min, 30 min or an hour ahead). °C or °F, and any town (Settings › Island)
+- **Live progress for file copies**: copying and moving in Dolphin and other KDE apps shows on the island,
+  with a button to stop it; so do Store installs and updates
+- **Screen sharing dot**: a blue dot next to the camera and microphone dots while an app sees your
+  screen, and an optional note when an app starts using one (Settings › Privacy & security)
+- **Layouts**: save the apps open on their workspaces as "Work" or "Games", then open them all from
+  search or Settings › Layouts
+- Suggestions, the morning card, update and health notes, and four-finger swipes can each be turned off
+
 ## 0.2.1
 
 - **Windows-style shortcuts**, for hands used to Windows (Settings › Keyboard): Alt+Tab, Alt+F4, Super+arrows
