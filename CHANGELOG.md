@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - **Calendar on the island**: Google, Outlook, iCloud or any iCal address (Settings › Calendar). The next
   event's countdown, an alert 10 minutes before and at the start, and "click to join" for video calls
