@@ -27,7 +27,7 @@ everything, so you never need a terminal or a config file to change something.
   your mic, fingerprint unlock, and hibernating instead of dying when the battery runs out.
 - **Store**: install apps (Arch packages, Flatpak, AppImage) in a window. A file no app can open
   gets the right app offered; Windows programs run with Wine.
-- **Session restore**, per-app keyboard language, window positions remembered, Time Machine (Snapper).
+- **Session restore**, per-app keyboard language, window positions remembered, new apps on their own workspace if you like, Time Machine (Snapper).
 - **Tools**: voice typing anywhere (Super+H, Georgian or English, with your Gemini key), QR codes
   (share Wi-Fi with a phone, read one off the screen with Super+Shift+Q), reopen a closed window
   (Super+Shift+Z), VPN (WireGuard and OpenVPN files), eye-break reminders, shake the mouse to find the pointer.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.4
+
+- **New apps on a new workspace**: choose where apps open. "Where I am" works as before; "New
+  workspace" gives each app you open its own empty workspace (it stays put if the one you're on is
+  empty). Dialogs and small windows stay with their app, and your apps from last time still go back
+  to their own workspaces (Settings › Desktop & dock › Windows)
+
 ## 0.3.3
 
 - **Ready-made looks**: six looks to try in one click (Calm, Midnight, Sharp, Playful, Vivid, Focus).

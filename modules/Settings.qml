@@ -79,7 +79,7 @@ Scope {
                 calendar: "calendar google outlook icloud events meetings ics ical webcal reminders schedule agenda join zoom meet teams",
                 mouse: "mouse touchpad shake find cursor pointer big trackpad pointer speed acceleration scroll natural tap click left-handed",
                 access: "accessibility zoom magnifier text size font bigger pointer cursor colour filter color blind grey invert motion animations",
-                desktop: "desktop dock bar island widgets workspaces control center buttons vpn qr",
+                desktop: "desktop dock bar island widgets workspaces control center buttons vpn qr new apps open space windows",
                 display: "display screen monitor resolution refresh rate hz scale brightness night light hdmi external",
                 atlas: "atlas assistant voice ai gemini api key chat wake",
                 power: "battery power charging saver performance sleep lid refresh rate hz 60 144 hot heat temperature overheating hibernate",
@@ -311,6 +311,13 @@ Scope {
             Process { id: msSetP; onExited: msP.running = true }
             function mset(name, v) { const m = Object.assign({}, win.ms); m[name] = v; win.ms = m;
                                      msSetP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/hyprset.py", "mouse-set", name, String(v)]; msSetP.running = true; }
+            // where new apps open (hyprset.py windows / windows-set; hypr/rules.lua reads it)
+            property var wn: ({ newApps: "here" })
+            Process { id: wnP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/hyprset.py", "windows"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.wn = JSON.parse(text); } catch (e) {} } } }
+            Process { id: wnSetP; onExited: wnP.running = true }
+            function wnset(name, v) { const m = Object.assign({}, win.wn); m[name] = v; win.wn = m;
+                                      wnSetP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/hyprset.py", "windows-set", name, v]; wnSetP.running = true; }
             function wkey(name, on) { const w = Object.assign({}, win.wk); if (name === "all") { for (const k in w) w[k] = on; } else w[name] = on; win.wk = w;
                                       wkSetP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/hyprset.py", "key", name, on ? "on" : "off"]; wkSetP.running = true; }
             function loadPage(pg) {
@@ -322,6 +329,7 @@ Scope {
                 if (pg === "mouse" || pg === "access" || pg === "keyboard") hyP.running = true;
                 if (pg === "keyboard") wkP.running = true;
                 if (pg === "mouse") msP.running = true;
+                if (pg === "desktop") wnP.running = true;
                 if (pg === "time") timeP.running = true;
                 if (pg === "privacy") secP.running = true;
                 if (pg === "printers") prnP.running = true;
@@ -532,6 +540,11 @@ Scope {
                         }
                         Group {
                             visible: scope.page === "desktop"; title: "Windows"
+                            Row2 { icon: "add_to_photos"; title: "Where new apps open"
+                                   sub: win.wn.newApps === "new" ? "Each app gets its own empty workspace; dialogs stay with their app"
+                                                                 : "On the workspace you're on"
+                                   Segments { options: [["here", "Where I am"], ["new", "New workspace"]]
+                                              value: win.wn.newApps ?? "here"; onPicked: (v) => win.wnset("newApps", v) } }
                             Row2 { icon: "view_week"; title: "Scrolling row"; sub: "New windows open beside the current one at half width; Super + arrows move along the row" }
                             Row2 { icon: "swipe"; title: "Touchpad"; sub: "3 fingers: move a window · 4 fingers left/right: workspaces · 4 fingers up: app library, down: Control Center" }
                         }

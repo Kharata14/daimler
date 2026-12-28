@@ -48,6 +48,17 @@ rule({ title = ".*\\.exe" }, { immediate = true })
 rule({ title = ".*minecraft.*" }, { immediate = true })
 rule({ class = "^(steam_app).*" }, { immediate = true })
 
+-- Where new apps open (Settings › Desktop & dock › Windows, ~/.config/hypr/custom/daimler-windows.lua):
+-- "new" puts each new app window on the next empty workspace of its screen (staying put if the one you're
+-- on is empty). Floating windows (dialogs, pickers, picture-in-picture) stay with their app, and apps
+-- opened onto a set workspace (your apps from last time, layouts) still go there.
+do
+    local ok, o = pcall(dofile, (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/custom/daimler-windows.lua")
+    if ok and type(o) == "table" and o.newApps == "new" then
+        hl.window_rule({ match = { class = ".*", float = false }, workspace = "emptynm" })
+    end
+end
+
 rule({ float = 0 }, { no_shadow = true })   -- tiled windows have no shadow
 
 hl.workspace_rule({ workspace = "special:special", gaps_out = 30 })   -- the scratchpad (Super+S)

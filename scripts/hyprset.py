@@ -10,6 +10,9 @@
                                     Daimler's keys.lua; Hyprland reloads its config to use it right away
     hyprset.py mouse                JSON {findCursor, findCursorScale} (shake to find the cursor)
     hyprset.py mouse-set <name> <value>   ~/.config/hypr/custom/daimler-mouse.lua, then a reload
+    hyprset.py windows              JSON {newApps}: where new apps open ("here" or "new", an empty workspace)
+    hyprset.py windows-set newApps <here|new>   ~/.config/hypr/custom/daimler-windows.lua (hypr/rules.lua
+                                    reads it), then a reload
 
 Only options in OPTIONS can be set. Your own config files are never edited.
 """
@@ -145,6 +148,31 @@ def mouse_save(o):
         f.write("return { findCursor = %s, findCursorScale = %g }\n" % ("true" if o["findCursor"] else "false", o["findCursorScale"]))
     os.replace(tmp, MOUSE_LUA)
 
+WIN_LUA = os.path.join(HOME, ".config/hypr/custom/daimler-windows.lua")
+WIN = {"newApps": ("here", "new")}                        # the first is the default
+
+
+def win_load():
+    out = {k: v[0] for k, v in WIN.items()}
+    try:
+        text = open(WIN_LUA).read()
+    except OSError:
+        return out
+    for k, allowed in WIN.items():
+        m = re.search(r'\b%s\s*=\s*"(\w+)"' % k, text)
+        if m and m.group(1) in allowed:
+            out[k] = m.group(1)
+    return out
+
+
+def win_save(o):
+    os.makedirs(os.path.dirname(WIN_LUA), exist_ok=True)
+    tmp = WIN_LUA + ".new"
+    with open(tmp, "w") as f:
+        f.write("-- Written by Daimler Settings › Desktop & dock › Windows. Edit there, not here.\n")
+        f.write("return { " + ", ".join(f'{k} = "{o[k]}"' for k in WIN) + " }\n")
+    os.replace(tmp, WIN_LUA)
+
 
 def keys_load():
     try:
@@ -189,6 +217,16 @@ if __name__ == "__main__":
             except ValueError:
                 sys.exit(2)
         mouse_save(o)
+        out = hyprctl("reload").strip()
+        print(json.dumps({"ok": out == "ok", **o}))
+        sys.exit(0)
+    if a[:1] == ["windows"]:
+        print(json.dumps(win_load()))
+        sys.exit(0)
+    if a[:1] == ["windows-set"] and len(a) == 3 and a[1] in WIN and a[2] in WIN[a[1]]:
+        o = win_load()
+        o[a[1]] = a[2]
+        win_save(o)
         out = hyprctl("reload").strip()
         print(json.dumps({"ok": out == "ok", **o}))
         sys.exit(0)
