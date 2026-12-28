@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.6
+
+- **Tidier notifications in Control Center**: one card per app, with its name and icon on top and
+  each message on its own row (no more cards squashed into one). A card shows the newest two; "Show
+  N more" opens the rest. Hover a message for its ×, or clear the whole app from the card's ×
+
 ## 0.3.5
 
 - **Your own gestures**: choose what 3- and 4-finger swipes and pinches do on the touchpad: move or

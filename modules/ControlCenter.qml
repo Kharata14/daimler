@@ -43,19 +43,14 @@ PanelWindow {
 
     // detail page (hold / right-click Wi-Fi, Bluetooth, the mic, or the volume arrow)
     property string page: ""
-    // notifications, grouped by app: a closed group shows its newest with "N more"; open shows all
+    // notifications, grouped by app: one card per app, newest app first. A card shows its newest
+    // two; "Show N more" opens the rest.
     property var openGroups: ({})
     function toggleGroup(app) { const g = Object.assign({}, win.openGroups); if (g[app]) delete g[app]; else g[app] = true; win.openGroups = g; }
-    readonly property var notifRows: {
+    readonly property var notifGroups: {
         const order = [], by = {};
         for (const it of Notifs.list) { const k = it.app || it.summary || "?"; if (!by[k]) { by[k] = []; order.push(k); } by[k].push(it); }
-        const rows = [];
-        for (const k of order) {
-            const l = by[k];
-            if (l.length > 1 && win.openGroups[k]) { rows.push({ kind: "head", app: k }); for (const it of l) rows.push({ kind: "item", app: k, it: it, more: 0 }); }
-            else rows.push({ kind: "item", app: k, it: l[0], more: l.length - 1 });
-        }
-        return rows;
+        return order.map(k => ({ app: k, items: by[k] }));
     }
     property real nowMs: Date.now()
     Timer { running: Ui.cc; repeat: true; interval: 30000; triggeredOnStart: true; onTriggered: win.nowMs = Date.now() }
@@ -413,60 +408,85 @@ PanelWindow {
             }
             ListView {
                 Layout.columnSpan: 4; Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(contentHeight, 300)
+                Layout.preferredHeight: Math.min(contentHeight, 340)
                 visible: Notifs.list.length > 0
-                clip: true; spacing: 8
-                model: win.notifRows
+                clip: true; spacing: 10
+                boundsBehavior: Flickable.StopAtBounds
+                model: win.notifGroups
                 add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200 } }
-                removeDisplaced: Transition { NumberAnimation { property: "y"; duration: 260; easing.type: Easing.OutCubic } }
-                delegate: Item {
-                    id: nr
+                displaced: Transition { NumberAnimation { property: "y"; duration: 240; easing.type: Easing.OutCubic } }
+                delegate: Rectangle {
+                    id: gr
                     required property var modelData
-                    readonly property bool head: modelData.kind === "head"
-                    readonly property var it: modelData.it ?? null
-                    width: ListView.view.width; height: head ? 26 : 64 + (modelData.more > 0 ? 6 : 0)
-                    // an open group's header: the app, show less, clear the app
-                    Item {
-                        visible: nr.head; anchors.fill: parent
-                        Txt { x: 6; anchors.verticalCenter: parent.verticalCenter; text: nr.modelData.app || "Notifications"; font.weight: Font.DemiBold; font.pixelSize: 13 }
-                        Row {
-                            anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; spacing: 14
-                            Txt { text: "Show less"; color: Theme.accent; font.pixelSize: 12
-                                  MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: win.toggleGroup(nr.modelData.app) } }
-                            Sym { icon: "close"; size: 16; color: Theme.sub
-                                  MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: Notifs.dismissApp(nr.modelData.app) } }
-                        }
-                    }
-                    Rectangle {   // the stack behind a closed group
-                        visible: !nr.head && nr.modelData.more > 0
-                        x: 10; width: parent.width - 20; y: 12; height: 58; radius: Theme.r(16)
-                        color: Theme.tile; opacity: 0.6
-                    }
-                    Rectangle {
-                        visible: !nr.head
-                        width: parent.width; height: 64; radius: Theme.r(18)
-                        color: nm.containsMouse ? Theme.tileHover : Theme.tile
-                        MouseArea {   // a closed stack opens; otherwise: what clicking the popup does (open the chat ...)
-                            id: nm; anchors.fill: parent; hoverEnabled: true
-                            onClicked: {
-                                if (nr.modelData.more > 0) { win.toggleGroup(nr.modelData.app); return; }
-                                try { (nr.it?.n?.actions ?? []).find(a => a.identifier === "default")?.invoke(); } catch (e) {}
-                                Notifs.dismiss(nr.it.id);
+                    readonly property var items: modelData.items
+                    readonly property bool open: !!win.openGroups[modelData.app]
+                    readonly property var shown: open ? items : items.slice(0, 2)
+                    width: ListView.view.width; height: gcol.implicitHeight + 6
+                    radius: Theme.r(18); color: Theme.tile
+                    Column {
+                        id: gcol
+                        y: 2; width: parent.width
+                        // the app: icon, name, how many; show all / less; clear them
+                        Item {
+                            width: parent.width; height: 34
+                            IconImage { id: gIcon; x: 14; anchors.verticalCenter: parent.verticalCenter; implicitSize: 18
+                                        source: Quickshell.iconPath(gr.items[0]?.icon || (gr.modelData.app || "").toLowerCase(), "dialog-information") }
+                            Txt { anchors.left: gIcon.right; anchors.leftMargin: 8; anchors.right: gTools.left; anchors.rightMargin: 8
+                                  anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight
+                                  text: (gr.modelData.app || "Notifications") + (gr.items.length > 1 ? "  ·  " + gr.items.length : "")
+                                  font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.sub }
+                            Row {
+                                id: gTools
+                                anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 14
+                                Txt { visible: gr.open && gr.items.length > 2; text: "Show less"; color: Theme.accent; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter
+                                      MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: win.toggleGroup(gr.modelData.app) } }
+                                Sym { icon: "close"; size: 16; color: Theme.sub; anchors.verticalCenter: parent.verticalCenter
+                                      MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: Notifs.dismissApp(gr.modelData.app) } }
                             }
                         }
-                        Row {
-                            anchors.fill: parent; anchors.margins: 10; spacing: 10
-                            IconImage { implicitSize: 36; anchors.verticalCenter: parent.verticalCenter
-                                source: nr.it ? (nr.it.image || Quickshell.iconPath(nr.it.icon || (nr.it.app || "").toLowerCase(), "dialog-information")) : "" }
-                            Column { width: parent.width - 36 - 10 - 30 - 10; anchors.verticalCenter: parent.verticalCenter
-                                Item { width: parent.width; height: sumT.height
-                                    Txt { id: sumT; width: parent.width - ago.width - 6; text: nr.it?.summary ?? ""; font.weight: Font.DemiBold; font.pixelSize: 13 }
-                                    Txt { id: ago; anchors.right: parent.right; text: nr.it ? win.ago(nr.it.time) : ""; font.pixelSize: 11; color: Theme.sub } }
-                                Txt { width: parent.width; font.pixelSize: 12; color: Theme.sub
-                                      text: nr.modelData.more > 0 ? (nr.it?.body || nr.it?.app || "") + "  ·  " + nr.modelData.more + " more" : (nr.it?.body || nr.it?.app || "") } }
-                            Sym { icon: "close"; size: 18; color: Theme.sub; anchors.verticalCenter: parent.verticalCenter
-                                  MouseArea { anchors.fill: parent; anchors.margins: -8
-                                              onClicked: nr.modelData.more > 0 ? Notifs.dismissApp(nr.modelData.app) : Notifs.dismiss(nr.it.id) } }
+                        Repeater {
+                            model: gr.shown
+                            Item {
+                                id: row
+                                required property var modelData
+                                required property int index
+                                readonly property bool pic: /^(\/|file:|image:)/.test(modelData.image || "")
+                                width: gcol.width; height: rc.implicitHeight + 16
+                                Rectangle { visible: row.index > 0; x: 14; width: parent.width - 28; height: 1; color: Theme.ink(0.08) }
+                                Rectangle { anchors.fill: parent; anchors.leftMargin: 4; anchors.rightMargin: 4; radius: Theme.r(14)
+                                            color: rm.containsMouse ? Theme.ink(0.05) : "transparent" }
+                                MouseArea {   // what clicking the popup does (open the chat …)
+                                    id: rm; anchors.fill: parent; hoverEnabled: true
+                                    onClicked: { try { (row.modelData.n?.actions ?? []).find(a => a.identifier === "default")?.invoke(); } catch (e) {}
+                                                 Notifs.dismiss(row.modelData.id); }
+                                }
+                                ClippingRectangle {
+                                    id: rPic
+                                    visible: row.pic
+                                    x: 14; y: 9; width: 32; height: 32; radius: 16; color: Theme.ink(0.06)
+                                    Image { anchors.fill: parent; source: row.pic ? row.modelData.image : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true }
+                                }
+                                Column {
+                                    id: rc
+                                    x: row.pic ? 56 : 14; y: 8; width: parent.width - x - 14
+                                    spacing: 1
+                                    Item { width: parent.width; height: rSum.implicitHeight
+                                        Txt { id: rSum; width: parent.width - rAgo.width - 8; text: row.modelData.summary || row.modelData.app || ""
+                                              font.weight: Font.DemiBold; font.pixelSize: 13; elide: Text.ElideRight }
+                                        Txt { id: rAgo; anchors.right: parent.right; visible: !rm.containsMouse; text: win.ago(row.modelData.time); font.pixelSize: 11; color: Theme.sub }
+                                        Sym { anchors.right: parent.right; visible: rm.containsMouse; icon: "close"; size: 16; color: Theme.sub
+                                              MouseArea { anchors.fill: parent; anchors.margins: -8; onClicked: Notifs.dismiss(row.modelData.id) } } }
+                                    Txt { visible: text !== ""; width: parent.width; text: row.modelData.body || ""; font.pixelSize: 12; color: Theme.sub
+                                          wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
+                                }
+                            }
+                        }
+                        Item {   // the rest of this app's
+                            visible: !gr.open && gr.items.length > 2
+                            width: parent.width; height: 30
+                            Rectangle { x: 14; width: parent.width - 28; height: 1; color: Theme.ink(0.08) }
+                            Txt { x: 14; anchors.verticalCenter: parent.verticalCenter; text: "Show " + (gr.items.length - 2) + " more"; color: Theme.accent; font.pixelSize: 12 }
+                            MouseArea { anchors.fill: parent; onClicked: win.toggleGroup(gr.modelData.app) }
                         }
                     }
                 }
