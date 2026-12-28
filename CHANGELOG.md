@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.3
+
+- **Ready-made looks**: six looks to try in one click (Calm, Midnight, Sharp, Playful, Vivid, Focus).
+  They keep your wallpaper. Looks you save or share now also carry the icon shape, how things move
+  and the lock screen clock (Settings › Style)
+- **A picture for each workspace**: give any of workspaces 1 to 5 its own picture. It fades in when
+  you go there, and the glass widgets see it too. Colours still come from your wallpaper
+  (Settings › Appearance)
+- **Lock screen your way**: a Classic, Bold, Thin or Stacked clock, its own picture (blurred or
+  not), and you choose what shows under the clock: weather, your next event, the music playing
+  (click it to pause) and notifications (Settings › Style)
+- **How things move**: Smooth, Snappy, Bouncy or Minimal, for the whole desktop at once: windows,
+  workspaces, the island, panels and menus (Settings › Style)
+- **App icon shapes and icon packs**: show every app icon on the same tile (circle, squircle or
+  rounded square) in the dock and the app library, and choose an icon pack, or get Papirus in one
+  click (Settings › Style)
+- **Your own shortcuts**: press the keys, then choose an app, a website, a folder or a command.
+  Keys already in use are refused, so Daimler's own shortcuts never change (Settings › Keyboard)
+
 ## 0.3.2
 
 - **Search inside files**: the app library also finds documents, PDFs and screenshots by the words

@@ -83,8 +83,20 @@ hl.curve("snapIn",      { type = "bezier", points = { { 0.52, 0.03 }, { 0.72, 0.
 hl.curve("linger",      { type = "bezier", points = { { 1, -0.1 }, { 0.7, 0.85 } } })
 hl.curve("plainOut",    { type = "bezier", points = { { 0, 0 }, { 0, 1 } } })
 
+-- How things move (Settings › Style, ~/.config/hypr/custom/daimler-anim.lua): smooth (these),
+-- snappy (faster), bouncy (more overshoot), minimal (quick, no overshoot)
+local feel = "smooth"
+do
+    local ok, o = pcall(dofile, (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/custom/daimler-anim.lua")
+    if ok and type(o) == "table" and type(o.feel) == "string" then feel = o.feel end
+end
+local pace = ({ snappy = 0.65, bouncy = 1.1, minimal = 0.5 })[feel] or 1
+hl.curve("glassBounce", { type = "bezier", points = { { 0.18, 1.32 }, { 0.32, 1.0 } } })
+local spring = feel == "bouncy" and "glassBounce" or feel == "minimal" and "glassGlide" or "glassSpring"
 local function anim(leaf, speed, curve, style)
-    hl.animation({ leaf = leaf, enabled = true, speed = speed, bezier = curve, style = style })
+    if curve == "glassSpring" then curve = spring end
+    if feel == "minimal" and style and style:match("^popin") then style = "popin 95%" end
+    hl.animation({ leaf = leaf, enabled = true, speed = speed * pace, bezier = curve, style = style })
 end
 anim("windowsIn", 4.2, "glassSpring", "popin 82%")
 anim("windowsMove", 4, "glassSpring", "slide")

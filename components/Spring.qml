@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.services
 
 // The design's spring, ported 1:1 from the web prototype: every frame,
@@ -28,8 +29,11 @@ FrameAnimation {
 
     onTriggered: {
         const dt = Math.min(frameTime, 1 / 30), h = dt / 4;
-        // Reduce motion (Settings › Accessibility): quicker and critically damped, no bounce
-        const kk = Ui.reduceMotion ? k * 2.5 : k, cc = Ui.reduceMotion ? 2 * Math.sqrt(kk) : c;
+        // Reduce motion (Settings › Accessibility) or Minimal: quicker and critically damped, no bounce.
+        // How things move (Settings › Style): Snappy = same bounce, faster; Bouncy = more overshoot
+        const calm = Ui.reduceMotion || Theme.anim === "minimal";
+        const kk = calm ? k * 2.5 : Theme.anim === "snappy" ? k * 1.8 : Theme.anim === "bouncy" ? k * 0.9 : k;
+        const cc = calm ? 2 * Math.sqrt(kk) : Theme.anim === "snappy" ? c * 1.34 : Theme.anim === "bouncy" ? c * 0.62 : c;
         let x = value, v = velocity;
         for (let i = 0; i < 4; i++) { v += (-kk * (x - target) - cc * v) * h; x += v * h; }
         if (Math.abs(v) < precision * 10 && Math.abs(x - target) < precision) { x = target; v = 0; running = false; }

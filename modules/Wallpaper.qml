@@ -28,6 +28,12 @@ Variants {
         DesktopMenu { id: dmenu; screen: w.screen }
         MouseArea { anchors.fill: parent; z: 10; acceptedButtons: Qt.RightButton; onClicked: (m) => dmenu.popup(m.x, m.y) }
         Spring { id: px; target: -((Hypr.wsOn(w.modelData) - 1) % 5) * w.travel; k: 120; c: 20; precision: 0.1 }
+        // a workspace can have its own picture (Appearance › A picture for each workspace): it fades
+        // in over the wallpaper when you go there. Colours stay the wallpaper's.
+        readonly property string wsPic: (Ui.opt("wsWalls") || {})[String(Hypr.wsOn(w.modelData))] || ""
+        Item {
+            id: wall
+            anchors.fill: parent
         Image {
             id: img
             x: -w.travel * 2 + px.value
@@ -45,14 +51,51 @@ Variants {
             opacity: status === Image.Ready ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
         }
+        // two layers for workspace pictures, so one can fade out while the next fades in
+        Repeater {
+            model: 2
+            Image {
+                id: wsImg
+                required property int index
+                readonly property bool front: wsLayers.front === index
+                x: img.x; y: 0; width: img.width; height: img.height
+                source: ""
+                fillMode: Image.PreserveAspectCrop
+                sourceSize: img.sourceSize
+                asynchronous: true
+                cache: false
+                opacity: front && status === Image.Ready && source != "" ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
+                Component.onCompleted: wsLayers.imgs[index] = wsImg
+            }
+        }
+        }
+        QtObject {
+            id: wsLayers
+            property int front: -1                 // which layer shows (-1: none, the wallpaper)
+            property var imgs: []
+            readonly property string want: w.wsPic && w.width > 0 ? "file://" + w.wsPic : ""
+            onWantChanged: show()
+            Component.onCompleted: Qt.callLater(show)
+            function show() {
+                if (imgs.length < 2) return;
+                if (!want) { front = -1; return; }
+                if (front >= 0 && String(imgs[front].source) === want) return;
+                const next = front === 0 ? 1 : 0;
+                if (String(imgs[next].source) !== want) imgs[next].source = want;
+                front = next;
+            }
+        }
+        ShaderEffectSource { id: wallTex; anchors.fill: parent; sourceItem: w.wsPic ? wall : null; live: !!w.wsPic; visible: false }
         // Live wallpaper: the video plays over its still frame, only while you can see it: not
         // behind windows, not on battery (unless allowed), not while locked or during a game.
         readonly property bool covered: Hypr.clients.some(c => c.workspace?.id === Hypr.wsOn(w.modelData) && !c.hidden
                                                          && (!c.floating || c.fullscreen))
-        readonly property bool livePlay: !!Theme.live && !covered && !Ui.locked && !GameMode.active && !Ui.cc
+        readonly property bool livePlay: !!Theme.live && !covered && !w.wsPic && !Ui.locked && !GameMode.active && !Ui.cc
                                        && (!UPower.onBattery || Ui.opt("liveOnBattery"))
         Loader {
             active: !!Theme.live
+            visible: !w.wsPic
             x: img.x; y: 0; width: img.width; height: img.height
             sourceComponent: Video {
                 source: "file://" + Theme.live
@@ -70,7 +113,7 @@ Variants {
         DesktopWidgets {
             anchors.fill: parent
             screen: w.modelData
-            backdrop: img
+            backdrop: w.wsPic ? wallTex : img          // the glass sees the workspace picture too
             focus: Ui.deskEdit
             Keys.onEscapePressed: Ui.deskEdit = false
         }

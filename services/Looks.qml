@@ -29,6 +29,21 @@ Singleton {
     function setAuto(on, day, night, dayAt, nightAt) {
         root.run(["look-auto", on ? "on" : "off", day || "", night || "", String(dayAt ?? ""), String(nightAt ?? "")], (r) => { if (r.auto) root.auto = r.auto; root.autoCheck(true); });
     }
+    // ready-made looks (they keep your wallpaper) and the icon packs you have
+    property var starters: []
+    property var packs: ({ packs: [], now: "", papirus: false })
+    function useStarter(id) { root.run(["starter-use", id], (r) => { if (r.ok) root.used(r.look || ""); }); }
+    property bool packRestart: false     // a new icon pack: Daimler's own icons need a restart
+    // restart Daimler on purpose (daimler-watchdog knows; the same way an update does)
+    function restartDesktop() {
+        Quickshell.execDetached(["setsid", "sh", "-c", 'touch "${XDG_RUNTIME_DIR:-/tmp}/daimler-watchdog.deploy"; pkill -f "qs -c daimler$"; sleep 4; '
+                                 + 'pgrep -f "qs -c daimler$" >/dev/null || { cd "$HOME" && exec setsid qs -c daimler; }']);
+    }
+    function refreshPacks() { if (!packP.running) packP.running = true; }
+    Process { running: true; command: ["python3", "-I", root.py, "starters"]
+              stdout: StdioCollector { onStreamFinished: { try { root.starters = JSON.parse(text); } catch (e) {} } } }
+    Process { id: packP; running: true; command: ["python3", "-I", root.py, "icon-packs"]
+              stdout: StdioCollector { onStreamFinished: { try { root.packs = JSON.parse(text); } catch (e) {} } } }
     function name(id) { return (root.list.find(l => l.id === id) || {}).name || ""; }
     // "Dark · Vivid · square corners": what a look is, in a few words
     function describe(l) {

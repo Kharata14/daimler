@@ -143,7 +143,11 @@ Singleton {
         deskWidgets: [],
         textIndex: true,             // search inside documents and screenshots (services/TextIndex.qml)
         tzAuto: false,               // the time zone follows where you are (services/TimeZone.qml)
-        heatWarn: true,              // a note when the laptop gets very hot (services/Heat.qml)
+        heatWarn: true,
+        lockPic: "",                 // the lock screen's own picture ("" = the wallpaper)
+        lockBlur: true,
+        lockWeather: true, lockEvent: true, lockMusic: true, lockNotifs: true,
+        wsWalls: ({}),               // a picture for some workspaces {"2": "/path"} (Appearance)
         liveOnBattery: false,        // live wallpapers also play on battery (modules/Wallpaper.qml)
         lockMute: true,              // microphones muted while the screen is locked (modules/Lock.qml)
         lowBattAction: "save",       // battery almost empty: save (hibernate, else sleep) | sleep | off (services/LowBatt.qml)

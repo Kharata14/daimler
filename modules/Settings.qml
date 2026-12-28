@@ -70,7 +70,8 @@ Scope {
                 bt: "bluetooth headphones earbuds speaker mouse keyboard pair",
                 sound: "sound volume speakers microphone mic output input audio headphones",
                 phone: "phone samsung android kde connect mirror screen sms messages camera files share pair iphone ios apple bluetooth notifications",
-                look: "appearance dark light mode wallpaper background colour color theme pointer cursor dock hide icons",
+                look: "appearance dark light mode wallpaper background colour color theme pointer cursor dock hide icons workspace picture video live",
+                style: "style look looks ready-made share corners font windows gaps border glow dim icon shape icon pack papirus animation animations motion snappy bouncy lock screen clock lock picture",
                 notifications: "notifications do not disturb dnd quiet pop-ups alerts apps screen sharing presenting",
                 vpn: "vpn wireguard openvpn private network tunnel lock",
                 island: "island live progress downloads copies copying files steam store weather temperature rain umbrella celsius fahrenheit place city lyrics eye breaks rest 20",
@@ -81,10 +82,10 @@ Scope {
                 desktop: "desktop dock bar island widgets workspaces control center buttons vpn qr",
                 display: "display screen monitor resolution refresh rate hz scale brightness night light hdmi external",
                 atlas: "atlas assistant voice ai gemini api key chat wake",
-                power: "battery power charging saver performance sleep lid refresh rate hz 60 144",
-                keyboard: "keyboard layout language georgian english shortcuts key repeat typing windows alt tab alt+tab f4 snap win voice typing dictation speech reopen closed window qr code scan",
-                time: "date time clock zone timezone 24-hour 12-hour region",
-                privacy: "privacy security password clipboard clear camera microphone screen sharing dots indicator firewall encryption lock screen sleep idle clipboard history",
+                power: "battery power charging saver performance sleep lid refresh rate hz 60 144 hot heat temperature overheating hibernate",
+                keyboard: "keyboard layout language georgian english shortcuts key repeat typing windows alt tab alt+tab f4 snap win voice typing dictation speech reopen closed window qr code scan your own shortcuts custom hotkey add shortcut",
+                time: "date time clock zone timezone 24-hour 12-hour region travel follows",
+                privacy: "privacy security password clipboard clear camera microphone screen sharing dots indicator firewall encryption lock screen sleep idle clipboard history search inside files index fingerprint app permissions flatpak",
                 printers: "printers printing scanner cups",
                 apps: "default apps browser mail music video files open with",
                 startup: "startup login autostart apps",
@@ -289,6 +290,11 @@ Scope {
             property string layoutRenaming: ""
             property string lookRenaming: ""
             // Settings › Style: theme.py does the remembering; fonts you have, a few good ones first
+            // a file dialog for a picture (scripts/theme.py pick-picture); then(path) if one was chosen
+            function pickPicture(title, then) { const p = picP.createObject(win, { command: ["python3", "-I", Quickshell.shellDir + "/scripts/theme.py", "pick-picture", title] }); p.then = then; p.running = true; }
+            Component { id: picP; Process { id: pp; property var then: null
+                stdout: StdioCollector { onStreamFinished: { try { const r = JSON.parse(text); if (r.ok && pp.then) pp.then(r.path); } catch (e) {} } }
+                onExited: pp.destroy() } }
             function theme(...args) { Quickshell.execDetached(["python3", "-I", Quickshell.shellDir + "/scripts/theme.py", ...args]); }
             readonly property var allFonts: Qt.fontFamilies().filter(f => !/^(Noto (Sans|Serif) (?!$)|Noto Color|Noto Music|Material|Symbols|Nerd|DejaVu Math|Font Awesome)/.test(f) && !/(Mono|Emoji|Symbols|Icons)/.test(f))
             readonly property var fontPicks: [Theme.fontDefault, "Inter", "Noto Sans", "Roboto", "Cantarell", "Ubuntu", "IBM Plex Sans", "Open Sans", "Fira Sans",
@@ -376,7 +382,7 @@ Scope {
             Process { id: setP; onExited: { defP.running = true; autoP.running = true; } }
             function sys(args) { setP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/sysinfo.py", ...args]; setP.running = true; }
             Connections { target: scope; function onPageChanged() { if (scope.page === "storage") { if (!win.storage) storP.running = true; if (!junkP.running) junkP.running = true; win.junkArmed = ""; }
-                                                                    win.loadPage(scope.page); if (scope.page === "health") Health.refresh(); if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } if (scope.page === "phone") Phone.camStatus(); if (scope.page === "style") Looks.refresh(); } }
+                                                                    win.loadPage(scope.page); if (scope.page === "health") Health.refresh(); if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } if (scope.page === "phone") Phone.camStatus(); if (scope.page === "style") { Looks.refresh(); Looks.refreshPacks(); } } }
             Component.onCompleted: { win.loadPage(scope.page); if (scope.page === "storage") { storP.running = true; junkP.running = true; } if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; } if (scope.page === "health") Health.refresh(); if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } }
 
             // ---------------------------------------------------------- sidebar
@@ -975,6 +981,107 @@ Scope {
                                    Sym { icon: "chevron_right"; size: 20; color: Theme.sub } }
                         }
                         Group {
+                            id: scG
+                            visible: scope.page === "keyboard"; title: "Your shortcuts"
+                            // scripts/shortcuts.py: kept in ~/.config/hypr/custom, only on keys nothing else uses
+                            property var list: []
+                            property string keys: ""
+                            property string kind: "app"
+                            property string what: ""
+                            property string label: ""
+                            property string msg: ""
+                            readonly property string py: Quickshell.shellDir + "/scripts/shortcuts.py"
+                            function run(args, then) { const p = scP.createObject(scG, { command: ["python3", "-I", scG.py, ...args] }); p.then = then || null; p.running = true; }
+                            function refresh() { scG.run(["list"], (r) => scG.list = r); }
+                            function add() {
+                                if (!scG.keys) { scG.msg = "Click the keys box and press the keys first"; return; }
+                                scG.run(["add", scG.keys, scG.kind, scG.what, scG.label || scWhat.text], (r) => {
+                                    scG.msg = r.ok ? "" : r.error;
+                                    if (r.ok) { scG.keys = ""; scG.what = ""; scG.label = ""; scWhat.text = ""; scG.refresh(); } });
+                            }
+                            Component { id: scP; Process { id: sp; property var then: null
+                                stdout: StdioCollector { onStreamFinished: { try { const r = JSON.parse(text); if (sp.then) sp.then(r); } catch (e) {} } }
+                                onExited: sp.destroy() } }
+                            Connections { target: scope; function onPageChanged() { if (scope.page === "keyboard") scG.refresh(); } }
+                            Component.onCompleted: if (scope.page === "keyboard") scG.refresh()
+                            Repeater {
+                                model: scope.page === "keyboard" ? scG.list : []
+                                Row2 { required property var modelData
+                                       icon: ({ app: "apps", web: "add_link", folder: "folder_open", command: "terminal" })[modelData.kind] ?? "keyboard"
+                                       title: modelData.keys + " · " + (modelData.name || modelData.what)
+                                       sub: modelData.kind === "app" ? "Opens an app" : modelData.what
+                                       Btn { text: "Remove"; danger: true; onClicked: scG.run(["remove", modelData.keys], () => scG.refresh()) } }
+                            }
+                            Item {
+                                width: parent.width; height: 48
+                                Rectangle {   // press the keys here
+                                    id: scKeyBox
+                                    x: 12; width: 190; height: 36; anchors.verticalCenter: parent.verticalCenter; radius: Theme.r(12)
+                                    color: Theme.tile; border.width: activeFocus ? 1.5 : 0; border.color: Theme.accent
+                                    activeFocusOnTab: true
+                                    Txt { anchors.centerIn: parent; font.pixelSize: 13; font.weight: scG.keys ? Font.DemiBold : Font.Normal
+                                          color: scG.keys ? Theme.text : Theme.sub
+                                          text: scG.keys || (scKeyBox.activeFocus ? "Press the keys…" : "Click, then press keys") }
+                                    MouseArea { anchors.fill: parent; onClicked: scKeyBox.forceActiveFocus() }
+                                    Keys.onPressed: (e) => {
+                                        const m = [];
+                                        if (e.modifiers & Qt.MetaModifier) m.push("SUPER");
+                                        if (e.modifiers & Qt.ControlModifier) m.push("CTRL");
+                                        if (e.modifiers & Qt.AltModifier) m.push("ALT");
+                                        if (e.modifiers & Qt.ShiftModifier) m.push("SHIFT");
+                                        const k = e.key;
+                                        let n = "";
+                                        if (k >= Qt.Key_A && k <= Qt.Key_Z) n = String.fromCharCode(65 + k - Qt.Key_A);
+                                        else if (k >= Qt.Key_0 && k <= Qt.Key_9) n = String(k - Qt.Key_0);
+                                        else if (k >= Qt.Key_F1 && k <= Qt.Key_F12) n = "F" + (k - Qt.Key_F1 + 1);
+                                        else n = ({ [Qt.Key_Space]: "Space", [Qt.Key_Return]: "Return", [Qt.Key_Comma]: "Comma", [Qt.Key_Period]: "Period",
+                                                    [Qt.Key_Slash]: "Slash", [Qt.Key_Minus]: "Minus", [Qt.Key_Equal]: "Equal", [Qt.Key_Semicolon]: "Semicolon",
+                                                    [Qt.Key_Delete]: "Delete", [Qt.Key_Insert]: "Insert", [Qt.Key_Home]: "Home", [Qt.Key_End]: "End",
+                                                    [Qt.Key_Up]: "Up", [Qt.Key_Down]: "Down", [Qt.Key_Left]: "Left", [Qt.Key_Right]: "Right" })[k] || "";
+                                        e.accepted = true;
+                                        if (k === Qt.Key_Escape && !m.length) { scG.keys = ""; return; }
+                                        if (!n) return;                               // a modifier on its own: wait for the key
+                                        if (!m.length || (m.length === 1 && m[0] === "SHIFT")) { scG.msg = "Use Super, Ctrl or Alt with it"; return; }
+                                        scG.msg = ""; scG.keys = [...m, n].join(" + ");
+                                    }
+                                }
+                                Segments { anchors.left: scKeyBox.right; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                                           options: [["app", "App"], ["web", "Website"], ["folder", "Folder"], ["command", "Command"]]; value: scG.kind
+                                           onPicked: (v) => { scG.kind = v; scG.what = ""; scG.label = ""; scWhat.text = ""; } }
+                            }
+                            Item {
+                                width: parent.width; height: 48
+                                Rectangle {
+                                    x: 12; width: parent.width - 24 - scAdd.width - (scFolder.visible ? scFolder.width + 8 : 0) - 8; height: 36
+                                    anchors.verticalCenter: parent.verticalCenter; radius: Theme.r(12)
+                                    color: Theme.tile; border.width: scWhat.activeFocus ? 1.5 : 0; border.color: Theme.accent
+                                    TextInput { id: scWhat; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter
+                                                color: Theme.text; font.family: Theme.font; font.pixelSize: 13; clip: true; maximumLength: 500
+                                                onTextEdited: { scG.what = scG.kind === "app" ? "" : text; scG.label = ""; }
+                                                Keys.onReturnPressed: scG.add()
+                                                Txt { visible: !scWhat.text; anchors.verticalCenter: parent.verticalCenter; color: Theme.sub; font.pixelSize: 13
+                                                      text: ({ app: "Type an app's name, then pick it below", web: "An address, e.g. youtube.com", folder: "A folder, or choose one",
+                                                               command: "A command, e.g. kitty -e htop" })[scG.kind] } }
+                                }
+                                Btn { id: scFolder; visible: scG.kind === "folder"; anchors.right: scAdd.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
+                                      text: "Choose…"; onClicked: scG.run(["pick-folder"], (r) => { if (r.ok) { scG.what = r.path; scWhat.text = r.path; } }) }
+                                Btn { id: scAdd; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
+                                      text: "Add"; primary: !!scG.keys && !!scG.what; onClicked: scG.add() }
+                            }
+                            Flow {   // apps matching what you typed
+                                visible: scG.kind === "app" && scWhat.text.length >= 2 && !scG.what
+                                x: 12; width: parent.width - 24; spacing: 8; bottomPadding: 6
+                                Repeater {
+                                    model: parent.visible ? DesktopEntries.applications.values.filter(a => !a.noDisplay && a.name.toLowerCase().includes(scWhat.text.toLowerCase())).slice(0, 6) : []
+                                    Chip { required property var modelData; text: modelData.name
+                                           onClicked: { scG.what = modelData.id; scG.label = modelData.name; scWhat.text = modelData.name; } }
+                                }
+                            }
+                            Row2 { visible: scG.msg !== ""; icon: "error"; title: "Can't add it"; sub: scG.msg }
+                            Txt { x: 14; width: parent.width - 28; wrapMode: Text.WordWrap; color: Theme.sub; font.pixelSize: 11; bottomPadding: 8
+                                  text: "Keys that already do something keep doing it: pick ones that are free. Daimler's own shortcuts never change." }
+                        }
+                        Group {
                             visible: scope.page === "keyboard"; title: "Voice typing · Super + H"
                             Row2 { icon: "mic"; title: "Voice typing"; sub: Dictate.error ? Dictate.error : "Press Super+H, talk, press it again: the words are typed where you are. Uses Atlas's Gemini key"
                                    Toggle { on: Ui.opt("dictate"); onToggled: Ui.setOpt("dictate", !Ui.opt("dictate")) } }
@@ -1233,6 +1340,40 @@ Scope {
                         Txt { visible: scope.page === "style"; Layout.fillWidth: true; Layout.preferredWidth: 100; wrapMode: Text.WordWrap; color: Theme.sub; font.pixelSize: 13
                               text: "A look keeps everything about how the desktop looks: wallpaper, light or dark, colour, island, panels, corners, font and windows. Colours are in Appearance." }
                         Group {
+                            visible: scope.page === "style" && Looks.starters.length > 0; title: "Ready-made looks"
+                            Txt { x: 14; width: parent.width - 28; wrapMode: Text.WordWrap; color: Theme.sub; font.pixelSize: 12
+                                  text: "Try one: it keeps your wallpaper. Save it under Your looks to come back to what you have now first." }
+                            Flow {
+                                x: 12; width: parent.width - 24; spacing: 10; bottomPadding: 6
+                                Repeater {
+                                    model: scope.page === "style" ? Looks.starters : []
+                                    Rectangle {   // a small picture of the look: its light/dark, corners and accent tone
+                                        id: stc
+                                        required property var modelData
+                                        width: 150; height: 92; radius: Theme.r(14)
+                                        color: stM.containsMouse ? Theme.tileHover : Theme.tile
+                                        readonly property real cr: ({ round: 10, softer: 6, square: 2 })[modelData.corners] ?? 10
+                                        Rectangle {
+                                            x: 10; y: 10; width: parent.width - 20; height: 44; radius: stc.cr
+                                            color: stc.modelData.mode === "light" ? "#eef0f3" : "#1d2026"
+                                            border.width: stc.modelData.border ? 1 : 0; border.color: Theme.accent
+                                            Rectangle { x: 8; y: 8; width: 46; height: 28; radius: stc.cr * 0.7
+                                                        color: stc.modelData.mode === "light" ? "#ffffff" : "#2c3038" }
+                                            Rectangle { x: 60; y: 8; width: parent.width - 68; height: 12; radius: stc.cr * 0.5
+                                                        color: Theme.accent; opacity: ({ grey: 0.25, muted: 0.45, soft: 0.65, vivid: 1, playful: 0.9 })[stc.modelData.style] ?? 0.7 }
+                                            Rectangle { x: 60; y: 24; width: (parent.width - 68) * 0.6; height: 12; radius: stc.cr * 0.5
+                                                        color: stc.modelData.mode === "light" ? "#d8dbe0" : "#3a3f48" }
+                                        }
+                                        Txt { x: 12; y: 62; text: stc.modelData.name; font.pixelSize: 13; font.weight: Font.DemiBold }
+                                        Txt { anchors.right: parent.right; anchors.rightMargin: 12; y: 64; font.pixelSize: 11; color: Theme.sub
+                                              text: ({ smooth: "", snappy: "snappy", bouncy: "bouncy", minimal: "calm" })[stc.modelData.anim] ?? "" }
+                                        MouseArea { id: stM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                                    onClicked: Looks.useStarter(stc.modelData.id) }
+                                    }
+                                }
+                            }
+                        }
+                        Group {
                             visible: scope.page === "style"; title: "Your looks"
                             Repeater {
                                 model: scope.page === "style" ? Looks.list : []
@@ -1290,6 +1431,50 @@ Scope {
                             Row2 { icon: "rounded_corner"; title: "How round things are"; sub: "Panels, the island, the dock and app windows"
                                    Segments { options: [["round", "Round"], ["softer", "Softer"], ["square", "Square"]]; value: Theme.corners
                                               onPicked: (v) => { Theme.corners = v; win.theme("look", "corners", v); } } }
+                        }
+                        Group {
+                            visible: scope.page === "style"; title: "App icons"
+                            Row2 { icon: "apps"; title: "Shape"; sub: "In the dock and the app library"
+                                   Segments { options: [["asis", "As made"], ["circle", "Circle"], ["squircle", "Squircle"], ["rounded", "Rounded"]]; value: Theme.iconShape
+                                              onPicked: (v) => { Theme.iconShape = v; win.theme("look", "icons", v); } } }
+                            Row2 { icon: "category"; title: "Icon pack"
+                                   sub: Looks.packRestart ? "Apps use it now; restart Daimler to see it in the dock and app library"
+                                        : Looks.packs.packs.length > 1 ? "For apps, files and folders everywhere" : "Only one is installed"
+                                   Btn { visible: Looks.packRestart; primary: true; text: "Restart now"; onClicked: Looks.restartDesktop() }
+                                   Btn { visible: !Looks.packs.papirus && !Looks.packRestart; text: "Get Papirus"; onClicked: Ui.installApp("repo", "papirus-icon-theme", "Papirus icons", "") } }
+                            Flow {
+                                x: 12; width: parent.width - 24; spacing: 8; bottomPadding: 8
+                                Repeater {
+                                    model: scope.page === "style" ? Looks.packs.packs : []
+                                    Chip { required property var modelData; text: modelData.name; on: modelData.id === (Theme.iconPack || Looks.packs.now)
+                                           onClicked: { Theme.iconPack = modelData.id; Looks.packs = Object.assign({}, Looks.packs, { now: modelData.id });
+                                                        win.theme("look", "iconpack", modelData.id); Looks.packRestart = true; } }
+                                }
+                            }
+                        }
+                        Group {
+                            visible: scope.page === "style"; title: "Lock screen"
+                            Row2 { icon: "lock_clock"; title: "Clock"
+                                   Segments { options: [["classic", "Classic"], ["bold", "Bold"], ["thin", "Thin"], ["stacked", "Stacked"]]; value: Theme.lockClock
+                                              onPicked: (v) => { Theme.lockClock = v; win.theme("look", "lockclock", v); } } }
+                            Row2 { icon: "photo_library"; title: "Picture"; sub: Ui.opt("lockPic") ? Ui.opt("lockPic").split("/").pop() : "The same as your wallpaper"
+                                   Btn { visible: !!Ui.opt("lockPic"); text: "Use the wallpaper"; onClicked: Ui.setOpt("lockPic", "") }
+                                   Btn { text: "Choose…"; onClicked: win.pickPicture("Lock screen picture", (p) => Ui.setOpt("lockPic", p)) } }
+                            Row2 { icon: "blur_on"; title: "Blur the picture"
+                                   Toggle { on: Ui.opt("lockBlur"); onToggled: Ui.setOpt("lockBlur", !Ui.opt("lockBlur")) } }
+                            Row2 { icon: "visibility"; title: "Show"; sub: "Under the clock, for anyone who looks at the screen"
+                                   Chip { text: "Weather"; on: Ui.opt("lockWeather"); onClicked: Ui.setOpt("lockWeather", !Ui.opt("lockWeather")) }
+                                   Chip { text: "Next event"; on: Ui.opt("lockEvent"); onClicked: Ui.setOpt("lockEvent", !Ui.opt("lockEvent")) }
+                                   Chip { text: "Music"; on: Ui.opt("lockMusic"); onClicked: Ui.setOpt("lockMusic", !Ui.opt("lockMusic")) }
+                                   Chip { text: "Notifications"; on: Ui.opt("lockNotifs"); onClicked: Ui.setOpt("lockNotifs", !Ui.opt("lockNotifs")) } }
+                        }
+                        Group {
+                            visible: scope.page === "style"; title: "How things move"
+                            Row2 { icon: "motion_mode"; title: ({ smooth: "Smooth", snappy: "Snappy", bouncy: "Bouncy", minimal: "Minimal" })[Theme.anim] ?? "Smooth"
+                                   sub: ({ smooth: "Soft springs with a little bounce", snappy: "The same springs, quicker", bouncy: "More bounce, more fun",
+                                           minimal: "Quick, with no bounce (like Reduce motion)" })[Theme.anim] ?? ""
+                                   Segments { options: [["smooth", "Smooth"], ["snappy", "Snappy"], ["bouncy", "Bouncy"], ["minimal", "Minimal"]]; value: Theme.anim
+                                              onPicked: (v) => { Theme.anim = v; win.theme("look", "anim", v); } } }
                         }
                         Group {
                             visible: scope.page === "style"; title: "Windows"

@@ -66,6 +66,10 @@ Singleton {
     property string islandStyle: "black"         // black | tinted
     property string glassLevel: "normal"         // clear | normal | solid
     property string corners: "round"             // round | softer | square (Settings › Style)
+    property string iconShape: "asis"            // app icons: asis | circle | squircle | rounded
+    property string anim: "smooth"               // how things move: smooth | snappy | bouncy | minimal
+    property string lockClock: "classic"         // the lock screen clock: classic | bold | thin | stacked
+    property string iconPack: ""
     property bool glow: false                    // the active window glows in the accent
     property string gaps: "normal"               // none | small | normal | large
     property int border: 1                       // window border, 0-3 px
@@ -88,6 +92,8 @@ Singleton {
         onLoaded: { try { const t = JSON.parse(text()); root.wallpaper = t.wallpaper || ""; root.live = t.live || ""; root.accentFrom = t.accent || "wallpaper";
                           root.colorStyle = t.style || "auto"; root.islandStyle = t.island || "black"; root.glassLevel = t.glass || "normal";
                           root.corners = t.corners || "round"; root.glow = !!t.glow; root.gaps = t.gaps || "normal"; root.border = t.border ?? 1;
-                          root.dim = t.dim || "light"; root.fontChoice = t.font || ""; } catch (e) {} }
+                          root.dim = t.dim || "light"; root.fontChoice = t.font || "";
+                          root.iconShape = t.icons || "asis"; root.anim = t.anim || "smooth"; root.lockClock = t.lockclock || "classic";
+                          root.iconPack = t.iconpack || ""; } catch (e) {} }
     }
 }

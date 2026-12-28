@@ -308,6 +308,48 @@ Item {
                     onClicked: { pickP.running = false; pickP.running = true; }
                     Process { id: pickP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/theme.py", "pick"]; onExited: root.listWalls() }
                 }
+                // a picture for each workspace (modules/Wallpaper.qml fades it in when you go there)
+                SectionLabel { visible: root.page === "look"; text: "A picture for each workspace" }
+                Row {
+                    visible: root.page === "look"
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Repeater {
+                        model: root.page === "look" ? 5 : 0
+                        Rectangle {
+                            id: wsT
+                            required property int index
+                            readonly property string n: String(index + 1)
+                            readonly property string pic: (Ui.opt("wsWalls") || {})[n] || ""
+                            width: 72; height: 46; radius: Theme.r(10); clip: true
+                            color: Theme.tile
+                            border.width: wsM.containsMouse ? 2 : 0; border.color: Theme.accent
+                            Image { anchors.fill: parent; anchors.margins: 2; fillMode: Image.PreserveAspectCrop; asynchronous: true
+                                    sourceSize: Qt.size(144, 92); source: "file://" + (wsT.pic || Theme.wallpaper); opacity: wsT.pic ? 1 : 0.35 }
+                            Text { anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.margins: 5; text: wsT.n
+                                   color: "#ffffff"; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.Bold; style: Text.Outline; styleColor: Qt.rgba(0, 0, 0, 0.5) }
+                            MouseArea { id: wsM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: { wsPick.n = wsT.n; wsPick.running = false; wsPick.running = true; } }
+                            Rectangle {   // × : back to the wallpaper
+                                visible: !!wsT.pic && wsM.containsMouse || xM.containsMouse
+                                anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 4
+                                width: 18; height: 18; radius: 9; color: Qt.rgba(0, 0, 0, 0.6)
+                                Sym { anchors.centerIn: parent; icon: "close"; size: 12; color: "#ffffff" }
+                                MouseArea { id: xM; anchors.fill: parent; hoverEnabled: true
+                                    onClicked: { const m = Object.assign({}, Ui.opt("wsWalls") || {}); delete m[wsT.n]; Ui.setOpt("wsWalls", m); } }
+                            }
+                        }
+                    }
+                    Process {
+                        id: wsPick
+                        property string n: ""
+                        command: ["python3", "-I", Quickshell.shellDir + "/scripts/theme.py", "pick-picture", "Picture for workspace " + n]
+                        stdout: StdioCollector { onStreamFinished: { try { const r = JSON.parse(text);
+                            if (r.ok) { const m = Object.assign({}, Ui.opt("wsWalls") || {}); m[wsPick.n] = r.path; Ui.setOpt("wsWalls", m); } } catch (e) {} } }
+                    }
+                }
+                Text { visible: root.page === "look"; Layout.fillWidth: true; wrapMode: Text.WordWrap; font.family: Theme.font; font.pixelSize: 11; color: Theme.sub
+                       text: "Click one to choose its picture; faded ones use your wallpaper. Colours always come from the wallpaper" }
                 Entry {
                     visible: root.page === "look" && !!Theme.live
                     Layout.topMargin: 6

@@ -177,7 +177,7 @@ Variants {
                         scale: cell.s
                         transform: Translate { y: -(cell.s - 1) * 20 + lift.value }
 
-                        IconImage {
+                        AppIcon {
                             visible: cell.modelData.kind === "app"
                             anchors.fill: parent
                             source: Quickshell.iconPath(cell.entry?.icon || cell.modelData.key, "application-x-executable")

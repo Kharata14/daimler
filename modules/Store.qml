@@ -47,6 +47,7 @@ Scope {
             Quickshell.execDetached(["sh", "-c", "python3 -I \"$0\" refresh >/dev/null; xdg-open \"$1\"", OpenWith.py, scope.thenOpen]);
         scope.thenOpen = "";
         OpenWith.refresh();
+        Looks.refreshPacks();          // a new icon pack shows up in Settings › Style
     }
     function busy(name) { return (scope.job && scope.job.name === name) || scope.queue.some(q => q.name === name); }
     Process {

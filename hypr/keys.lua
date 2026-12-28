@@ -368,3 +368,17 @@ do
         slow:set_enabled(false)
     end
 end
+
+-- Your own shortcuts (Settings › Keyboard › Your shortcuts, ~/.config/hypr/custom/daimler-shortcuts.lua):
+-- added after all of Daimler's own, and only on keys nothing else uses (Settings checks that)
+do
+    local config = os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")
+    local ok, list = pcall(dofile, config .. "/hypr/custom/daimler-shortcuts.lua")
+    if ok and type(list) == "table" then
+        for _, s in ipairs(list) do
+            if type(s) == "table" and type(s.keys) == "string" and type(s.cmd) == "string" then
+                pcall(key, s.keys, run(s.cmd), { description = "Yours: " .. tostring(s.name or s.cmd) })
+            end
+        end
+    end
+end

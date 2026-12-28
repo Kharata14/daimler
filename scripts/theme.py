@@ -26,6 +26,9 @@ Looks (Settings › Style): everything about how the desktop looks, saved under 
     theme.py look-rename <id> <name> / look-remove <id>
     theme.py look-export <id>    save it as a .daimler-look file you can share (a file dialog asks where)
     theme.py look-import [file]  add a look from such a file (a file dialog if no file is given)
+    theme.py starters            JSON: the ready-made looks; starter-use <id> puts one on (keeps your wallpaper)
+    theme.py icon-packs          JSON {packs: [{id, name}], now, papirus}: the icon packs you have
+    theme.py pick-picture [title]   a file dialog: JSON {ok, path} (nothing is changed)
     theme.py look-auto <on|off> [day id] [night id] [dayAt] [nightAt]   a day look and a night look
 
 Wallpapers: yours in ~/Pictures/Wallpapers, Daimler's in ~/.local/share/wallpapers/Daimler.
@@ -186,7 +189,94 @@ GAPS = {"none": (0, 0), "small": (2, 3), "normal": (4, 5), "large": (8, 14)}
 DIM = {"off": 0.0, "light": 0.05, "medium": 0.12, "strong": 0.22}
 HYPRSET = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hyprset.py")
 LOOKS = os.path.join(CONF, "daimler", "looks.json")
-LOOK_KEYS = ("wallpaper", "mode", "accent", "style", "island", "glass", "corners", "font", "glow", "gaps", "border", "dim")
+LOOK_KEYS = ("wallpaper", "mode", "accent", "style", "island", "glass", "corners", "font", "glow", "gaps", "border", "dim",
+             "icons", "anim", "lockclock", "iconpack")
+# newer parts of a look: app icon shape, how things move, the lock screen clock (Settings › Style)
+LOOK_MORE = {"icons": ("asis", "circle", "squircle", "rounded"), "anim": ("smooth", "snappy", "bouncy", "minimal"),
+             "lockclock": ("classic", "bold", "thin", "stacked")}
+ANIM_LUA = os.path.join(HOME, ".config/hypr/custom/daimler-anim.lua")
+# ready-made looks (Settings › Style): they keep your wallpaper
+STARTERS = [
+    {"id": "s-calm", "name": "Calm", "mode": "light", "style": "soft", "corners": "round", "glass": "normal", "island": "black",
+     "gaps": "normal", "border": 1, "dim": "light", "icons": "squircle", "anim": "smooth", "lockclock": "classic"},
+    {"id": "s-midnight", "name": "Midnight", "mode": "dark", "style": "muted", "corners": "softer", "glass": "solid", "island": "tinted",
+     "gaps": "small", "border": 1, "dim": "medium", "icons": "asis", "anim": "smooth", "lockclock": "thin"},
+    {"id": "s-sharp", "name": "Sharp", "mode": "dark", "style": "grey", "corners": "square", "glass": "solid", "island": "black",
+     "gaps": "small", "border": 2, "dim": "light", "icons": "rounded", "anim": "snappy", "lockclock": "bold"},
+    {"id": "s-playful", "name": "Playful", "mode": "light", "style": "playful", "corners": "round", "glass": "clear", "island": "tinted",
+     "glow": True, "gaps": "large", "border": 1, "dim": "off", "icons": "circle", "anim": "bouncy", "lockclock": "stacked"},
+    {"id": "s-vivid", "name": "Vivid", "mode": "dark", "style": "vivid", "corners": "round", "glass": "normal", "island": "tinted",
+     "glow": True, "gaps": "normal", "border": 1, "dim": "light", "icons": "squircle", "anim": "smooth", "lockclock": "bold"},
+    {"id": "s-focus", "name": "Focus", "mode": "dark", "style": "grey", "corners": "softer", "glass": "solid", "island": "black",
+     "gaps": "none", "border": 0, "dim": "strong", "icons": "asis", "anim": "minimal", "lockclock": "thin"},
+]
+
+
+def icon_packs():
+    """Installed icon themes with app icons (not cursor themes), as [{id, name}]."""
+    out = {}
+    for d in (os.path.join(HOME, ".local/share/icons"), os.path.join(HOME, ".icons"), "/usr/share/icons"):
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            continue
+        for n in names:
+            idx = os.path.join(d, n, "index.theme")
+            if n in out or n in ("hicolor", "locolor", "default") or not os.path.isfile(idx):
+                continue
+            try:
+                txt = open(idx, encoding="utf-8", errors="replace").read(20000)
+            except OSError:
+                continue
+            if "Directories=" not in txt or not re.search(r"(^|[/,=])apps", txt, re.M):
+                continue
+            m = re.search(r"^Name=(.+)$", txt, re.M)
+            out[n] = {"id": n, "name": (m.group(1).strip() if m else n)[:40]}
+    return list(out.values())
+
+
+def icon_pack_now():
+    sect = ""
+    try:
+        with open(os.path.join(HOME, ".config/kdeglobals"), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = line.strip()
+                if line.startswith("["):
+                    sect = line
+                elif sect == "[Icons]" and line.startswith("Theme="):
+                    return line[6:].strip()
+    except OSError:
+        pass
+    r = run("gsettings", "get", "org.gnome.desktop.interface", "icon-theme", timeout=5)
+    return r.stdout.strip().strip("'") if r.returncode == 0 else ""
+
+
+def set_icon_pack(name):
+    if name not in {p["id"] for p in icon_packs()}:
+        return {"ok": False, "error": "not installed"}
+    kw = shutil.which("kwriteconfig6") or shutil.which("kwriteconfig5")
+    if kw:
+        run(kw, "--file", "kdeglobals", "--group", "Icons", "--key", "Theme", name, timeout=5)
+    if shutil.which("gsettings"):
+        run("gsettings", "set", "org.gnome.desktop.interface", "icon-theme", name, timeout=5)
+    # KDE apps (and the desktop) pick it up now: KGlobalSettings "icons changed"
+    if shutil.which("dbus-send"):
+        run("dbus-send", "--session", "--type=signal", "/KIconLoader", "org.kde.KIconLoader.iconChanged", "int32:0", timeout=5)
+        run("dbus-send", "--session", "--type=signal", "/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", "int32:4", "int32:0", timeout=5)
+    save(dict(load(), iconpack=name))
+    return {"ok": True, "restart": True}
+
+
+def set_anim(value):
+    """How things move: the desktop reads it from the theme; Hyprland's window animations from ANIM_LUA."""
+    old = load().get("anim", "smooth")
+    save(dict(load(), anim=value))
+    os.makedirs(os.path.dirname(ANIM_LUA), exist_ok=True)
+    write(ANIM_LUA, "-- Daimler Settings › Style › How things move (written by Daimler)\nreturn { feel = \"%s\" }\n" % value)
+    if old != value and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        run("hyprctl", "reload", timeout=10)
+    return {"ok": True}
+
 
 
 def matugen(*args, timeout=60):
@@ -453,6 +543,15 @@ def hyprset(opt, value):
 
 
 def set_look(key, value, recolour=True):
+    if key in LOOK_MORE:
+        if value not in LOOK_MORE[key]:
+            return {"ok": False, "error": "unknown"}
+        if key == "anim":
+            return set_anim(value)
+        save(dict(load(), **{key: value}))
+        return {"ok": True}
+    if key == "iconpack":
+        return set_icon_pack(value)
     ok = {"island": ("black", "tinted"), "glass": ("clear", "normal", "solid"), "corners": tuple(CORNERS),
           "glow": ("on", "off")}
     if key == "font" and value == "default":
@@ -545,6 +644,10 @@ def look_use(lid, look=None):
     for k in ("gaps", "dim"):
         set_window(k, l[k])
     set_window("border", str(l["border"]))
+    for k, d in (("icons", "asis"), ("lockclock", "classic"), ("anim", "smooth")):
+        set_look(k, l.get(k) if l.get(k) in LOOK_MORE[k] else d)
+    if l.get("iconpack") and l["iconpack"] != load().get("iconpack"):
+        set_look("iconpack", l["iconpack"])          # only if it's installed here
     s = load()
     if l.get("accent") and (l["accent"] in ("wallpaper",) or HEX.match(l["accent"]) or re.match(r"^wallpaper:[0-3]$", l["accent"])):
         s["accent"] = l["accent"]
@@ -638,6 +741,11 @@ def look_import(path=None):
             if isinstance(raw.get("accent"), str) and (raw["accent"] == "wallpaper" or HEX.match(raw["accent"])
                                                        or re.match(r"^wallpaper:[0-3]$", raw["accent"])):
                 look["accent"] = raw["accent"].lower()
+            for k, allowed in LOOK_MORE.items():
+                if raw.get(k) in allowed:
+                    look[k] = raw[k]
+            if isinstance(raw.get("iconpack"), str) and re.fullmatch(r"[\w.+ -]{1,60}", raw["iconpack"]):
+                look["iconpack"] = raw["iconpack"]
             if raw.get("border") in (0, 1, 2, 3):
                 look["border"] = raw["border"]
             if isinstance(raw.get("glow"), bool):
@@ -725,6 +833,20 @@ def main(a):
         cols = [c.strip().lower() for c in r.stdout.split() if HEX.match(c.strip())][:4]
         save(dict(load(), sources=cols, sourcesFor=key))
         return cols
+    if cmd == "pick-picture":      # a file dialog; just says which picture (for a workspace, the lock screen)
+        start = (wallpaper_dirs() or [pictures()])[0]
+        r = subprocess.run(["kdialog", "--getopenfilename", start, "Pictures (" + " ".join("*" + e for e in IMAGES) + ")",
+                            "--title", a[1] if len(a) > 1 else "Choose a picture"], capture_output=True, text=True)
+        p = r.stdout.strip()
+        return {"ok": bool(p) and os.path.isfile(p), "path": p}
+    if cmd == "icon-packs":
+        return {"packs": icon_packs(), "now": load().get("iconpack") or icon_pack_now(),
+                "papirus": any(p["id"].startswith("Papirus") for p in icon_packs())}
+    if cmd == "starters":
+        return STARTERS
+    if cmd == "starter-use" and len(a) == 2:
+        st = next((x for x in STARTERS if x["id"] == a[1]), None)
+        return look_use(None, look=dict(st)) if st else {"ok": False, "error": "No such look"}
     if cmd == "look" and len(a) > 2:
         return set_look(a[1], a[2])
     if cmd == "window" and len(a) > 2:

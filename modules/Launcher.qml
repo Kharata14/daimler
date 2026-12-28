@@ -380,7 +380,7 @@ Overlay {
             Behavior on color { ColorAnimation { duration: 120 } }
         }
         Spring { id: dropS; target: at.dropTarget ? 1.12 : 1; k: 300; c: 22; precision: 0.001 }
-        IconImage {
+        AppIcon {
             id: icon
             visible: !at.folder
             anchors.horizontalCenter: parent.horizontalCenter
