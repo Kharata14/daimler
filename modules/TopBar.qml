@@ -258,6 +258,11 @@ Variants {
                         }
                     }
                 } }
+            Component { id: gitC; Row { property bool want: !!Dev.ctx.branch; spacing: 4   // the git branch of the window you're in
+                Sym { icon: "commit"; size: 16; anchors.verticalCenter: parent.verticalCenter }
+                Txt { text: (Dev.ctx.branch || "").length > 22 ? Dev.ctx.branch.slice(0, 21) + "…" : (Dev.ctx.branch || ""); font.pixelSize: 12; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+                Rectangle { visible: Dev.ctx.dirty > 0; width: 6; height: 6; radius: 3; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+                Txt { visible: Dev.ctx.ahead > 0 || Dev.ctx.behind > 0; text: (Dev.ctx.ahead > 0 ? "↑" + Dev.ctx.ahead : "") + (Dev.ctx.behind > 0 ? "↓" + Dev.ctx.behind : ""); font.pixelSize: 11; color: Theme.sub; anchors.verticalCenter: parent.verticalCenter } } }
             Component { id: vpnC; Sym { property bool want: Ui.opt("vpnBar") && !!Vpn.active; icon: "vpn_lock"; size: 16 } }   // a VPN is on
             Component { id: wifiC; Sym { icon: Sys.airplane ? "flight" : Tether.usbMain ? "usb" : Sys.wifi ? (Sys.ssid ? "wifi" : "signal_wifi_bad") : "wifi_off"; size: 17 } }
             Component { id: btC; Sym { property bool want: Sys.bt; icon: "bluetooth"; size: 16 } }
@@ -298,7 +303,7 @@ Variants {
                         active: modelData.on
                         visible: active && !!item && (item.want ?? true)    // (item.visible would follow ours: never back)
                         anchors.verticalCenter: parent.verticalCenter
-                        sourceComponent: ({ tray: trayC, vpn: vpnC, wifi: wifiC, bt: btC, dnd: dndC, battery: battC, volume: volC,
+                        sourceComponent: ({ tray: trayC, git: gitC, vpn: vpnC, wifi: wifiC, bt: btC, dnd: dndC, battery: battC, volume: volC,
                                             keyboard: kbdC, weather: weatherC, clock: clockC })[modelData.id] ?? null
                     }
                 }

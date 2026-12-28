@@ -28,6 +28,7 @@ everything, so you never need a terminal or a config file to change something.
   your mic, fingerprint unlock, and hibernating instead of dying when the battery runs out.
 - **Store**: install apps (Arch packages, Flatpak, AppImage) in a window. A file no app can open
   gets the right app offered; Windows programs run with Wine.
+- **For programmers**: git branch in the bar, pull request checks and dev servers on the island, projects and quick tools (uuid, hashes, base64, timestamps) in search.
 - **Phone over USB**: tethering noticed, shown, and moved to Wi-Fi when the cable stalls.
 - **Session restore**, per-app keyboard language, window positions remembered, new apps on their own workspace if you like, Time Machine (Snapper), and every log in one place (look at them, or save a .zip to send).
 - **Tools**: voice typing anywhere (Super+H, Georgian or English, with your Gemini key), QR codes

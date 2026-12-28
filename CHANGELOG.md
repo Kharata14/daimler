@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.9
+
+For programmers, all in Settings › Developer:
+
+- **Git branch in the top bar** for the terminal or editor you're in (Rider, VS Code, Zed…), with a
+  dot when there are changes and ↑↓ when you're ahead or behind
+- **Pull request checks on the island**: when the checks on your open pull requests pass or fail
+  (through your own `gh` sign-in); click to open the pull request
+- **Dev servers**: what your programs serve on localhost, in Control Center with Open, Copy and
+  Stop, and "localhost:5173 is ready" on the island when one starts
+- **Projects in search**: type part of a project's name to open it in your editor (C# and Godot C#
+  in Rider, with the .sln), or "t name" for a terminal in it. Daimler finds them in ~/projects,
+  ~/RiderProjects and other usual folders; add your own
+- **Copied JSON, tokens, Unix times, base64 and encoded links**: the island offers to format or
+  decode them, and the result is copied. Done on this computer; a password manager's copies are skipped
+- **Quick tools in search**: uuid, sha256 / md5 text, base64 / unbase64 text, urlencode text,
+  ts (now), ts 1700000000, jwt token, json text
+
 ## 0.3.8
 
 - **Internet over USB from your phone**: plug in a phone with USB tethering on (Android, or an

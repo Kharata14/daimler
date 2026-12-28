@@ -299,6 +299,9 @@ PanelWindow {
                 Toggle { idx: 9; visible: Ui.opt("ccVpn") && Vpn.list.length > 0; on: !!Vpn.active
                          icon: Vpn.active ? "vpn_lock" : "vpn_key"; label: Vpn.busy ? "Connecting…" : Vpn.active ? Vpn.active.name : "VPN"
                          onClicked: Vpn.toggle() }
+                Toggle { idx: 9; visible: Ui.opt("ccDev") !== false && Dev.devPorts.length > 0; on: true; icon: "dns"
+                         label: Dev.devPorts.length === 1 ? ":" + Dev.devPorts[0].port : Dev.devPorts.length + " dev servers"
+                         onClicked: { Dev.refreshPorts(); if (Dev.prsOn) Dev.refreshPrs(); win.page = "dev"; } }
                 Toggle { idx: 9; visible: Ui.opt("ccQr") && Sys.wifi && !!Sys.ssid; icon: "qr_code"; label: "Share Wi-Fi"
                          onClicked: Qr.wifi() }
                 Toggle { idx: 9; visible: Ui.opt("ccDictate") && Ui.opt("dictate"); on: Dictate.stage !== ""; icon: "mic"; label: Dictate.stage === "listening" ? "Listening…" : "Voice typing"

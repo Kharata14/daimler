@@ -38,12 +38,13 @@ Singleton {
     // the clocks themselves (island, top bar): with seconds if you like (Settings › Top bar)
     readonly property string clockFmt: (clock24 ? "HH:mm" : "h:mm") + (opt("clockSeconds") ? ":ss" : "") + (clock24 ? "" : " AP")
     // the status pill's items, in your order (Settings › Top bar); ones added in later versions join at the end, off
-    readonly property var barKnown: ["tray", "weather", "keyboard", "vpn", "volume", "wifi", "bt", "dnd", "battery", "clock"]
+    readonly property var barKnown: ["tray", "git", "weather", "keyboard", "vpn", "volume", "wifi", "bt", "dnd", "battery", "clock"]
+    readonly property var barNewOn: ["git"]      // added later, but on (only shows in a git project)
     readonly property var barList: {
         const mine = (opt("barItems") || []).filter(x => x && barKnown.includes(x.id));
         const seen = mine.map(x => x.id);
         const extra = barKnown.filter(id => !seen.includes(id)).map(id => ({ id: id, on: !["weather", "keyboard", "volume", "clock"].includes(id) }));
-        return mine.length ? mine.concat(extra.map(x => ({ id: x.id, on: false }))) : extra;
+        return mine.length ? mine.concat(extra.map(x => ({ id: x.id, on: barNewOn.includes(x.id) }))) : extra;
     }
     function barMove(id, by) {
         const l = barList.slice(); const i = l.findIndex(x => x.id === id); const j = i + by;
@@ -144,6 +145,7 @@ Singleton {
         textIndex: true,             // search inside documents and screenshots (services/TextIndex.qml)
         tzAuto: false,               // the time zone follows where you are (services/TimeZone.qml)
         heatWarn: true,
+        devPorts: true, devPortNote: true, devPrs: true, devClip: true, devProjects: true,   // Settings › Developer
         tetherPrefer: "usb",         // phone over USB and Wi-Fi both there: which one the internet uses
         tetherFallback: true,        // the cable keeps stalling: move to Wi-Fi until it's plugged in again
         notifWhere: "island",        // where pop-ups show: island | right (top right) | bottomRight

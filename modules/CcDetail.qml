@@ -151,12 +151,12 @@ Item {
             }
             Txt {
                 Layout.fillWidth: true
-                text: root.page === "wifi" ? "Wi-Fi" : root.page === "bt" ? "Bluetooth" : root.page === "look" ? "Appearance" : root.page === "focus" ? "Focus" : "Sound"
+                text: root.page === "wifi" ? "Wi-Fi" : root.page === "bt" ? "Bluetooth" : root.page === "look" ? "Appearance" : root.page === "focus" ? "Focus" : root.page === "dev" ? "Dev servers" : "Sound"
                 font.pixelSize: root.embedded ? 26 : 18; font.weight: root.embedded ? Font.Bold : Font.DemiBold
             }
             Spinner { visible: (root.page === "wifi" && Net.scanning) || (root.page === "bt" && (Bluetooth.defaultAdapter?.discovering ?? false)) }
             Switch {
-                visible: root.page !== "look" && root.page !== "focus"
+                visible: root.page !== "look" && root.page !== "focus" && root.page !== "dev"
                 on: root.page === "wifi" ? Sys.wifi : root.page === "bt" ? Sys.bt : !Audio.muted
                 onToggled: root.page === "wifi" ? Sys.toggleWifi() : root.page === "bt" ? Sys.toggleBt() : Audio.toggleMute()
             }
@@ -174,6 +174,35 @@ Item {
                 width: flick.width
                 spacing: 2
 
+                // ---------------------------------------------------------- Dev servers (services/Dev.qml)
+                Txt { visible: root.page === "dev" && Dev.ports.length === 0; Layout.fillWidth: true; Layout.margins: 10; wrapMode: Text.WordWrap; color: Theme.sub
+                      text: "Nothing of yours is serving on this computer. Start a dev server (npm run dev, dotnet run…) and it shows up here." }
+                Repeater {
+                    model: root.page === "dev" ? Dev.ports : []
+                    Entry {
+                        required property var modelData
+                        icon: modelData.dev ? "dns" : "lan"; iconOn: modelData.dev
+                        title: "localhost:" + modelData.port
+                        sub: modelData.label + (modelData.local ? "" : " · network")
+                        onClicked: Quickshell.execDetached(["xdg-open", "http://localhost:" + modelData.port])
+                        Pill { text: "Open"; onClicked: Quickshell.execDetached(["xdg-open", "http://localhost:" + modelData.port]) }
+                        Pill { text: "Copy"; onClicked: Quickshell.execDetached(["wl-copy", "http://localhost:" + modelData.port]) }
+                        Pill { visible: modelData.dev; text: "Stop"; onClicked: Dev.stop(modelData.pid) }
+                    }
+                }
+                SectionLabel { visible: root.page === "dev" && Dev.prsOk && Dev.prs.length > 0; text: "Your pull requests" }
+                Repeater {
+                    model: root.page === "dev" && Dev.prsOk ? Dev.prs.slice(0, 6) : []
+                    Entry {
+                        required property var modelData
+                        readonly property string st: modelData.state
+                        icon: st === "SUCCESS" ? "check_circle" : st === "FAILURE" || st === "ERROR" ? "cancel" : st === "NONE" ? "commit" : "pending"
+                        iconOn: st === "SUCCESS"
+                        title: modelData.title
+                        sub: modelData.repo.replace(/^.*\//, "") + " #" + modelData.num + " · " + (st === "SUCCESS" ? "Checks passed" : st === "FAILURE" || st === "ERROR" ? "Checks failed" : st === "NONE" ? "No checks" : "Checks running")
+                        onClicked: Quickshell.execDetached(["xdg-open", modelData.url])
+                    }
+                }
                 // ---------------------------------------------------------- Appearance
                 RowLayout {
                     visible: root.page === "look"

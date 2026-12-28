@@ -156,6 +156,14 @@ Rectangle {
 
     Connections { target: Audio; function onBump() { root.showOsd(Audio.muted ? "volume_off" : Audio.volume < 0.34 ? "volume_mute" : Audio.volume < 0.67 ? "volume_down" : "volume_up", Audio.muted ? 0 : Audio.volume); } }
     Connections { target: Bright; function onBump() { root.showOsd("light_mode", Bright.value); } }
+    // for programmers (services/Dev.qml)
+    Connections {
+        target: Dev
+        function onPortReady(p) { root.showFlash("info", "dns", "localhost:" + p.port + " is ready", p.label + " · click to open", -1, 6000, () => Quickshell.execDetached(["xdg-open", "http://localhost:" + p.port])); }
+        function onPrDone(pr) { const ok = pr.state === "SUCCESS";
+            root.showFlash("info", ok ? "check_circle" : "cancel", ok ? "Checks passed" : "Checks failed", pr.repo.replace(/^.*\//, "") + " #" + pr.num + " · " + pr.title, -1, 9000, () => Quickshell.execDetached(["xdg-open", pr.url])); }
+        function onClipHint(h) { root.showFlash("info", { json: "data_object", jwt: "key", time: "schedule", base64: "code", url: "link" }[h.kind] ?? "content_paste", h.title, h.sub, -1, 6000, () => Quickshell.execDetached(["wl-copy", "--", h.copy])); }
+    }
     // your phone's internet over USB (services/Tether.qml)
     Connections {
         target: Tether

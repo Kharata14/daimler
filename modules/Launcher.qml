@@ -19,7 +19,7 @@ Overlay {
     follow: Gesture.target === "search" ? Gesture.follow : -1
     releaseVelocity: Gesture.velocity
     // a swipe already drew the tiles in: don't stagger them again when it lands open
-    onOpenChanged: if (!open) folderId = ""; else { recentProc.running = true; field.text = ""; sel = 0; field.focusNow(); grid.contentY = 0; if (progress < 0.2) { fresh = true; freshT.restart(); } }
+    onOpenChanged: if (!open) folderId = ""; else { recentProc.running = true; if (Ui.opt("devProjects") !== false) Dev.loadProjects(false); field.text = ""; sel = 0; field.focusNow(); grid.contentY = 0; if (progress < 0.2) { fresh = true; freshT.restart(); } }
     onFollowChanged: if (follow >= 0 && !open && !recentProc.running) recentProc.running = true
     onFollowingChanged: if (following && field.text !== "") { field.text = ""; sel = 0; grid.contentY = 0; }
     // tiles only stagger in when it opens; while typing they just appear
@@ -92,6 +92,22 @@ Overlay {
                                                              .replace(/(\d+(?:\.\d+)?)\s*%(?!\s*[\d(])/g, "($1/100)")});`)();   // 12% = 0.12
                 if (isFinite(v)) out.push({ kind: "calc", prime: true, name: "= " + String(+v.toFixed(10)), sub: "Enter copies it", icon: "calculate", run: () => Quickshell.execDetached(["wl-copy", String(+v.toFixed(10))]) });
             } catch (e) {}
+        }
+        if (toolHit && toolFor === field.text.trim() && toolHit.name)
+            out.unshift({ kind: "calc", prime: true, name: toolHit.name, sub: toolHit.sub, icon: toolHit.icon || "code",
+                          run: () => Quickshell.execDetached(["wl-copy", "--", toolHit.copy]) });
+        // your projects (Settings › Developer): "harbor" opens it in your editor, "t harbor" a terminal there
+        if (Ui.opt("devProjects") !== false && q.length >= 2) {
+            const tm = field.text.trim().match(/^(?:t|term|terminal|cd)\s+(.+)$/i);
+            const pq = tm ? tm[1].toLowerCase() : q;
+            const hits = Dev.projects.map(p => ({ p, s: score(pq, p.name) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s || a.p.name.length - b.p.name.length).slice(0, 2);
+            const kinds = { godot: "Godot", dotnet: "C#", node: "Node", python: "Python", rust: "Rust", go: "Go", java: "Java", c: "C/C++", make: "Make" };
+            for (const h of hits) {
+                const p = h.p;
+                out.push(tm ? { kind: "action", prime: h === hits[0], name: "Terminal in " + p.name, sub: p.path.replace(Theme.home, "~"), icon: "terminal", run: () => Dev.open(p.path, "terminal") }
+                            : { kind: "action", name: "Open " + p.name, sub: (kinds[p.kind] ? kinds[p.kind] + " project" : "Project") + " · " + p.path.replace(Theme.home, "~"),
+                                icon: "code", run: () => Dev.open(p.path, "editor") });
+            }
         }
         for (const a of actions) if ((!a.atlas || Atlas.voice) && (score(q, a.name) > 0 || score(q, a.sub) >= 3 || score(q, a.keys) >= 3)) out.push(Object.assign({ kind: "action" }, a));
         // "qr <text>": a QR code of it; "qr" alone: of what's copied; "qr wifi": the Wi-Fi you're on
@@ -186,6 +202,24 @@ Overlay {
     Timer { id: convSoon; interval: 200
             onTriggered: { if (convProc.running) return; if (!/^\s*[\d.,]+\s*\S.*\s(to|in|into)\s+\S/i.test(ov.fileQuery)) { ov.convHit = null; return; }
                            convProc.asked = ov.fileQuery; convProc.running = true; } }
+    // "uuid", "sha256 text", "base64 text", "ts", "ts 1700000000", "jwt …", "json …": scripts/dev.py tool
+    property var toolHit: null
+    property string toolFor: ""
+    readonly property var toolWords: /^(uuid|guid|md5|sha1|sha256|sha512|base64|unbase64|b64d|base64d|urlencode|urlenc|urldecode|urldec|ts|unix|epoch|timestamp|jwt|json|pretty)(\s|$)/i
+    Process {
+        id: toolProc
+        property string asked: ""
+        command: ["python3", "-I", Quickshell.shellDir + "/scripts/dev.py", "tool", asked]
+        stdout: StdioCollector { onStreamFinished: {
+            if (toolProc.asked !== ov.fileQuery) return;
+            let h = null; try { h = JSON.parse(text); } catch (e) {}
+            ov.toolFor = toolProc.asked; ov.toolHit = h && h.name ? h : null;
+        } }
+        onExited: if (asked !== ov.fileQuery && ov.toolWords.test(ov.fileQuery)) toolSoon.restart()
+    }
+    Timer { id: toolSoon; interval: 120
+            onTriggered: { if (toolProc.running) return; if (!ov.toolWords.test(ov.fileQuery)) { ov.toolHit = null; return; }
+                           toolProc.asked = ov.fileQuery; toolProc.running = true; } }
     property var instantHit: null
     property string instantFor: ""
     Process {
@@ -217,6 +251,7 @@ Overlay {
         fileQuery = field.text.trim();
         if (fileQuery.length < 2) { fileHits = []; findSoon.stop(); instantHit = null; instantSoon.stop(); convHit = null; }
         else { findSoon.restart(); instantSoon.restart(); convSoon.restart(); }
+        if (toolWords.test(fileQuery)) toolSoon.restart(); else toolHit = null;
     }
 
     // ------------------------------------------------------------ folders

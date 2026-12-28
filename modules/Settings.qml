@@ -61,6 +61,7 @@ Scope {
                 { id: "storage", label: "Storage", icon: "hard_drive", group: "System" },
                 { id: "health", label: "Health", icon: "health_and_safety", group: "System" },
                 { id: "backups", label: "Backups", icon: "settings_backup_restore", group: "System" },
+                { id: "dev", label: "Developer", icon: "code", group: "System" },
                 { id: "logs", label: "Logs", icon: "receipt_long", group: "System" },
                 { id: "about", label: "About", icon: "info", group: "System" }
             ]
@@ -70,6 +71,7 @@ Scope {
                 wifi: "wifi wireless internet network password hotspot connect",
                 bt: "bluetooth headphones earbuds speaker mouse keyboard pair",
                 sound: "sound volume speakers microphone mic output input audio headphones",
+                dev: "developer programmer programming code git branch github pull request pr checks ci ports localhost dev server projects editor rider vscode terminal json jwt token base64 uuid hash sha timestamp unix clipboard",
                 phone: "phone samsung android kde connect mirror screen sms messages camera files share pair iphone ios apple bluetooth notifications usb tethering tether cable hotspot internet",
                 look: "appearance dark light mode wallpaper background colour color theme pointer cursor dock hide icons workspace picture video live",
                 style: "style look looks ready-made share corners font windows gaps border glow dim icon shape icon pack papirus animation animations motion snappy bouncy lock screen clock lock picture",
@@ -438,7 +440,7 @@ Scope {
             Process { id: setP; onExited: { defP.running = true; autoP.running = true; } }
             function sys(args) { setP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/sysinfo.py", ...args]; setP.running = true; }
             Connections { target: scope; function onPageChanged() { if (scope.page === "storage") { if (!win.storage) storP.running = true; if (!junkP.running) junkP.running = true; win.junkArmed = ""; }
-                                                                    win.loadPage(scope.page); if (scope.page === "health") Health.refresh(); if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } if (scope.page === "phone") { Phone.camStatus(); Tether.refresh(); } if (scope.page === "style") { Looks.refresh(); Looks.refreshPacks(); } } }
+                                                                    win.loadPage(scope.page); if (scope.page === "health") Health.refresh(); if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } if (scope.page === "phone") { Phone.camStatus(); Tether.refresh(); } if (scope.page === "dev") { Dev.info(); Dev.loadProjects(false); if (Dev.prsOn) Dev.refreshPrs(); } if (scope.page === "style") { Looks.refresh(); Looks.refreshPacks(); } } }
             Component.onCompleted: { win.loadPage(scope.page); if (scope.page === "storage") { storP.running = true; junkP.running = true; } if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; } if (scope.page === "health") Health.refresh(); if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } }
 
             // ---------------------------------------------------------- sidebar
@@ -1624,6 +1626,7 @@ Scope {
                                     required property var modelData
                                     required property int index
                                     readonly property var info: ({ tray: ["apps", "App icons", "Apps running in the background (the tray)"],
+                                                                   git: ["commit", "Git branch", "Of the project in the window you're in, a dot when there are changes"],
                                                                    weather: ["partly_cloudy_day", "Weather", "Temperature where you are"],
                                                                    keyboard: ["keyboard", "Keyboard language", "EN, KA… the one you type in"],
                                                                    vpn: ["vpn_lock", "VPN", "A lock while a VPN is on"],
@@ -2100,6 +2103,54 @@ Scope {
 
                         // ------------------------------------------------ backups
                         // ------------------------------------------------ logs
+                        Group {
+                            visible: scope.page === "dev"; title: "Your projects"
+                            Row2 { icon: "code"; title: "Projects in search"
+                                   sub: Dev.projects.length + (Dev.projects.length === 1 ? " project" : " projects") + " · type part of a name to open it, “t name” for a terminal there"
+                                   Toggle { on: Ui.opt("devProjects") !== false; onToggled: Ui.setOpt("devProjects", Ui.opt("devProjects") === false) } }
+                            Row2 { icon: "edit_square"; title: "Open them in"
+                                   sub: Dev.editor ? "Always this one" : "Automatic: the one that fits (Godot projects in Godot, C# in Rider…)"
+                                   Segments { options: [["", "Automatic"]].concat(Object.keys(Dev.editors).slice(0, 4).map(k => [k, Dev.editors[k]]))
+                                              value: Dev.editor; onPicked: (v) => Dev.setEditor(v) } }
+                            Repeater {
+                                model: scope.page === "dev" ? Dev.roots : []
+                                Row2 { required property var modelData
+                                       icon: "folder"; title: modelData.replace(Theme.home, "~"); sub: "Daimler looks for projects here (two folders deep)"
+                                       Btn { text: "Remove"; onClicked: Dev.delRoot(modelData) } }
+                            }
+                            Row2 { icon: "create_new_folder"; title: "Somewhere else"; sub: "Projects in a folder Daimler didn't find"
+                                   Btn { text: "Add a folder"; onClicked: Dev.addRoot() } }
+                        }
+                        Group {
+                            visible: scope.page === "dev"; title: "Git and GitHub"
+                            Row2 { icon: "commit"; title: "Branch in the top bar"
+                                   sub: Dev.ctx.branch ? "Now: " + Dev.ctx.name + " · " + Dev.ctx.branch + (Dev.ctx.dirty ? " · " + Dev.ctx.dirty + " changed" : "") : "For the terminal or editor you're in, with a dot when there are changes"
+                                   Toggle { on: Dev.gitOn; onToggled: Ui.barToggle("git") } }
+                            Row2 { icon: "check_circle"; title: "Pull request checks on the island"
+                                   sub: Dev.prsWhy === "nogh" ? "Needs the GitHub command line tool (gh)"
+                                      : Dev.prsWhy === "nologin" ? "Sign in once in a terminal: gh auth login"
+                                      : Dev.prsOk ? Dev.prs.length + " open · the island says when their checks pass or fail · asks GitHub every 3 minutes"
+                                      : "When the checks on your open pull requests pass or fail (through your own gh sign-in)"
+                                   Toggle { on: Dev.prsOn; onToggled: Ui.setOpt("devPrs", !Dev.prsOn) } }
+                        }
+                        Group {
+                            visible: scope.page === "dev"; title: "Dev servers"
+                            Row2 { icon: "dns"; title: "Watch localhost"
+                                   sub: Dev.devPorts.length ? Dev.devPorts.map(p => ":" + p.port + " " + p.label).join(" · ") : "What your programs serve on this computer, in Control Center, with Open and Stop"
+                                   Toggle { on: Dev.portsOn; onToggled: Ui.setOpt("devPorts", !Dev.portsOn) } }
+                            Row2 { visible: Dev.portsOn; icon: "notifications_active"; title: "Tell me when one is ready"; sub: "“localhost:5173 is ready” on the island; click it to open"
+                                   Toggle { on: Ui.opt("devPortNote") !== false; onToggled: Ui.setOpt("devPortNote", Ui.opt("devPortNote") === false) } }
+                            Row2 { visible: Dev.portsOn; icon: "widgets"; title: "A Control Center button while one runs"; sub: "Opens the list"
+                                   Toggle { on: Ui.opt("ccDev") !== false; onToggled: Ui.setOpt("ccDev", Ui.opt("ccDev") === false) } }
+                        }
+                        Group {
+                            visible: scope.page === "dev"; title: "Copying and quick tools"
+                            Row2 { icon: "content_paste"; title: "Offer to format or decode what you copy"
+                                   sub: "JSON, tokens (JWT), Unix times, base64, encoded links: click the island and the result is copied. Done on this computer; a password manager's copies are skipped"
+                                   Toggle { on: Dev.clipOn; onToggled: Ui.setOpt("devClip", !Dev.clipOn) } }
+                            Row2 { icon: "search"; title: "In search"
+                                   sub: "uuid · sha256 text · md5 text · base64 text · unbase64 text · urlencode text · ts (now) · ts 1700000000 · jwt token · json text" }
+                        }
                         Group {
                             visible: scope.page === "logs"; title: "Send them to someone"
                             Row2 { icon: "folder_zip"; title: "Save all logs"
