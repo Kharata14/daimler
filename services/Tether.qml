@@ -14,6 +14,10 @@ Singleton {
     property string main: ""               // where the internet goes through now
     property var wifi: ({})
     readonly property bool plugged: devs.length > 0
+    readonly property bool connected: devs.some(d => d.metric !== null && d.metric !== undefined)   // has internet through it
+    property bool connecting: false
+    function connect() { if (connP.running) return; root.connecting = true; connP.running = true; }
+    Process { id: connP; command: ["python3", "-I", root.py, "connect"]; onExited: { root.connecting = false; root.refresh(); } }
     readonly property bool usbMain: plugged && devs.some(d => d.dev === main)
     readonly property string phone: devs[0]?.phone ?? ""
     readonly property bool wifiPreferred: plugged && devs.every(d => d.metric === 700)
@@ -63,7 +67,11 @@ Singleton {
     Process {
         running: !Theme.test
         command: ["setpriv", "--pdeathsig", "KILL", "ip", "-o", "monitor", "link", "route"]
-        stdout: SplitParser { onRead: settle.restart() }
+        stdout: SplitParser { onRead: (line) => {
+            const link = line.match(/^(?:Deleted )?\d+: ([^:@\s]+)[:@]/);
+            if (link ? link[1] === root.wifi.dev : !/default/.test(line)) return;   // Wi-Fi's own chatter, other routes
+            settle.restart();
+        } }
     }
     Timer { id: settle; interval: 1500; onTriggered: root.refresh() }
 

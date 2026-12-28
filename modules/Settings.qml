@@ -802,9 +802,11 @@ Scope {
                             Row2 { icon: "usb"; title: Tether.plugged ? Tether.phone + " over USB" : "Plug in your phone"
                                    sub: !Tether.plugged ? "Then turn on USB tethering on it: on Android in Settings › Connections › Hotspot and tethering; on an iPhone, Personal Hotspot (and tap Trust)"
                                       : Tether.usbMain ? "Your internet comes from the phone" + (Sys.ssid ? " · Wi-Fi is the backup" : "")
+                                      : !Tether.connected ? "Plugged in, but not connected: check that USB tethering is on, then Connect"
                                       : Tether.fellBack ? "Using Wi-Fi: the cable's connection kept stalling"
                                       : "Connected · the internet goes through Wi-Fi"
-                                   Btn { visible: Tether.plugged && !Tether.usbMain; text: "Use the phone"; onClicked: Tether.prefer("usb", false) } }
+                                   Btn { visible: Tether.plugged && !Tether.connected; text: Tether.connecting ? "Connecting…" : "Connect"; onClicked: Tether.connect() }
+                                   Btn { visible: Tether.plugged && Tether.connected && !Tether.usbMain; text: "Use the phone"; onClicked: Tether.prefer("usb", false) } }
                             Row2 { icon: "swap_horiz"; title: "When the phone and Wi-Fi are both there"
                                    sub: (Ui.opt("tetherPrefer") ?? "usb") === "wifi" ? "Wi-Fi carries the internet; the phone is the backup" : "The phone carries the internet; Wi-Fi is the backup"
                                    Segments { options: [["usb", "Phone first"], ["wifi", "Wi-Fi first"]]

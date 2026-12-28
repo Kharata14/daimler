@@ -17,6 +17,9 @@ For programmers, all in Settings › Developer:
   decode them, and the result is copied. Done on this computer; a password manager's copies are skipped
 - **Quick tools in search**: uuid, sha256 / md5 text, base64 / unbase64 text, urlencode text,
   ts (now), ts 1700000000, jwt token, json text
+- **Phone over USB**: when the phone is plugged in but its connection dropped (it stalled too often),
+  Settings › Phone says so and has a Connect button; the network watcher also ignores Wi-Fi's own
+  chatter now, so it does less in the background
 
 ## 0.3.8
 

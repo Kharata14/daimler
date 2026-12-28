@@ -16,7 +16,8 @@ only `prs` asks GitHub, through your own `gh` login.
     dev.py delroot PATH              stop looking there
     dev.py prs                       JSON [{id, num, title, repo, url, state}] your open pull requests' checks
 """
-import base64, datetime, glob, hashlib, json, os, re, shutil, signal, subprocess, sys, time, urllib.parse, uuid
+import json, os, re, subprocess, sys, time
+import shutil   # (the rest is imported where it is used: each command starts faster)
 
 HOME = os.path.expanduser("~")
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"), "daimler/projects.json")
@@ -119,8 +120,9 @@ def roots():
 
 
 def kind_of(path, names):
+    import fnmatch
     for pat, kind in MARKS:
-        if any(glob.fnmatch.fnmatch(n, pat) for n in names):
+        if any(fnmatch.fnmatch(n, pat) for n in names):
             return kind
     return ""
 
@@ -172,6 +174,7 @@ def projects(refresh=False):
 
 
 def editors():
+    import glob
     out = {}
     for eid, name, bins in EDITORS:
         for b in bins:
@@ -187,6 +190,7 @@ def editors():
 
 
 def editor_cmd(eid, path):
+    import glob
     for e, name, bins in EDITORS:
         if e != eid:
             continue
@@ -378,6 +382,7 @@ def ports():
 
 
 def stop(pid):
+    import signal
     try:
         pid = int(pid)
         if os.stat(f"/proc/{pid}").st_uid != os.getuid():
@@ -390,6 +395,7 @@ def stop(pid):
 
 # ------------------------------------------------------------------ clipboard and quick tools
 def b64(s):
+    import base64
     s = s.strip()
     if len(s) < 16 or len(s) > 200000 or not re.fullmatch(r"[A-Za-z0-9+/=_\-\s]+", s) or not re.search(r"[A-Za-z]", s) or not re.search(r"\d|[+/=_\-]", s):
         return None
@@ -404,11 +410,13 @@ def b64(s):
 
 
 def when(ts):
+    import datetime
     d = datetime.datetime.fromtimestamp(ts)
     return d.strftime("%a %-d %b %Y, %H:%M:%S")
 
 
 def clip(text):
+    import urllib.parse
     t = text.strip()
     if not t or len(t) > 500000:
         return {}
@@ -456,6 +464,7 @@ def clip(text):
 
 
 def tool(q):
+    import base64, hashlib, urllib.parse, uuid
     s = q.strip()
     m = re.match(r"^(\w+)(?:\s+(.*))?$", s, re.S)
     if not m:
@@ -505,14 +514,12 @@ def tool(q):
 def prs():
     if not shutil.which("gh"):
         return {"ok": False, "why": "nogh", "prs": []}
-    code, _ = run(["gh", "auth", "status"], 8)
-    if code != 0:
-        return {"ok": False, "why": "nologin", "prs": []}
     qry = ("query{viewer{pullRequests(states:OPEN,first:20,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{"
            "number title url repository{nameWithOwner} commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}}")
     code, out = run(["gh", "api", "graphql", "-f", "query=" + qry], 20)
-    if code != 0:
-        return {"ok": False, "why": "error", "prs": []}
+    if code != 0:                       # why: not signed in, or offline / GitHub down
+        c2, _ = run(["gh", "auth", "status"], 8)
+        return {"ok": False, "why": "nologin" if c2 != 0 else "error", "prs": []}
     try:
         nodes = json.loads(out)["data"]["viewer"]["pullRequests"]["nodes"]
     except (ValueError, KeyError, TypeError):

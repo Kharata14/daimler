@@ -31,8 +31,10 @@ Singleton {
     readonly property bool prsOn: Ui.opt("devPrs") !== false
     readonly property bool clipOn: Ui.opt("devClip") !== false
 
+    property real _projAt: 0
     function loadProjects(refresh) {
-        if (projP.running) return;
+        if (projP.running || (!refresh && Date.now() - root._projAt < 30000 && root.projects.length)) return;
+        root._projAt = Date.now();
         projP.command = ["python3", "-I", root.py, "projects"].concat(refresh ? ["refresh"] : []);
         projP.running = true;
     }
@@ -66,9 +68,10 @@ Singleton {
     onGitOnChanged: if (gitOn) ctxSoon.restart(); else root.ctx = ({})
     Timer { id: ctxSoon; interval: 350; onTriggered: root.askCtx() }
     Timer { interval: 8000; repeat: true; running: root.gitOn && !Ui.locked && !!root.ctx.root; onTriggered: root.askCtx() }   // commits, edits
+    readonly property var devApps: /foot|kitty|alacritty|wezterm|konsole|terminal|kgx|ghostty|xterm|tilix|terminator|code|codium|vscodium|cursor|zed|jetbrains|rider|idea|pycharm|webstorm|clion|goland|rustrover|phpstorm|android-studio|sublime|kate|kwrite|nvim|neovide|emacs|godot|lapce|helix|gedit|texteditor|geany/i
     function askCtx() {
         const f = root.focused;
-        if (!f || !f.pid || f.class === "org.quickshell") { root.ctx = ({}); return; }
+        if (!f || !f.pid || !root.devApps.test(f.class || f.initialClass || "")) { if (root.ctx.root) root.ctx = ({}); return; }
         if (ctxP.running) { ctxSoon.restart(); return; }
         ctxP.command = ["python3", "-I", root.py, "ctx", String(f.pid), f.class || "", f.title || ""];
         ctxP.running = true;
@@ -126,7 +129,9 @@ Singleton {
         running: !Theme.test && root.clipOn
         onRunningChanged: if (running) root._clipStart = Date.now()
         command: ["setpriv", "--pdeathsig", "KILL", "wl-paste", "-t", "text", "--watch", "sh", "-c",
-                  '[ "$CLIPBOARD_STATE" = sensitive ] && { cat >/dev/null; exit 0; }; head -c 500000 | python3 -I "$1" clip', "_", root.py]
+                  '[ "$CLIPBOARD_STATE" = sensitive ] && { cat >/dev/null; exit 0; }; t=$(head -c 500000); ' +
+                  'case "$t" in "{"*|"["*|http*%*) ;; *[!0-9]*) case "$t" in *[!A-Za-z0-9+/=_.-]*) exit 0;; esac; [ ${#t} -ge 16 ] || exit 0;; "") exit 0;; esac; ' +
+                  'printf %s "$t" | python3 -I "$1" clip', "_", root.py]
         stdout: SplitParser { onRead: (line) => {
             let h; try { h = JSON.parse(line); } catch (e) { return; }
             if (h && h.kind && Date.now() - root._clipStart > 2500) root.clipHint(h);

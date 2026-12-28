@@ -3,6 +3,7 @@
 
     tether.py status          JSON {devs: [{dev, driver, phone, up, metric}], main, wifi: {dev, metric}}
                               main = the device the internet goes through now (the default route)
+    tether.py connect         plugged in but not connected (NetworkManager gave up after it stalled): try again
     tether.py prefer usb|wifi which one the internet uses when both are connected. Only for now:
                               NetworkManager forgets it when the cable is plugged in again, and
                               nothing in your saved connections changes
@@ -95,10 +96,21 @@ def prefer(which):
     return {"ok": all(x["ok"] for x in out), "prefer": which, "devs": out}
 
 
+def connect():
+    out = []
+    for d in status()["devs"]:
+        if d["metric"] is None:
+            r = subprocess.run(["nmcli", "device", "connect", d["dev"]], capture_output=True, text=True, timeout=60)
+            out.append({"dev": d["dev"], "ok": r.returncode == 0, "error": (r.stderr or "").strip()[:160]})
+    return {"ok": all(x["ok"] for x in out), "devs": out}
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["status"]:
         print(json.dumps(status()))
+    elif a[:1] == ["connect"]:
+        print(json.dumps(connect()))
     elif a[:1] == ["prefer"] and len(a) == 2 and a[1] in METRIC:
         print(json.dumps(prefer(a[1])))
     else:
