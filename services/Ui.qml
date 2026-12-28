@@ -144,6 +144,8 @@ Singleton {
         textIndex: true,             // search inside documents and screenshots (services/TextIndex.qml)
         tzAuto: false,               // the time zone follows where you are (services/TimeZone.qml)
         heatWarn: true,
+        tetherPrefer: "usb",         // phone over USB and Wi-Fi both there: which one the internet uses
+        tetherFallback: true,        // the cable keeps stalling: move to Wi-Fi until it's plugged in again
         notifWhere: "island",        // where pop-ups show: island | right (top right) | bottomRight
         notifTime: "normal",         // how long: short | normal | long | stay (until you close it)
         notifSize: "normal",         // compact | normal | large

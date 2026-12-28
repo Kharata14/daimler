@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.8
+
+- **Internet over USB from your phone**: plug in a phone with USB tethering on (Android, or an
+  iPhone's Personal Hotspot) and Daimler says so on the island, shows a USB icon in the bar and
+  "Phone over USB" in Control Center. Choose which one carries the internet when the phone and Wi-Fi
+  are both there, and if the cable's connection keeps stalling, Daimler moves the internet to Wi-Fi
+  until you plug it in again (click the island to undo). Nothing in your saved connections changes
+  (Settings › Phone › Internet over USB)
+
 ## 0.3.7
 
 - **Patient on a slow start**: the first start after a system update can take half a minute while

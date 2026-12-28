@@ -156,6 +156,12 @@ Rectangle {
 
     Connections { target: Audio; function onBump() { root.showOsd(Audio.muted ? "volume_off" : Audio.volume < 0.34 ? "volume_mute" : Audio.volume < 0.67 ? "volume_down" : "volume_up", Audio.muted ? 0 : Audio.volume); } }
     Connections { target: Bright; function onBump() { root.showOsd("light_mode", Bright.value); } }
+    // your phone's internet over USB (services/Tether.qml)
+    Connections {
+        target: Tether
+        function onArrived(phone) { root.showFlash("info", "usb", "Internet from your phone", phone + " · over USB", -1, 3500); }
+        function onSwitched(phone) { root.showFlash("info", "wifi", "The cable keeps stalling", "Using Wi-Fi · click to undo", -1, 9000, () => Tether.prefer("usb", false)); }
+    }
     Connections { target: Notifs; function onPopup(item) { if ((Ui.opt("notifWhere") ?? "island") === "island") root.showNote(item); } }
     Connections {
         target: Activities

@@ -70,7 +70,7 @@ Scope {
                 wifi: "wifi wireless internet network password hotspot connect",
                 bt: "bluetooth headphones earbuds speaker mouse keyboard pair",
                 sound: "sound volume speakers microphone mic output input audio headphones",
-                phone: "phone samsung android kde connect mirror screen sms messages camera files share pair iphone ios apple bluetooth notifications",
+                phone: "phone samsung android kde connect mirror screen sms messages camera files share pair iphone ios apple bluetooth notifications usb tethering tether cable hotspot internet",
                 look: "appearance dark light mode wallpaper background colour color theme pointer cursor dock hide icons workspace picture video live",
                 style: "style look looks ready-made share corners font windows gaps border glow dim icon shape icon pack papirus animation animations motion snappy bouncy lock screen clock lock picture",
                 notifications: "notifications do not disturb dnd quiet pop-ups alerts apps screen sharing presenting corner top right bottom position where how long size compact large banner message text",
@@ -438,7 +438,7 @@ Scope {
             Process { id: setP; onExited: { defP.running = true; autoP.running = true; } }
             function sys(args) { setP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/sysinfo.py", ...args]; setP.running = true; }
             Connections { target: scope; function onPageChanged() { if (scope.page === "storage") { if (!win.storage) storP.running = true; if (!junkP.running) junkP.running = true; win.junkArmed = ""; }
-                                                                    win.loadPage(scope.page); if (scope.page === "health") Health.refresh(); if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } if (scope.page === "phone") Phone.camStatus(); if (scope.page === "style") { Looks.refresh(); Looks.refreshPacks(); } } }
+                                                                    win.loadPage(scope.page); if (scope.page === "health") Health.refresh(); if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } if (scope.page === "phone") { Phone.camStatus(); Tether.refresh(); } if (scope.page === "style") { Looks.refresh(); Looks.refreshPacks(); } } }
             Component.onCompleted: { win.loadPage(scope.page); if (scope.page === "storage") { storP.running = true; junkP.running = true; } if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; } if (scope.page === "health") Health.refresh(); if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } }
 
             // ---------------------------------------------------------- sidebar
@@ -794,6 +794,23 @@ Scope {
                                    Btn { visible: !Phone.iphone.installed; text: Phone.iphoneBusy ? "Setting up…" : "Set up"; onClicked: Phone.iphoneRun("install") }
                                    Btn { visible: Phone.iphone.installed; text: Phone.iphoneBusy ? "Waiting…" : "Pair"; onClicked: Phone.iphoneRun("pair") }
                                    Btn { visible: Phone.iphone.installed && !Phone.iphoneBusy; text: "Remove"; danger: true; onClicked: Phone.iphoneRun("remove") } }
+                        }
+                        Group {
+                            visible: scope.page === "phone"; title: "Internet over USB (tethering)"
+                            Row2 { icon: "usb"; title: Tether.plugged ? Tether.phone + " over USB" : "Plug in your phone"
+                                   sub: !Tether.plugged ? "Then turn on USB tethering on it: on Android in Settings › Connections › Hotspot and tethering; on an iPhone, Personal Hotspot (and tap Trust)"
+                                      : Tether.usbMain ? "Your internet comes from the phone" + (Sys.ssid ? " · Wi-Fi is the backup" : "")
+                                      : Tether.fellBack ? "Using Wi-Fi: the cable's connection kept stalling"
+                                      : "Connected · the internet goes through Wi-Fi"
+                                   Btn { visible: Tether.plugged && !Tether.usbMain; text: "Use the phone"; onClicked: Tether.prefer("usb", false) } }
+                            Row2 { icon: "swap_horiz"; title: "When the phone and Wi-Fi are both there"
+                                   sub: (Ui.opt("tetherPrefer") ?? "usb") === "wifi" ? "Wi-Fi carries the internet; the phone is the backup" : "The phone carries the internet; Wi-Fi is the backup"
+                                   Segments { options: [["usb", "Phone first"], ["wifi", "Wi-Fi first"]]
+                                              value: Ui.opt("tetherPrefer") ?? "usb"; onPicked: (v) => Ui.setOpt("tetherPrefer", v) } }
+                            Row2 { icon: "wifi"; title: "Switch to Wi-Fi when the cable stalls"
+                                   sub: Tether.stalls > 0 ? "It stalled " + Tether.stalls + (Tether.stalls === 1 ? " time" : " times") + " since you plugged it in"
+                                                          : "If the phone's connection stops answering twice in a few minutes, until you plug it in again"
+                                   Toggle { on: Ui.opt("tetherFallback") !== false; onToggled: Ui.setOpt("tetherFallback", Ui.opt("tetherFallback") === false) } }
                         }
                         Group {
                             visible: scope.page === "phone"; title: "Hotspot"

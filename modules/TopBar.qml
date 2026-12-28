@@ -259,7 +259,7 @@ Variants {
                     }
                 } }
             Component { id: vpnC; Sym { property bool want: Ui.opt("vpnBar") && !!Vpn.active; icon: "vpn_lock"; size: 16 } }   // a VPN is on
-            Component { id: wifiC; Sym { icon: Sys.airplane ? "flight" : Sys.wifi ? (Sys.ssid ? "wifi" : "signal_wifi_bad") : "wifi_off"; size: 17 } }
+            Component { id: wifiC; Sym { icon: Sys.airplane ? "flight" : Tether.usbMain ? "usb" : Sys.wifi ? (Sys.ssid ? "wifi" : "signal_wifi_bad") : "wifi_off"; size: 17 } }
             Component { id: btC; Sym { property bool want: Sys.bt; icon: "bluetooth"; size: 16 } }
             Component { id: dndC; Sym { property bool want: Ui.dnd; icon: "do_not_disturb_on"; size: 16 } }
             Component { id: volC; Sym { icon: Audio.muted || Audio.volume === 0 ? "volume_off" : Audio.volume < 0.4 ? "volume_down" : "volume_up"; size: 17 } }

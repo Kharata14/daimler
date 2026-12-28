@@ -272,7 +272,7 @@ PanelWindow {
             columns: 4
             rowSpacing: 10; columnSpacing: 10
 
-            BigTile { idx: 0; holdable: true; on: Sys.wifi && !Sys.airplane; icon: on ? "wifi" : "wifi_off"; label: "Wi-Fi"; sub: on ? (Sys.ssid || "Not connected") : "Off"; onClicked: Sys.toggleWifi(); onHeld: win.page = "wifi" }
+            BigTile { idx: 0; holdable: true; on: Sys.wifi && !Sys.airplane; icon: on ? "wifi" : "wifi_off"; label: "Wi-Fi"; sub: Tether.usbMain ? "Phone over USB" : on ? (Sys.ssid || "Not connected") : "Off"; onClicked: Sys.toggleWifi(); onHeld: win.page = "wifi" }
             BigTile { idx: 1; holdable: true; on: Sys.bt; icon: "bluetooth"; label: "Bluetooth"; onClicked: Sys.toggleBt(); onHeld: win.page = "bt"
                       readonly property var conn: (Bluetooth.devices?.values ?? []).filter(d => d.connected)
                       sub: !on ? "Off" : conn.length === 1 ? (conn[0].name || conn[0].deviceName) + (conn[0].batteryAvailable ? " · " + Math.round(conn[0].battery * 100) + "%" : "")
