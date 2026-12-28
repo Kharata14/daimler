@@ -198,6 +198,30 @@ Rectangle {
     Connections { target: Closed
         function onReopened(name) { root.showFlash("info", "undo", "Opening " + name + " again", "", -1, 2500); }
         function onNothing(why) { root.showFlash("info", "undo", "Reopen", why, -1, 3000); } }
+    // (island notes are short: title + subtitle fit in about 50 characters)
+    Connections { target: OpenWith
+        function onOffered(path, w) {
+            let n = OpenWith.name(path); if (n.length > 22) n = n.slice(0, 14) + "…" + n.slice(-7);
+            if (w.wine) root.showFlash("info", "window", "“" + n + "” is for Windows", w.hasWine ? "Run with Wine" : "Get Wine · 600 MB",
+                                       -1, 20000, () => OpenWith.act(path, w));
+            else root.showFlash("info", "apps", "No app opens “" + n + "”", w.app ? "Get " + w.app.name + " · " + w.app.size : "Find an app",
+                                -1, 20000, () => OpenWith.act(path, w));
+        } }
+    Connections { target: TimeZone
+        function onMoved(zone, from) {
+            root.showFlash("info", "travel_explore", "Time zone: " + zone.replace(/_/g, " ").split("/").pop(), from ? "Undo" : "",
+                           -1, 12000, from ? () => TimeZone.setZone(from) : null);
+        }
+        function onAsk(zone) {
+            root.showFlash("info", "travel_explore", "In " + zone.replace(/_/g, " ").split("/").pop() + " time now?", "Switch the clock",
+                           -1, 20000, () => TimeZone.setZone(zone));
+        } }
+    Connections { target: Heat
+        function onHot(t, app) {
+            const quiet = Sys.profile !== "power-saver";
+            root.showFlash("info", "device_thermostat", "Very hot (" + Math.round(t) + "°)" + (app ? " · " + app.slice(0, 16) + " is busy" : ""),
+                           quiet ? "Quiet mode" : "", -1, 12000, quiet ? () => Sys.setProfile("power-saver") : null);
+        } }
     Connections { target: LowBatt
         function onTick() {
             if (LowBatt.left > 0) root.showFlash("info", "battery_alert", (LowBatt.hibernates ? "Saving your work and turning off in " : "Going to sleep in ") + LowBatt.left + " s",

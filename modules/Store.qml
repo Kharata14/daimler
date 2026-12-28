@@ -38,6 +38,16 @@ Scope {
         jobP.running = true;
         Activities.set({ id: "store", kind: "store", title: j.label || "Store", sub: "Starting…", progress: -1, icon: "storefront" });
     }
+    // asked from elsewhere (services/OpenWith.qml): install, then open the file that needed it
+    property string thenOpen: ""
+    Connections { target: Ui; function onInstallApp(src, name, label, thenOpen) {
+        scope.thenOpen = thenOpen; scope.act("install", src, name, "Installing " + label); } }
+    onJobEnded: {
+        if (scope.thenOpen && scope.jobResult === "ok")
+            Quickshell.execDetached(["sh", "-c", "python3 -I \"$0\" refresh >/dev/null; xdg-open \"$1\"", OpenWith.py, scope.thenOpen]);
+        scope.thenOpen = "";
+        OpenWith.refresh();
+    }
     function busy(name) { return (scope.job && scope.job.name === name) || scope.queue.some(q => q.name === name); }
     Process {
         id: jobP
@@ -71,6 +81,7 @@ Scope {
         function start(): void { Ui.closeAll(); Ui.store = true; }
         function page(p: string): void { scope.page = p; Ui.closeAll(); Ui.store = true; }
         function file(path: string): void { scope.file = path; scope.page = "file"; Ui.closeAll(); Ui.store = true; }
+        function install(src: string, name: string): void { scope.act("install", src, name, "Installing " + name); }
     }
 
     LazyLoader {

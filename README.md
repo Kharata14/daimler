@@ -17,12 +17,14 @@ everything, so you never need a terminal or a config file to change something.
   Settings › Phone › iPhone), your next calendar event (with Join for video calls), the weather,
   battery, keyboard language.
 - **Control Center** (Super+N): Wi-Fi, Bluetooth, sound, brightness, Focus modes, notifications.
-- **App library** (tap Super): search apps, files, settings, quick answers and commands.
+- **App library** (tap Super): search apps, files (also by the words inside documents and
+  screenshots), settings, quick answers and commands.
 - **Settings** (Super+I): appearance, wallpaper colours, mouse and touchpad, displays, keyboard,
   notifications, battery and power, privacy, default and startup apps, and more.
 - **Desktop widgets** (clock, weather, calendar, system, note), long screenshots, a noise filter for
   your mic, fingerprint unlock, and hibernating instead of dying when the battery runs out.
-- **Store**: install apps (Arch packages, Flatpak, AppImage) in a window.
+- **Store**: install apps (Arch packages, Flatpak, AppImage) in a window. A file no app can open
+  gets the right app offered; Windows programs run with Wine.
 - **Session restore**, per-app keyboard language, window positions remembered, Time Machine (Snapper).
 - **Tools**: voice typing anywhere (Super+H, Georgian or English, with your Gemini key), QR codes
   (share Wi-Fi with a phone, read one off the screen with Super+Shift+Q), reopen a closed window

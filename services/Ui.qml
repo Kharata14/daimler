@@ -107,6 +107,8 @@ Singleton {
     property bool timerBig: false    // the island's timer, expanded
     property bool dockAutoHide: true // the dock slides away; push the pointer to the bottom edge to bring it back
     signal refocusLock()
+    // install an app through the Store's queue (the island shows it), then open a file with it
+    signal installApp(string src, string name, string label, string thenOpen)
     // nobody has touched the keyboard or pointer for 30 s: looping decorations (the orb's breath,
     // the music bars) hold still until the next touch, so an idle desktop stops redrawing itself
     readonly property bool still: idle.isIdle
@@ -139,6 +141,9 @@ Singleton {
     // newer on/off switches and choices, all in one map (Settings): Ui.opt("name"), Ui.setOpt("name", v)
     readonly property var optDefaults: ({
         deskWidgets: [],
+        textIndex: true,             // search inside documents and screenshots (services/TextIndex.qml)
+        tzAuto: false,               // the time zone follows where you are (services/TimeZone.qml)
+        heatWarn: true,              // a note when the laptop gets very hot (services/Heat.qml)
         liveOnBattery: false,        // live wallpapers also play on battery (modules/Wallpaper.qml)
         lockMute: true,              // microphones muted while the screen is locked (modules/Lock.qml)
         lowBattAction: "save",       // battery almost empty: save (hibernate, else sleep) | sleep | off (services/LowBatt.qml)

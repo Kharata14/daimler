@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.2
+
+- **Search inside files**: the app library also finds documents, PDFs and screenshots by the words
+  in them ("that error I screenshotted"), with the matching words under the name. Daimler reads
+  Documents, Downloads, Desktop and your screenshots slowly in the background; the list stays on
+  this laptop, and turning it off deletes it (Settings › Privacy & security)
+- **Files no app can open**: open a Word document, a Photoshop picture, an e-book or an archive with
+  no app for it, and the island offers the right one ("Get LibreOffice · 425 MB"). One click
+  installs it and then opens the file. Word documents no longer open in an unrelated app that only
+  knows zip files
+- **Windows programs**: open a .exe or .msi and the island offers to run it with Wine, installing
+  Wine first if it isn't there yet
+- **Overheating warning**: when the processor stays very hot (over 90°) for a minute, the island
+  says which app is working it hard and offers Quiet mode. Not during games unless it gets hotter
+  still (Settings › Battery & power)
+- **Time zone follows you**: when you travel, the clock switches to local time and the island says
+  so, with Undo. Allow it once and it switches without your password; not while a VPN is on
+  (Settings › Date & time)
+
 ## 0.3.1
 
 - **Live wallpapers**: use a video (MP4, WebM, MKV, MOV) as your wallpaper. It plays only while you

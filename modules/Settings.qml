@@ -376,8 +376,8 @@ Scope {
             Process { id: setP; onExited: { defP.running = true; autoP.running = true; } }
             function sys(args) { setP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/sysinfo.py", ...args]; setP.running = true; }
             Connections { target: scope; function onPageChanged() { if (scope.page === "storage") { if (!win.storage) storP.running = true; if (!junkP.running) junkP.running = true; win.junkArmed = ""; }
-                                                                    win.loadPage(scope.page); if (scope.page === "health") Health.refresh(); if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); } if (scope.page === "phone") Phone.camStatus(); if (scope.page === "style") Looks.refresh(); } }
-            Component.onCompleted: { win.loadPage(scope.page); if (scope.page === "storage") { storP.running = true; junkP.running = true; } if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; } if (scope.page === "health") Health.refresh(); if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); } }
+                                                                    win.loadPage(scope.page); if (scope.page === "health") Health.refresh(); if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } if (scope.page === "phone") Phone.camStatus(); if (scope.page === "style") Looks.refresh(); } }
+            Component.onCompleted: { win.loadPage(scope.page); if (scope.page === "storage") { storP.running = true; junkP.running = true; } if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; } if (scope.page === "health") Health.refresh(); if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } }
 
             // ---------------------------------------------------------- sidebar
             Rectangle {
@@ -904,6 +904,10 @@ Scope {
                                    sub: LowBatt.busy ? "Setting it up… (making the swap file can take a minute)" : LowBatt.msg || LowBatt.hib.text || "Checking…"
                                    Btn { visible: LowBatt.hib.reason === "setup" && !LowBatt.busy; primary: true; text: "Set up"; onClicked: LowBatt.setup(false) }
                                    Btn { visible: !!LowBatt.hib.file && !LowBatt.busy; text: "Remove"; onClicked: LowBatt.setup(true) } }
+                            Row2 { icon: "device_thermostat"; title: "Warn me when it gets very hot"
+                                   sub: Heat.temp > 0 ? "Processor now " + Math.round(Heat.temp) + "°. Over 90° for a minute: the island names the app and offers Quiet mode"
+                                                      : "Over 90° for a minute: the island names the app and offers Quiet mode"
+                                   Toggle { on: Ui.opt("heatWarn"); onToggled: Ui.setOpt("heatWarn", !Ui.opt("heatWarn")) } }
                             Row2 { visible: Sys.hasBattery; icon: "eco"; title: "Slower screen on battery"
                                    sub: "The laptop screen at 60 Hz while unplugged (not during games), back when you plug in. Saves battery"
                                    Toggle { on: Ui.opt("lowHzOnBattery"); onToggled: Ui.setOpt("lowHzOnBattery", !Ui.opt("lowHzOnBattery")) } }
@@ -1559,6 +1563,13 @@ Scope {
                                    Toggle { on: !!win.tinfo?.ntp; onToggled: win.sys2(["python3", "-I", Quickshell.shellDir + "/scripts/sysset.py", "set-ntp", win.tinfo?.ntp ? "off" : "on"]) } }
                             Row2 { icon: "schedule"; title: "24-hour clock"; sub: Qt.formatTime(new Date(), Ui.timeFmt)
                                    Toggle { on: Ui.clock24; onToggled: { Ui.clock24 = !Ui.clock24; Ui.save(); } } }
+                            Row2 { icon: "travel_explore"; title: "Time zone follows you"
+                                   sub: TimeZone.msg || (!Ui.opt("tzAuto") ? "When you travel, the clock switches to local time. Uses the same services as the weather to know where you are"
+                                        : TimeZone.allowed ? "On: it switches by itself and tells you on the island (not while a VPN is on)"
+                                        : "On: the island asks before switching. Allow it once to switch without your password")
+                                   Btn { visible: Ui.opt("tzAuto") && !TimeZone.allowed; text: "Allow"; onClicked: TimeZone.allow(true) }
+                                   Toggle { on: Ui.opt("tzAuto"); onToggled: { const v = !Ui.opt("tzAuto"); Ui.setOpt("tzAuto", v);
+                                                                               if (v) TimeZone.allow(true); else if (TimeZone.allowed) TimeZone.allow(false); } } }
                             Row2 { icon: "public"; title: "Time zone · " + (win.tinfo?.zone ?? "…").replace(/_/g, " "); sub: win.sysMsg || "Type a city below to change it (asks for your password)" }
                             Rectangle {
                                 x: 12; width: parent.width - 24; height: 36; radius: Theme.r(12)
@@ -1595,6 +1606,14 @@ Scope {
                             Row2 { visible: Finger.ready; icon: "admin_panel_settings"; title: "Password prompts"
                                    sub: "When an app asks for your password (installing, system settings), a finger works too. Changing this asks for your password once"
                                    Toggle { on: Finger.st.prompts; onToggled: if (!Finger.busy) Finger.prompts(!Finger.st.prompts) } }
+                        }
+                        Group {
+                            visible: scope.page === "privacy"; title: "Search inside files"
+                            Row2 { icon: "manage_search"; title: "Find files by the words in them"
+                                   sub: TextIndex.on ? (TextIndex.st.files ? TextIndex.st.files + " files read" : "Reading them in the background")
+                                                       + " · documents, PDFs and screenshots, kept on this laptop"
+                                                     : "Off: the app library finds files by their names only. Turning it off deletes what was read"
+                                   Toggle { on: Ui.opt("textIndex"); onToggled: TextIndex.setOn(!Ui.opt("textIndex")) } }
                         }
                         Group {
                             visible: scope.page === "privacy" && Perms.apps.length > 0; title: "App permissions"

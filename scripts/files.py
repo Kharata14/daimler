@@ -111,7 +111,23 @@ def search(q: str) -> list[dict]:
             continue
         scored.append((score, mtime, path))
     scored.sort(reverse=True)
-    return [describe(p) for _, _, p in scored[:LIMIT]]
+    out = [describe(p) for _, _, p in scored[:LIMIT]]
+    # then files with the words inside them (scripts/textindex.py: documents and screenshots)
+    if len(q) >= 3 and len(out) < LIMIT:
+        try:
+            r = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "textindex.py"),
+                                "search", q], capture_output=True, text=True, timeout=2)
+            names = {o["path"] for o in out}
+            for h in json.loads(r.stdout or "[]"):
+                if h["path"] in names or len(out) >= LIMIT:
+                    continue
+                d = describe(h["path"])
+                snip = h["snippet"].strip("…").strip()
+                d["dir"] = "“" + (snip[:32].rstrip() + "…" if len(snip) > 33 else snip) + "” · " + d["dir"]
+                out.append(d)
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError):
+            pass
+    return out
 
 
 def main() -> None:
