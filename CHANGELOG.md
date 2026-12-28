@@ -6,6 +6,11 @@
   workspace" gives each app you open its own empty workspace (it stays put if the one you're on is
   empty). Dialogs and small windows stay with their app, and your apps from last time still go back
   to their own workspaces (Settings › Desktop & dock › Windows)
+- **Logs**: see what's happening, in plain sight: Daimler, windows and screens, problems since you
+  turned it on and from last time, apps that crashed, Wi-Fi, sound, Bluetooth, sleep, the login
+  screen, installs and Atlas. Look at any of them (or only their problems), copy them, open them in a
+  text editor, or save them all in one .zip in Downloads to send to whoever helps you. Personal
+  details can be blanked out; keys and passwords always are (Settings › Logs)
 
 ## 0.3.3
 

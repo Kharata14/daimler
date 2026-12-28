@@ -61,6 +61,7 @@ Scope {
                 { id: "storage", label: "Storage", icon: "hard_drive", group: "System" },
                 { id: "health", label: "Health", icon: "health_and_safety", group: "System" },
                 { id: "backups", label: "Backups", icon: "settings_backup_restore", group: "System" },
+                { id: "logs", label: "Logs", icon: "receipt_long", group: "System" },
                 { id: "about", label: "About", icon: "info", group: "System" }
             ]
 
@@ -91,6 +92,7 @@ Scope {
                 startup: "startup login autostart apps",
                 storage: "storage disk space clean cleanup junk cache trash downloads",
                 health: "health disk smart battery wear temperature crashes",
+                logs: "logs log errors problems crash crashes debug report journal troubleshoot help bug save send export zip what's happening",
                 backups: "backups snapshots time machine restore undo update versions deleted",
                 about: "about system version computer hardware cpu gpu memory ram update"
             })
@@ -311,6 +313,27 @@ Scope {
             Process { id: msSetP; onExited: msP.running = true }
             function mset(name, v) { const m = Object.assign({}, win.ms); m[name] = v; win.ms = m;
                                      msSetP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/hyprset.py", "mouse-set", name, String(v)]; msSetP.running = true; }
+            // Settings › Logs (scripts/logs.py): look at one, open it in a text editor, or save them all in a .zip
+            readonly property string logsPy: Quickshell.shellDir + "/scripts/logs.py"
+            property var logList: []
+            property var logSel: null              // the one being looked at
+            property string logText: ""
+            property string logMode: "all"
+            property bool logPrivate: true
+            property var logSaved: null
+            property string logMsg: ""
+            Process { id: logListP; command: ["python3", "-I", win.logsPy, "list"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.logList = JSON.parse(text).filter(l => l.ok); } catch (e) {} } } }
+            Process { id: logShowP
+                      stdout: StdioCollector { onStreamFinished: { win.logText = text; logScroll.toEnd(); } } }
+            Process { id: logSaveP
+                      stdout: StdioCollector { onStreamFinished: { try { win.logSaved = JSON.parse(text); } catch (e) { win.logSaved = { ok: false }; } } } }
+            Process { id: logCopyP
+                      stdout: StdioCollector { onStreamFinished: { try { const r = JSON.parse(text); win.logMsg = r.ok ? "Copied " + r.lines + " lines" : "Couldn't copy"; } catch (e) {} } } }
+            function logShow(l, mode) { win.logSel = l; win.logMode = mode; win.logMsg = ""; win.logText = "Reading…";
+                                        logShowP.running = false; logShowP.command = ["python3", "-I", win.logsPy, "show", l.id, mode]; logShowP.running = true; }
+            function logSave() { if (logSaveP.running) return; win.logSaved = null;
+                                 logSaveP.command = ["python3", "-I", win.logsPy, "save", win.logPrivate ? "private" : "full"]; logSaveP.running = true; }
             // where new apps open (hyprset.py windows / windows-set; hypr/rules.lua reads it)
             property var wn: ({ newApps: "here" })
             Process { id: wnP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/hyprset.py", "windows"]
@@ -330,6 +353,7 @@ Scope {
                 if (pg === "keyboard") wkP.running = true;
                 if (pg === "mouse") msP.running = true;
                 if (pg === "desktop") wnP.running = true;
+                if (pg === "logs") logListP.running = true;
                 if (pg === "time") timeP.running = true;
                 if (pg === "privacy") secP.running = true;
                 if (pg === "printers") prnP.running = true;
@@ -1978,6 +2002,77 @@ Scope {
                         }
 
                         // ------------------------------------------------ backups
+                        // ------------------------------------------------ logs
+                        Group {
+                            visible: scope.page === "logs"; title: "Send them to someone"
+                            Row2 { icon: "folder_zip"; title: "Save all logs"
+                                   sub: logSaveP.running ? "Collecting them…"
+                                      : win.logSaved?.ok ? "Saved " + win.logSaved.name + " (" + Math.max(1, Math.round(win.logSaved.size / 1024)) + " KB) in Downloads"
+                                      : win.logSaved ? "That didn't work" + (win.logSaved.error ? ": " + win.logSaved.error : "")
+                                      : "One .zip file in Downloads with every log below and a short summary of this computer"
+                                   Btn { visible: !!win.logSaved?.ok; text: "Show in folder"
+                                         onClicked: Quickshell.execDetached(["sh", "-c", 'dbus-send --session --dest=org.freedesktop.FileManager1 --type=method_call /org/freedesktop/FileManager1 org.freedesktop.FileManager1.ShowItems array:string:"file://$1" string:"" || xdg-open "$(dirname "$1")"', "sh", win.logSaved.path]) }
+                                   Btn { text: logSaveP.running ? "Saving…" : "Save"; primary: !win.logSaved?.ok; onClicked: win.logSave() } }
+                            Row2 { icon: "visibility_off"; title: "Hide personal details"
+                                   sub: win.logPrivate ? "Your name, the computer's name, Wi-Fi names, addresses and places are blanked out"
+                                                       : "Everything as it is. Keys, passwords and calendar links are still blanked out"
+                                   Toggle { on: win.logPrivate; onToggled: { win.logPrivate = !win.logPrivate; win.logSaved = null; } } }
+                            Row2 { icon: "shield_lock"; title: "Nothing is sent anywhere"
+                                   sub: "The file stays on this computer until you share it. Your chats with Atlas are never in it" }
+                        }
+                        Group {
+                            visible: scope.page === "logs" && !win.logSel; title: "Look at one"
+                            Repeater {
+                                model: win.logList
+                                Row2 {
+                                    required property var modelData
+                                    icon: modelData.icon; title: modelData.name; sub: modelData.sub; clickable: true
+                                    onClicked: win.logShow(modelData, "all")
+                                    Btn { visible: parent.parent.modelData.filter; text: "Problems"; onClicked: win.logShow(parent.parent.modelData, "problems") }
+                                    Btn { text: "View"; onClicked: win.logShow(parent.parent.modelData, "all") }
+                                }
+                            }
+                            Row2 { visible: win.logList.length === 0; icon: "hourglass_empty"; title: "Looking for logs…" }
+                        }
+                        Group {
+                            visible: scope.page === "logs" && !!win.logSel; title: win.logSel ? win.logSel.name : ""
+                            Row2 { icon: "arrow_back"; title: win.logMode === "problems" ? "Only lines that look like problems" : "The newest 400 lines"
+                                   sub: win.logMsg || "Select text to copy part of it"; clickable: true; onClicked: win.logSel = null
+                                   Segments { visible: win.logSel?.filter ?? false; options: [["all", "Everything"], ["problems", "Only problems"]]; value: win.logMode
+                                              onPicked: (v) => win.logShow(win.logSel, v) } }
+                            Item {
+                                width: parent.width; height: 44
+                                Row {
+                                    x: 12; spacing: 8; anchors.verticalCenter: parent.verticalCenter
+                                    Btn { text: "Back"; onClicked: win.logSel = null }
+                                    Btn { text: "Refresh"; onClicked: win.logShow(win.logSel, win.logMode) }
+                                    Btn { text: "Copy all"; onClicked: { logCopyP.command = ["python3", "-I", win.logsPy, "copy", win.logSel.id, win.logMode]; logCopyP.running = true; } }
+                                    Btn { text: "Open in text editor"; onClicked: Quickshell.execDetached(["python3", "-I", win.logsPy, "open", win.logSel.id]) }
+                                }
+                            }
+                            Rectangle {
+                                width: parent.width; height: 400; radius: Theme.r(14); color: Theme.ink(Theme.light ? 0.05 : 0.22)
+                                Flickable {
+                                    id: logScroll
+                                    anchors.fill: parent; anchors.margins: 12
+                                    contentWidth: width; contentHeight: logEdit.implicitHeight
+                                    clip: true; boundsBehavior: Flickable.StopAtBounds
+                                    property bool stick: false        // keep the newest lines in view while the text arrives
+                                    function toEnd() { stick = true; contentY = Math.max(0, contentHeight - height); }
+                                    onContentHeightChanged: if (stick) contentY = Math.max(0, contentHeight - height)
+                                    onMovementStarted: stick = false
+                                    TextEdit {
+                                        id: logEdit
+                                        width: logScroll.width
+                                        text: win.logText; readOnly: true; selectByMouse: true; wrapMode: TextEdit.WrapAnywhere
+                                        textFormat: TextEdit.PlainText
+                                        font.family: Theme.mono; font.pixelSize: 11; color: Theme.text
+                                        selectionColor: Theme.accent; selectedTextColor: Theme.onAccent
+                                    }
+                                }
+                            }
+                        }
+
                         Group {
                             visible: scope.page === "backups"; title: "Time Machine"
                             Row2 { icon: "history"; title: "Your files, every hour"
