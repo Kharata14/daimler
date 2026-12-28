@@ -73,12 +73,12 @@ Scope {
                 phone: "phone samsung android kde connect mirror screen sms messages camera files share pair iphone ios apple bluetooth notifications",
                 look: "appearance dark light mode wallpaper background colour color theme pointer cursor dock hide icons workspace picture video live",
                 style: "style look looks ready-made share corners font windows gaps border glow dim icon shape icon pack papirus animation animations motion snappy bouncy lock screen clock lock picture",
-                notifications: "notifications do not disturb dnd quiet pop-ups alerts apps screen sharing presenting",
+                notifications: "notifications do not disturb dnd quiet pop-ups alerts apps screen sharing presenting corner top right bottom position where how long size compact large banner message text",
                 vpn: "vpn wireguard openvpn private network tunnel lock",
                 island: "island live progress downloads copies copying files steam store weather temperature rain umbrella celsius fahrenheit place city lyrics eye breaks rest 20",
                 layouts: "layouts workspaces apps open together work games save arrange windows",
                 calendar: "calendar google outlook icloud events meetings ics ical webcal reminders schedule agenda join zoom meet teams",
-                mouse: "mouse touchpad shake find cursor pointer big trackpad pointer speed acceleration scroll natural tap click left-handed",
+                mouse: "mouse touchpad shake find cursor pointer big trackpad pointer speed acceleration scroll natural tap click left-handed gestures gesture swipe pinch fingers three four",
                 access: "accessibility zoom magnifier text size font bigger pointer cursor colour filter color blind grey invert motion animations",
                 desktop: "desktop dock bar island widgets workspaces control center buttons vpn qr new apps open space windows",
                 display: "display screen monitor resolution refresh rate hz scale brightness night light hdmi external",
@@ -334,6 +334,30 @@ Scope {
                                         logShowP.running = false; logShowP.command = ["python3", "-I", win.logsPy, "show", l.id, mode]; logShowP.running = true; }
             function logSave() { if (logSaveP.running) return; win.logSaved = null;
                                  logSaveP.command = ["python3", "-I", win.logsPy, "save", win.logPrivate ? "private" : "full"]; logSaveP.running = true; }
+            // Settings › Mouse & touchpad › Gestures (scripts/gestures.py; hypr/look.lua and services/Gesture.qml read it)
+            property var gs: ({})
+            property string gsOpen: ""            // the gesture whose choices are showing
+            readonly property var gsSlots: [
+                ["3side", "3 fingers left or right", "swipe"], ["3up", "3 fingers up", "swipe_up"], ["3down", "3 fingers down", "swipe_down"],
+                ["3in", "Pinch in with 3 fingers", "pinch_zoom_in"], ["3out", "Pinch out with 3 fingers", "pinch_zoom_out"],
+                ["4side", "4 fingers left or right", "swipe"], ["4up", "4 fingers up", "swipe_up"], ["4down", "4 fingers down", "swipe_down"],
+                ["4in", "Pinch in with 4 fingers", "pinch_zoom_in"], ["4out", "Pinch out with 4 fingers", "pinch_zoom_out"]]
+            readonly property var gsActions: [
+                ["move", "Move the window"], ["resize", "Resize the window"], ["workspace", "Change workspace"],
+                ["library", "App library"], ["cc", "Control Center"], ["overview", "All workspaces"],
+                ["fullscreen", "Fullscreen"], ["float", "Float or tile"], ["close", "Close the window"],
+                ["scratchpad", "Scratchpad"], ["screenshot", "Screenshot of an area"], ["media", "Play or pause"],
+                ["lightDark", "Light or dark"], ["lock", "Lock the screen"], ["none", "Nothing"]]
+            function gsLabel(a) { return (win.gsActions.find(x => x[0] === a) ?? ["", a])[1]; }
+            function gsFits(slot, a) { const k = slot.slice(1);
+                                       if (a === "workspace") return k === "side";
+                                       if (a === "move" || a === "resize") return k === "side" || k === "up" || k === "down";
+                                       return true; }
+            Process { id: gsP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/gestures.py", "get"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.gs = JSON.parse(text); } catch (e) {} } } }
+            Process { id: gsSetP; onExited: gsP.running = true }
+            function gsSet(slot, a) { const g = Object.assign({}, win.gs); g[slot] = a; win.gs = g; win.gsOpen = "";
+                                      gsSetP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/gestures.py", ...(slot ? ["set", slot, a] : ["reset"])]; gsSetP.running = true; }
             // where new apps open (hyprset.py windows / windows-set; hypr/rules.lua reads it)
             property var wn: ({ newApps: "here" })
             Process { id: wnP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/hyprset.py", "windows"]
@@ -351,7 +375,7 @@ Scope {
                 if (pg === "about") Updates.checkDaimler(false);
                 if (pg === "mouse" || pg === "access" || pg === "keyboard") hyP.running = true;
                 if (pg === "keyboard") wkP.running = true;
-                if (pg === "mouse") msP.running = true;
+                if (pg === "mouse") { msP.running = true; gsP.running = true; }
                 if (pg === "desktop") wnP.running = true;
                 if (pg === "logs") logListP.running = true;
                 if (pg === "time") timeP.running = true;
@@ -570,7 +594,9 @@ Scope {
                                    Segments { options: [["here", "Where I am"], ["new", "New workspace"]]
                                               value: win.wn.newApps ?? "here"; onPicked: (v) => win.wnset("newApps", v) } }
                             Row2 { icon: "view_week"; title: "Scrolling row"; sub: "New windows open beside the current one at half width; Super + arrows move along the row" }
-                            Row2 { icon: "swipe"; title: "Touchpad"; sub: "3 fingers: move a window · 4 fingers left/right: workspaces · 4 fingers up: app library, down: Control Center" }
+                            Row2 { icon: "swipe"; title: "Touchpad gestures"; sub: "Choose what 3- and 4-finger swipes and pinches do in Mouse & touchpad"
+                                   clickable: true; onClicked: scope.page = "mouse"
+                                   Btn { text: "Choose"; onClicked: scope.page = "mouse" } }
                         }
                         Group {
                             visible: scope.page === "desktop"; title: "Control Center buttons"
@@ -1662,6 +1688,32 @@ Scope {
 
                         // ------------------------------------------------ notifications
                         Group {
+                            visible: scope.page === "notifications"; title: "How they look"
+                            Row2 { icon: "picture_in_picture"; title: "Where they show up"
+                                   sub: Ui.opt("notifWhere") === "right" ? "In the top right corner of the screen you're on"
+                                      : Ui.opt("notifWhere") === "bottomRight" ? "In the bottom right corner of the screen you're on"
+                                      : "On the island, at the top of the screen"
+                                   Segments { options: [["island", "Island"], ["right", "Top right"], ["bottomRight", "Bottom right"]]
+                                              value: Ui.opt("notifWhere") ?? "island"; onPicked: (v) => Ui.setOpt("notifWhere", v) } }
+                            Row2 { icon: "timer"; title: "How long they stay"
+                                   sub: Ui.opt("notifTime") === "stay" ? "Until you close them (urgent ones always stay)" : "The pointer on one keeps it there"
+                                   Segments { options: [["short", "Short"], ["normal", "Normal"], ["long", "Long"], ["stay", "Until I close it"]]
+                                              value: Ui.opt("notifTime") ?? "normal"; onPicked: (v) => Ui.setOpt("notifTime", v) } }
+                            Row2 { icon: "format_size"; title: "Size"
+                                   sub: Ui.opt("notifSize") === "compact" ? "One line: just the title"
+                                      : Ui.opt("notifSize") === "large" ? "More of the message, and the app's buttons (Reply, Mark as read…)" : "The title and a line or two"
+                                   Segments { options: [["compact", "Compact"], ["normal", "Normal"], ["large", "Large"]]
+                                              value: Ui.opt("notifSize") ?? "normal"; onPicked: (v) => Ui.setOpt("notifSize", v) } }
+                            Row2 { icon: "visibility"; title: "Show what the message says"
+                                   sub: Ui.opt("notifText") !== false ? "Off: only who it's from and the title, handy when sharing your screen" : "Only who it's from and the title"
+                                   Toggle { on: Ui.opt("notifText") !== false; onToggled: Ui.setOpt("notifText", Ui.opt("notifText") === false) } }
+                            Row2 { icon: "notifications_active"; title: "See how they look"
+                                   Btn { text: "Show one"
+                                         onClicked: Notifs.popup({ id: Date.now(), app: "Daimler", summary: "This is how notifications look",
+                                                                   body: "You can change where they show up, how long they stay and how big they are.",
+                                                                   icon: "preferences-desktop", image: "", time: Date.now(), n: null }) } }
+                        }
+                        Group {
                             visible: scope.page === "notifications"; title: "Focus · hold the Focus button in Control Center to switch"
                             Row2 { icon: "do_not_disturb_off"; title: "Off"; sub: "Every notification pops up"; clickable: true; onClicked: Ui.setFocus("")
                                    Sym { visible: !Ui.dnd; icon: "check"; size: 20; color: Theme.accent } }
@@ -1748,8 +1800,36 @@ Scope {
                             Row2 { icon: "swipe_vertical"; title: "Scroll speed"
                                    Segments { options: [["0.4", "Slow"], ["0.7", "Normal"], ["1", "Fast"], ["1.4", "Faster"]]
                                               value: String(win.hy?.["input:touchpad:scroll_factor"] ?? 0.7); onPicked: (v) => win.hset("input:touchpad:scroll_factor", Number(v)) } }
-                            Row2 { icon: "swipe_up"; title: "Four-finger swipes"; sub: "Up: the app library · down: Control Center"
+                            Row2 { icon: "swipe_up"; title: "Panels follow your fingers"
+                                   sub: "When a 4-finger swipe opens the app library or Control Center, it moves with your fingers"
                                    Toggle { on: Ui.opt("gestures"); onToggled: Ui.setOpt("gestures", !Ui.opt("gestures")) } }
+                        }
+                        Group {
+                            visible: scope.page === "mouse"; title: "Gestures · what your fingers do on the touchpad"
+                            Repeater {
+                                model: win.gsSlots
+                                Column {
+                                    id: gsRow
+                                    required property var modelData
+                                    readonly property string slot: modelData[0]
+                                    width: parent.width
+                                    Row2 { icon: gsRow.modelData[2]; title: gsRow.modelData[1]; sub: win.gsLabel(win.gs[gsRow.slot] ?? "")
+                                           clickable: true; onClicked: win.gsOpen = win.gsOpen === gsRow.slot ? "" : gsRow.slot
+                                           Btn { text: win.gsOpen === gsRow.slot ? "Done" : "Change"; onClicked: win.gsOpen = win.gsOpen === gsRow.slot ? "" : gsRow.slot } }
+                                    Flow {
+                                        visible: win.gsOpen === gsRow.slot
+                                        x: 44; width: parent.width - 56; spacing: 6; bottomPadding: 10
+                                        Repeater {
+                                            model: win.gsActions.filter(a => win.gsFits(gsRow.slot, a[0]))
+                                            Chip { required property var modelData
+                                                   text: modelData[1]; on: (win.gs[gsRow.slot] ?? "") === modelData[0]
+                                                   onClicked: win.gsSet(gsRow.slot, modelData[0]) }
+                                        }
+                                    }
+                                }
+                            }
+                            Row2 { icon: "restart_alt"; title: "Daimler's own gestures"; sub: "Move windows with 3 fingers, change workspace and open panels with 4"
+                                   Btn { text: "Put them back"; onClicked: win.gsSet("", "") } }
                         }
 
                         // ------------------------------------------------ accessibility

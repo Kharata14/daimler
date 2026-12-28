@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.5
+
+- **Your own gestures**: choose what 3- and 4-finger swipes and pinches do on the touchpad: move or
+  resize the window, change workspace, the app library, Control Center, all workspaces, fullscreen,
+  float, close, the scratchpad, a screenshot, play or pause, light or dark, lock, or nothing. The app
+  library and Control Center still follow your fingers (Settings › Mouse & touchpad › Gestures)
+- **Notifications your way**: show them on the island or in the top or bottom right corner, choose
+  how long they stay (up to until you close them), compact, normal or large (with the app's own
+  buttons, like Reply), and whether the message text shows. "Show one" lets you see the result
+  (Settings › Notifications › How they look)
+
 ## 0.3.4
 
 - **New apps on a new workspace**: choose where apps open. "Where I am" works as before; "New

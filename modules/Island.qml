@@ -101,7 +101,7 @@ Rectangle {
         snap: [400, 96], phone: [640, 344], pnote: [460, replyNote && st === "pnote" ? 128 : 90],
         peek: [480, peekCol.implicitHeight + 28], morning: [480, mornCol.implicitHeight + 30],
         clips: [Shelf.clips.length ? 640 : 480, Shelf.clips.length ? 168 : 128],
-        media: [Lyrics.current ? 440 : 310, 34], rec: [170, 34], osd: [300, 36], note: [440, 78], big: [400, Media.length > 0 ? 178 : 150],
+        media: [Lyrics.current ? 440 : 310, 34], rec: [170, 34], osd: [300, 36], note: root.noteSize === "compact" ? [380, 54] : root.noteSize === "large" ? [460, Ui.opt("notifText") !== false && (note?.body ?? "") !== "" ? 124 : 82] : [440, 78], big: [400, Media.length > 0 ? 178 : 150],
         layout: [236, 38], charge: [250, 38], bt: [320, 40], atlas: [atlasW, atlasH],
         timer: [Countdown.label ? 250 : 190, 34], tbig: [360, 132], ring: [340, 46],
         tip: [Math.max(380, Math.min(520, tipTm.advanceWidth + 230)), 50],
@@ -148,11 +148,15 @@ Rectangle {
     Timer { id: freshTimer; interval: 250; onTriggered: root.osdFresh = false }
     Timer { id: flashTimer; interval: 1500; onTriggered: { if ((root.flash === "snap" || root.flash === "pnote" || root.flash === "morning") && (hov.hovered || root.replyNote)) { restart(); return; }
                                                               if (root.flash === "pnote") root.replyNote = null; if (root.flash !== "note") root.flash = ""; } }
-    Timer { id: noteTimer; interval: 4500; onTriggered: root.nextNote() }
+    // Settings › Notifications › How long they stay (the pointer on the island keeps one there)
+    readonly property int noteMs: ({ short: 3000, normal: 4500, long: 9000, stay: 0 })[Ui.opt("notifTime") ?? "normal"] ?? 4500
+    readonly property string noteSize: Ui.opt("notifSize") ?? "normal"
+    Timer { id: noteTimer; interval: root.noteMs || 4500
+            onTriggered: { if (root.noteMs === 0 || hov.hovered) { restart(); return; } root.nextNote(); } }
 
     Connections { target: Audio; function onBump() { root.showOsd(Audio.muted ? "volume_off" : Audio.volume < 0.34 ? "volume_mute" : Audio.volume < 0.67 ? "volume_down" : "volume_up", Audio.muted ? 0 : Audio.volume); } }
     Connections { target: Bright; function onBump() { root.showOsd("light_mode", Bright.value); } }
-    Connections { target: Notifs; function onPopup(item) { root.showNote(item); } }
+    Connections { target: Notifs; function onPopup(item) { if ((Ui.opt("notifWhere") ?? "island") === "island") root.showNote(item); } }
     Connections {
         target: Activities
         function onFinished(it) {
@@ -1349,7 +1353,7 @@ Rectangle {
             anchors.fill: parent; anchors.margins: 14
             spacing: 12
             ClippingRectangle {
-                width: 48; height: 48; radius: Theme.r(13); anchors.verticalCenter: parent.verticalCenter
+                width: root.noteSize === "compact" ? 28 : 48; height: width; radius: Theme.r(root.noteSize === "compact" ? 8 : 13); anchors.verticalCenter: parent.verticalCenter
                 color: Qt.rgba(1, 1, 1, 0.1)
                 IconImage {
                     anchors.fill: parent
@@ -1357,12 +1361,13 @@ Rectangle {
                 }
             }
             Column {
-                width: parent.width - 60
+                width: parent.width - (root.noteSize === "compact" ? 40 : 60)
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
-                DTxt { width: parent.width; text: (root.note?.app || "Notification"); font.pixelSize: 12; color: Qt.rgba(1, 1, 1, 0.66) }
-                DTxt { width: parent.width; text: root.note?.summary ?? ""; font.pixelSize: 15; font.weight: Font.DemiBold }
-                DTxt { width: parent.width; text: root.note?.body ?? ""; font.pixelSize: 13; color: Qt.rgba(1, 1, 1, 0.66); visible: text !== "" }
+                DTxt { visible: root.noteSize !== "compact"; width: parent.width; text: (root.note?.app || "Notification"); font.pixelSize: 12; color: Qt.rgba(1, 1, 1, 0.66) }
+                DTxt { width: parent.width; text: root.note?.summary ?? ""; font.pixelSize: root.noteSize === "compact" ? 14 : 15; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                DTxt { width: parent.width; text: Ui.opt("notifText") !== false && root.noteSize !== "compact" ? (root.note?.body ?? "") : ""; font.pixelSize: 13; color: Qt.rgba(1, 1, 1, 0.66); visible: text !== ""
+                       wrapMode: root.noteSize === "large" ? Text.Wrap : Text.NoWrap; maximumLineCount: root.noteSize === "large" ? 3 : 1; elide: Text.ElideRight }
             }
         }
     }

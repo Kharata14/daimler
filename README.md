@@ -22,7 +22,8 @@ everything, so you never need a terminal or a config file to change something.
 - **Settings** (Super+I): appearance, wallpaper colours, mouse and touchpad, displays, keyboard,
   notifications, battery and power, privacy, default and startup apps, and more.
 - **Style** (Settings › Style): ready-made looks you can save and share, icon shapes and packs,
-  how things move, the lock screen clock, a picture for each workspace, and your own shortcuts.
+  how things move, the lock screen clock, a picture for each workspace, your own shortcuts and gestures,
+  and where notifications show up and for how long.
 - **Desktop widgets** (clock, weather, calendar, system, note), long screenshots, a noise filter for
   your mic, fingerprint unlock, and hibernating instead of dying when the battery runs out.
 - **Store**: install apps (Arch packages, Flatpak, AppImage) in a window. A file no app can open

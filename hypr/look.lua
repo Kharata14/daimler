@@ -63,13 +63,45 @@ hl.config({
     xwayland = { force_zero_scaling = true },
 })
 
--- Touchpad: 3 fingers move a window / pinch it fullscreen, 4 fingers sideways change workspace,
--- 4 fingers up or down show all workspaces.
-hl.gesture({ fingers = 3, direction = "swipe", action = "move" })
-hl.gesture({ fingers = 3, direction = "pinch", action = "fullscreen" })
-hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })
-for _, dir in ipairs({ "up", "down" }) do
-    hl.gesture({ fingers = 4, direction = dir, action = function() hl.dispatch(hl.dsp.global("daimler:overview")) end })
+-- Touchpad gestures. Daimler's own: 3 fingers move a window / pinch it fullscreen, 4 fingers
+-- sideways change workspace, 4 fingers up / down the app library / Control Center (the desktop
+-- follows those itself, services/Gesture.qml; Hyprland's part only shows all workspaces when that's
+-- off). Yours, from Settings › Mouse & touchpad › Gestures: ~/.config/hypr/custom/daimler-gestures.lua
+do
+    local G = { ["3side"] = "move", ["3up"] = "move", ["3down"] = "move", ["3in"] = "fullscreen", ["3out"] = "fullscreen",
+                ["4side"] = "workspace", ["4up"] = "library", ["4down"] = "cc", ["4in"] = "none", ["4out"] = "none" }
+    local ok, mine = pcall(dofile, (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/custom/daimler-gestures.lua")
+    if ok and type(mine) == "table" then for k, v in pairs(mine) do if G[k] and type(v) == "string" then G[k] = v end end end
+    local global = { library = "search", cc = "controlCenter", overview = "overview", screenshot = "screenshotRegion",
+                     lock = "lock", lightDark = "lightDark" }
+    local function act(a)
+        if global[a] then return function() hl.dispatch(hl.dsp.global("daimler:" .. global[a])) end end
+        if a == "media" then return function() hl.dispatch(hl.dsp.exec_cmd("playerctl play-pause")) end end
+        if a == "scratchpad" then return function() hl.dispatch(hl.dsp.workspace.toggle_special("special")) end end
+        return a   -- Hyprland's own: move, resize, workspace, fullscreen, float, close
+    end
+    local function g(fingers, dir, a)
+        if a and a ~= "none" then
+            local ok2, err = pcall(hl.gesture, { fingers = fingers, direction = dir, action = act(a) })
+            if not ok2 then print("daimler gestures: " .. tostring(err)) end
+        end
+    end
+    for _, f in ipairs({ 3, 4 }) do
+        local side, up, down = G[f .. "side"], G[f .. "up"], G[f .. "down"]
+        -- 4 fingers up / down to a panel: the desktop draws it following your fingers
+        if f == 4 then
+            if up == "library" or up == "cc" then up = "overview" end
+            if down == "library" or down == "cc" then down = "overview" end
+        end
+        if side == up and up == down and (side == "move" or side == "resize") then
+            g(f, "swipe", side)
+        else
+            g(f, "horizontal", side)
+            if up == down then g(f, "vertical", up) else g(f, "up", up); g(f, "down", down) end
+        end
+        local pin, pout = G[f .. "in"], G[f .. "out"]
+        if pin == pout then g(f, "pinch", pin) else g(f, "pinchin", pin); g(f, "pinchout", pout) end
+    end
 end
 
 -- Motion. Bezier curves are all Hyprland offers, so these are tuned to feel close to the

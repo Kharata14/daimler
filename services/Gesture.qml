@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Io
 import qs
 
-// 4-finger touchpad swipes that the panels follow, like a phone:
+// 4-finger touchpad swipes that the panels follow, like a phone (Daimler's own; you can choose others):
 //   up    opens the app library  (or closes the Control Center if it's open)
 //   down  opens the Control Center (or closes the app library if it's open)
 // scripts/touchgest.py streams the fingers; while one is going, `target` names the panel and
@@ -20,15 +20,28 @@ Singleton {
     // Hyprland's own 4-finger up/down (overview toggle) fires during these swipes: ignore it then
     function recent() { return target !== "" || Date.now() - endedAt < 900; }
 
+    // what 4 fingers up / down do (Settings › Mouse & touchpad › Gestures, scripts/gestures.py):
+    // the app library or Control Center follow the fingers here; anything else is Hyprland's to do
+    property var picks: ({})
+    function pick(dir) { return picks[dir === "up" ? "4up" : "4down"] ?? (dir === "up" ? "library" : "cc"); }
+    FileView {
+        path: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/hypr/custom/daimler-gestures.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: { try { root.picks = JSON.parse(text()); } catch (e) { root.picks = {}; } }
+        onLoadFailed: root.picks = {}
+    }
+
     function begin(dir) {
         if (Ui.locked) return;
-        if (dir === "up") {
-            if (Ui.cc) { target = "cc"; opening = false; }
-            else if (!Ui.search) { Ui.closeAll(); target = "search"; opening = true; }
-        } else {
-            if (Ui.search) { target = "search"; opening = false; }
-            else if (!Ui.cc) { Ui.closeAll(); target = "cc"; opening = true; }
-        }
+        const a = pick(dir);
+        if (a !== "library" && a !== "cc") return;
+        const panel = a === "library" ? "search" : "cc", other = panel === "search" ? "cc" : "search";
+        const isOpen = (p) => p === "search" ? Ui.search : Ui.cc;
+        // the other panel open: this swipe closes it (up closes Control Center, down the app library)
+        if (isOpen(other)) { target = other; opening = false; }
+        else if (!isOpen(panel)) { Ui.closeAll(); target = panel; opening = true; }
         if (target) follow = opening ? 0 : 1;
     }
     function move(p) {
