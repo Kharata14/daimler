@@ -18,6 +18,18 @@ showing() {
   hyprctl layers 2>/dev/null | grep -q "namespace: daimler-top" && return 0
   [[ -e "$LOCKED" ]] && timeout 4 qs -c daimler ipc show 2>/dev/null | grep -q "^target lock"
 }
+# Still loading: the first start after a system update can take half a minute (Qt and the graphics
+# driver rebuild their caches). Until its log says "Configuration Loaded" it isn't blank, it's busy;
+# for up to 2 minutes, then a stuck load counts as blank too.
+loading() {
+  local pid age log
+  pid=$(pgrep -nf "qs -c daimler$" || pgrep -nf "quickshell -c daimler$") || return 1
+  age=$(ps -o etimes= -p "$pid" 2>/dev/null | tr -d ' ')
+  [[ -n "$age" ]] && (( age < 120 )) || return 1
+  log="${XDG_RUNTIME_DIR:-/run/user/$UID}/quickshell/by-pid/$pid/log.log"
+  [[ -f "$log" ]] || return 0              # not even a log yet: still starting
+  ! grep -q "Configuration Loaded" "$log"
+}
 Q="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell"
 DEPLOY="${XDG_RUNTIME_DIR:-/tmp}/daimler-watchdog.deploy"   # daimler-deploy touches it: restarts on purpose
 blank=0
@@ -29,7 +41,7 @@ while true; do
   sleep 2
   [[ -f "$STOP" ]] && exit 0
   if alive; then
-    if showing; then blank=0; continue; fi
+    if showing || loading; then blank=0; continue; fi
     blank=$((blank + 1))
     (( blank < 5 )) && continue          # ~10 s with nothing on screen
     blank=0

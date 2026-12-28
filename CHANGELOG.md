@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.7
+
+- **Patient on a slow start**: the first start after a system update can take half a minute while
+  Qt and the graphics driver rebuild their caches. Daimler's watchdog took that for a broken version
+  and put back the previous one (undoing your last update). Now it waits until Daimler has finished
+  loading, for up to 2 minutes, before deciding anything
+
 ## 0.3.6
 
 - **Tidier notifications in Control Center**: one card per app, with its name and icon on top and
