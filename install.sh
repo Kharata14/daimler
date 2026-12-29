@@ -70,6 +70,11 @@ keep() {   # keep a copy of a file/folder before replacing it (skipped if it's a
 bold "Installing"
 mkdir -p "$Q" "$BIN" "$H/custom" "$DATA/applications" "$DATA/kio/servicemenus"
 if [[ "$SRC" != "$Q/daimler" ]]; then
+  # an update from the first release, which didn't note its version: What's new then shows everything since
+  if [[ -f "$Q/daimler/shell.qml" && ! -e "$HOME/.local/state/daimler/seen-version" ]]; then
+    mkdir -p "$HOME/.local/state/daimler"
+    { cat "$Q/daimler/VERSION" 2>/dev/null || echo 0.1.0; } > "$HOME/.local/state/daimler/seen-version"
+  fi
   # an update: the version you have now is the one to fall back to, if the new one doesn't start
   [[ -f "$Q/daimler/shell.qml" ]] && rsync -a --delete "$Q/daimler/" "$Q/daimler.good/"
   rsync -a --delete --exclude .git "$SRC/" "$Q/daimler/"

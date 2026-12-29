@@ -6,19 +6,38 @@ import qs.services
 import qs.components
 
 // "What's new": once, the first time Daimler starts after an update (not after the first install),
-// and again from Settings › About. It reads this version's part of CHANGELOG.md, so it works offline,
-// and a line that names a setting ("Settings › Calendar") gets a button that opens it.
-//   qs -c daimler ipc call whatsnew open
+// and again from Settings › About. It reads CHANGELOG.md, so it works offline, and a line that names a
+// setting ("Settings › Calendar") gets a button that opens it.
+// It fits how far you came: from the version before, just this one's changes; from an old one, every
+// version in between, newest first, each under its number, with the numbers on top to jump to.
+//   qs -c daimler ipc call whatsnew open | since 0.2.0
 Overlay {
     id: ov
     open: Ui.picker === "whatsnew"
     onCloseRequested: Ui.picker = ""
-    onOpenChanged: if (!open && ov.version) seenF.setText(ov.version)   // seen once it's closed
+    onOpenChanged: {
+        if (open) { ov.all = false; flick.contentY = 0; return; }
+        // seen once it's closed (an older Daimler, put back for a while, doesn't count)
+        if (ov.version && ov.vcmp(ov.version, ov.seen) > 0) { ov.seen = ov.version; seenF.setText(ov.version); }
+    }
+    onKeyPressed: (e) => {
+        if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) Ui.picker = "";
+        else if (e.key === Qt.Key_Down) flick.flick(0, -900); else if (e.key === Qt.Key_Up) flick.flick(0, 900);
+        else if (e.key === Qt.Key_PageDown || e.key === Qt.Key_Space) flick.flick(0, -2600); else if (e.key === Qt.Key_PageUp) flick.flick(0, 2600);
+    }
 
     property string version: ""
     property string from: ""              // the version you had before, if this is an update
-    property var items: []                // [{ title, text, icon, page }]
-    property var small: []                // the smaller fixes, as plain lines
+    property string seen: ""
+    property var versions: []             // all of them: [{ v, items: [{ title, text, icon, page }], small: [the smaller fixes] }]
+    property bool all: false              // "Earlier versions": back to the first one
+    readonly property var groups: {
+        if (all) return versions;
+        const since = from ? versions.filter(g => vcmp(g.v, from) > 0 && vcmp(g.v, version) <= 0) : [];
+        return since.length ? since : versions.filter(g => g.v === version).concat(versions).slice(0, 1);
+    }
+    readonly property int count: groups.reduce((n, g) => n + g.items.length + g.small.length, 0)
+    readonly property bool built: open || progress > 0.01     // the cards exist only while it's on screen
 
     readonly property var pages: ({ "Wi-Fi": "wifi", "Bluetooth": "bt", "Sound": "sound", "Phone": "phone", "Appearance": "look", "Style": "style", "Top bar": "bar",
                                     "Notifications": "notifications", "Calendar": "calendar", "Mouse & touchpad": "mouse",
@@ -45,25 +64,24 @@ Overlay {
         return 0;
     }
     function parse(md) {
-        const parts = md.split(/^## /m).slice(1);
-        // every version since the one you had (an update can skip some), else just this one
-        const ver = p => p.split("\n")[0].trim().split(/\s/)[0];
-        const since = ov.from ? parts.filter(p => ov.vcmp(ver(p), ov.from) > 0 && ov.vcmp(ver(p), ov.version) <= 0) : [];
-        const sec = since.length ? since.join("\n") : (parts.find(p => ver(p) === ov.version) ?? parts[0] ?? "");
-        const lines = [];
-        for (const l of sec.split("\n").slice(1)) {
-            if (/^\s*[-*] /.test(l)) lines.push(l.replace(/^\s*[-*] /, "").trim());
-            else if (/^\s{2,}\S/.test(l) && lines.length) lines[lines.length - 1] += " " + l.trim();
-        }
-        const big = [], rest = [];
-        for (const l of lines) {
-            const m = l.match(/^\*\*(.+?)\*\*[:\s—-]*(.*)$/);
-            const where = Object.keys(ov.pages).sort((x, y) => y.length - x.length).find(n => l.includes("Settings › " + n));
-            if (m) big.push({ title: m[1], text: ov.inline(m[2]).replace(/^./, c => c.toUpperCase()), icon: ov.iconFor(m[1] + " " + m[2]),
-                              page: where ? ov.pages[where] : "" });
-            else rest.push(ov.inline(l.replace(/^Fixed:\s*/, "")).replace(/^./, c => c.toUpperCase()));
-        }
-        ov.items = big; ov.small = rest;
+        ov.versions = md.split(/^## /m).slice(1).map(sec => {
+            const lines = [], names = Object.keys(ov.pages).sort((x, y) => y.length - x.length);
+            // "More for programmers (Settings › Developer):" before the list counts for all of it
+            const intro = sec.split(/^\s*[-*] /m)[0], general = names.find(n => intro.includes("Settings › " + n));
+            for (const l of sec.split("\n").slice(1)) {
+                if (/^\s*[-*] /.test(l)) lines.push(l.replace(/^\s*[-*] /, "").trim());
+                else if (/^\s{2,}\S/.test(l) && lines.length) lines[lines.length - 1] += " " + l.trim();
+            }
+            const big = [], rest = [];
+            for (const l of lines) {
+                const m = l.match(/^\*\*(.+?)\*\*[:\s—-]*(.*)$/);
+                const where = names.find(n => l.includes("Settings › " + n)) ?? general;
+                if (m) big.push({ title: m[1], text: ov.inline(m[2]).replace(/^./, c => c.toUpperCase()), icon: ov.iconFor(m[1] + " " + m[2]),
+                                  page: where ? ov.pages[where] : "" });
+                else rest.push(ov.inline(l.replace(/^Fixed:\s*/, "")).replace(/^./, c => c.toUpperCase()));
+            }
+            return { v: sec.split("\n")[0].trim().split(/\s/)[0], items: big, small: rest };
+        }).filter(g => /^\d/.test(g.v) && g.items.length + g.small.length > 0);
     }
 
     // what to show, and whether this start is the first one after an update
@@ -72,105 +90,189 @@ Overlay {
     FileView { id: seenF; path: Quickshell.env("HOME") + "/.local/state/daimler/seen-version"; printErrors: false
                property bool done: false; property bool got: false
                onLoaded: { got = true; done = true; ov.decide(); } onLoadFailed: { done = true; ov.decide(); } }
+    // the last update, "from to", so Settings › About shows the same list again later
+    FileView { id: spanF; path: Quickshell.env("HOME") + "/.local/state/daimler/last-update"; printErrors: false
+               property bool done: false; onLoaded: { done = true; ov.decide(); } onLoadFailed: { done = true; ov.decide(); } }
     property bool decided: false
     function decide() {
-        if (decided || !ov.version || !logF.got || !seenF.done) return;
+        if (decided || !ov.version || !logF.got || !seenF.done || !spanF.done) return;
         decided = true;
         const seen = seenF.got ? seenF.text().trim() : "";
-        if (seen && seen !== ov.version) ov.from = seen;
+        ov.seen = seen;
         ov.parse(logF.text());
-        if (!seen) { seenF.setText(ov.version); return; }          // the first install: nothing is "new"
-        if (seen !== ov.version) showT.start();
+        if (!seen) { ov.seen = ov.version; seenF.setText(ov.version); return; }          // the first install: nothing is "new"
+        if (ov.vcmp(ov.version, seen) > 0) {
+            ov.from = seen;
+            spanF.setText(seen + " " + ov.version);
+            showT.start();
+        } else {
+            const sp = spanF.text().trim().split(" ");
+            if (sp.length === 2 && sp[1] === ov.version) ov.from = sp[0];
+        }
     }
     Timer { id: showT; interval: 8000; onTriggered: { if (Ui.locked || Ui.picker !== "" || Ui.settings) { restart(); return; } Ui.picker = "whatsnew"; } }
-    IpcHandler { target: "whatsnew"; function open(): void { ov.parse(logF.text()); Ui.closeAll(); Ui.picker = "whatsnew"; } }
+    IpcHandler { target: "whatsnew"
+        function open(): void { Ui.closeAll(); Ui.picker = "whatsnew"; }
+        function since(v: string): void { ov.from = v; Ui.closeAll(); Ui.picker = "whatsnew"; } }
+
+    component Btn: Rectangle {
+        id: bt
+        property string text
+        property bool primary: false
+        signal clicked()
+        width: btT.implicitWidth + 36; height: 38; radius: Theme.r(19)
+        color: primary ? (btM.pressed ? Qt.darker(Theme.fill, 1.15) : Theme.fill) : btM.containsMouse ? Theme.tileHover : Theme.tile
+        Txt { id: btT; anchors.centerIn: parent; text: bt.text; font.pixelSize: 14; font.weight: Font.DemiBold; color: bt.primary ? Theme.inverse : Theme.text }
+        MouseArea { id: btM; anchors.fill: parent; hoverEnabled: true; onClicked: bt.clicked() }
+    }
 
     Glass {
         id: card
         strong: true
         anchors.centerIn: parent
         width: Math.min(parent.width - 120, 640)
-        height: Math.min(parent.height - 120, col.implicitHeight + 48)
+        height: Math.min(parent.height - 120, head.height + col.implicitHeight + foot.height + 72)
         radius: Theme.r(30)
         MouseArea { anchors.fill: parent; z: -1 }
-        Flickable {
-            anchors { fill: parent; margins: 24 }
-            contentHeight: col.implicitHeight
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            Column {
-                id: col
-                width: parent.width
+
+        // ---- stays on top: where you came from, and the versions in between
+        Column {
+            id: head
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 24 }
+            spacing: 14
+            Row {
                 spacing: 14
-                Row {
-                    spacing: 14
-                    Rectangle { width: 52; height: 52; radius: 26; color: Theme.fill
-                        Sym { anchors.centerIn: parent; icon: "update"; size: 28; fill: true; color: Theme.inverse } }
-                    Column {
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 2
-                        Txt { text: "What's new in Daimler " + ov.version; font.pixelSize: 22; font.weight: Font.DemiBold }
-                        Txt { text: ov.from ? "Updated from " + ov.from + ". Your settings stayed as they were" : "This version's changes"; color: Theme.sub; font.pixelSize: 13 }
-                    }
-                }
-                Item { width: 1; height: 2 }
-                Repeater {
-                    model: ov.items
-                    Rectangle {
-                        id: it
-                        required property var modelData
-                        width: col.width; height: Math.max(64, itCol.implicitHeight + 24); radius: Theme.r(20)
-                        color: Theme.tile
-                        Rectangle { id: itIc; x: 14; y: 14; width: 38; height: 38; radius: 19; color: Qt.alpha(Theme.accent, Theme.light ? 0.16 : 0.22)
-                            Sym { anchors.centerIn: parent; icon: it.modelData.icon; size: 21; fill: true; color: Theme.light ? Theme.accent : Qt.lighter(Theme.accent, 1.15) } }
-                        Column {
-                            id: itCol
-                            x: 66; y: 12; width: parent.width - 66 - (go.visible ? go.width + 26 : 16)
-                            spacing: 3
-                            Txt { width: parent.width; text: it.modelData.title; font.weight: Font.DemiBold; font.pixelSize: 15; wrapMode: Text.WordWrap }
-                            Txt { width: parent.width; text: it.modelData.text; textFormat: Text.StyledText; color: Theme.sub; font.pixelSize: 13; wrapMode: Text.WordWrap; lineHeight: 1.2 }
-                        }
-                        Rectangle {
-                            id: go
-                            visible: it.modelData.page !== ""
-                            anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
-                            width: goT.implicitWidth + 28; height: 32; radius: Theme.r(16)
-                            color: gm.containsMouse ? Theme.tileHover : Theme.ink(0.1)
-                            Txt { id: goT; anchors.centerIn: parent; text: "Show me"; font.pixelSize: 13; font.weight: Font.DemiBold }
-                            MouseArea { id: gm; anchors.fill: parent; hoverEnabled: true; onClicked: { Ui.picker = ""; Ui.openSettings(it.modelData.page); } }
-                        }
-                    }
-                }
+                Rectangle { width: 52; height: 52; radius: 26; color: Theme.fill
+                    Sym { anchors.centerIn: parent; icon: "update"; size: 28; fill: true; color: Theme.inverse } }
                 Column {
-                    visible: ov.small.length > 0
-                    width: col.width
-                    spacing: 6
-                    leftPadding: 6
-                    Txt { text: "Also"; font.weight: Font.DemiBold; color: Theme.sub; font.pixelSize: 13; bottomPadding: 2 }
-                    Repeater {
-                        model: ov.small
-                        Row {
-                            required property string modelData
-                            spacing: 8
-                            Txt { text: "•"; color: Theme.sub; font.pixelSize: 13 }
-                            Txt { width: col.width - 40; text: modelData; textFormat: Text.StyledText; color: Theme.sub; font.pixelSize: 13; wrapMode: Text.WordWrap }
-                        }
-                    }
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 2
+                    Txt { text: ov.all ? "Every version of Daimler" : "What's new in Daimler " + ov.version; font.pixelSize: 22; font.weight: Font.DemiBold }
+                    Txt { color: Theme.sub; font.pixelSize: 13
+                          text: ov.all ? ov.groups.length + " versions, newest first"
+                              : !ov.from ? "This version's changes"
+                              : ov.groups.length > 1 ? "Updated from " + ov.from + ": " + ov.count + " changes in " + ov.groups.length + " versions. Your settings stayed as they were"
+                              : "Updated from " + ov.from + ". Your settings stayed as they were" }
                 }
-                Item {
-                    width: col.width; height: 40
-                    Txt { anchors.verticalCenter: parent.verticalCenter; x: 6; text: "All changes on GitHub"; color: Theme.accent; font.pixelSize: 13
-                          MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                      onClicked: { Qt.openUrlExternally("https://github.com/Kharata14/daimler/releases"); Ui.picker = ""; } } }
+            }
+            Flow {
+                visible: ov.groups.length > 1
+                width: parent.width; spacing: 6
+                Repeater {
+                    model: ov.built && ov.groups.length > 1 ? ov.groups : []
                     Rectangle {
-                        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                        width: okT.implicitWidth + 36; height: 38; radius: Theme.r(19)
-                        color: om.pressed ? Qt.darker(Theme.fill, 1.15) : Theme.fill
-                        Txt { id: okT; anchors.centerIn: parent; text: "Got it"; font.pixelSize: 14; font.weight: Font.DemiBold; color: Theme.inverse }
-                        MouseArea { id: om; anchors.fill: parent; onClicked: Ui.picker = "" }
+                        id: chip
+                        required property var modelData
+                        required property int index
+                        readonly property bool cur: flick.at === index
+                        width: chT.implicitWidth + 22; height: 28; radius: Theme.r(14)
+                        color: cur ? Theme.fill : chM.containsMouse ? Theme.tileHover : Theme.tile
+                        Txt { id: chT; anchors.centerIn: parent; text: chip.modelData.v; font.pixelSize: 12; font.weight: Font.DemiBold; color: chip.cur ? Theme.inverse : Theme.text }
+                        MouseArea { id: chM; anchors.fill: parent; hoverEnabled: true; onClicked: flick.go(chip.index) }
                     }
                 }
             }
+        }
+
+        Flickable {
+            id: flick
+            anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: foot.top; leftMargin: 24; rightMargin: 24; topMargin: 14; bottomMargin: 10 }
+            contentHeight: col.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            // the version at the top of the list (the last ones can't reach the top: at the end, the last)
+            readonly property int at: {
+                if (atYEnd && contentY > 0) return ov.groups.length - 1;
+                let n = 0;
+                for (let i = 0; i < secs.count; i++) if ((secs.itemAt(i)?.y ?? 1e9) <= contentY + 24) n = i;
+                return n;
+            }
+            function go(i) { const it = secs.itemAt(i); if (!it) return; cancelFlick(); goA.to = Math.max(0, Math.min(it.y, contentHeight - height)); goA.restart(); }
+            NumberAnimation { id: goA; target: flick; property: "contentY"; duration: Ui.reduceMotion ? 0 : 320; easing.type: Easing.OutCubic }
+            onMovementStarted: goA.stop()
+            Column {
+                id: col
+                width: parent.width
+                spacing: 22
+                Repeater {
+                    id: secs
+                    model: ov.built ? ov.groups : []
+                    Column {
+                        id: sec
+                        required property var modelData
+                        required property int index
+                        readonly property bool many: ov.groups.length > 1
+                        readonly property bool tight: many && index > 0        // older ones: the same words, less room
+                        width: col.width
+                        spacing: tight ? 6 : 12
+                        Row {
+                            visible: sec.many
+                            spacing: 8; leftPadding: 6; bottomPadding: 2
+                            Txt { text: sec.modelData.v; font.pixelSize: 17; font.weight: Font.DemiBold }
+                            Txt { visible: text !== ""; anchors.verticalCenter: parent.verticalCenter; text: sec.modelData.v === ov.version ? "the one you have now" : ""; color: Theme.sub; font.pixelSize: 12 }
+                        }
+                        Repeater {
+                            model: sec.modelData.items
+                            Rectangle {
+                                id: it
+                                required property var modelData
+                                width: col.width; height: Math.max(sec.tight ? 48 : 64, itCol.implicitHeight + (sec.tight ? 18 : 24)); radius: Theme.r(sec.tight ? 16 : 20)
+                                color: Theme.tile
+                                Rectangle { id: itIc; x: 14; y: sec.tight ? 10 : 14; width: sec.tight ? 28 : 38; height: width; radius: width / 2; color: Qt.alpha(Theme.accent, Theme.light ? 0.16 : 0.22)
+                                    Sym { anchors.centerIn: parent; icon: it.modelData.icon; size: sec.tight ? 16 : 21; fill: true; color: Theme.light ? Theme.accent : Qt.lighter(Theme.accent, 1.15) } }
+                                Column {
+                                    id: itCol
+                                    x: sec.tight ? 54 : 66; y: sec.tight ? 9 : 12; width: parent.width - x - (go.visible ? go.width + 26 : 16)
+                                    spacing: 3
+                                    Txt { width: parent.width; text: it.modelData.title; font.weight: Font.DemiBold; font.pixelSize: sec.tight ? 14 : 15; wrapMode: Text.WordWrap }
+                                    Txt { width: parent.width; text: it.modelData.text; textFormat: Text.StyledText; color: Theme.sub; font.pixelSize: sec.tight ? 12 : 13; wrapMode: Text.WordWrap; lineHeight: sec.tight ? 1.1 : 1.2 }
+                                }
+                                Rectangle {
+                                    id: go
+                                    visible: it.modelData.page !== ""
+                                    anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+                                    width: goT.implicitWidth + 28; height: sec.tight ? 28 : 32; radius: Theme.r(16)
+                                    color: gm.containsMouse ? Theme.tileHover : Theme.ink(0.1)
+                                    Txt { id: goT; anchors.centerIn: parent; text: "Show me"; font.pixelSize: sec.tight ? 12 : 13; font.weight: Font.DemiBold }
+                                    MouseArea { id: gm; anchors.fill: parent; hoverEnabled: true; onClicked: { Ui.picker = ""; Ui.openSettings(it.modelData.page); } }
+                                }
+                            }
+                        }
+                        Column {
+                            visible: sec.modelData.small.length > 0
+                            width: col.width
+                            spacing: 6
+                            leftPadding: 6
+                            Txt { visible: sec.modelData.items.length > 0; text: "Also"; font.weight: Font.DemiBold; color: Theme.sub; font.pixelSize: 13; bottomPadding: 2 }
+                            Repeater {
+                                model: sec.modelData.small
+                                Row {
+                                    required property string modelData
+                                    spacing: 8
+                                    Txt { text: "•"; color: Theme.sub; font.pixelSize: 13 }
+                                    Txt { width: col.width - 40; text: modelData; textFormat: Text.StyledText; color: Theme.sub; font.pixelSize: 13; wrapMode: Text.WordWrap }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---- stays at the bottom, however long the list is
+        Item {
+            id: foot
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 24; bottomMargin: 20 }
+            height: 40
+            Row {
+                anchors.verticalCenter: parent.verticalCenter; x: 6; spacing: 18
+                Txt { text: ov.all ? "Only what's new" : "Earlier versions"; visible: ov.all || ov.groups.length < ov.versions.length; color: Theme.accent; font.pixelSize: 13
+                      MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { flick.contentY = 0; ov.all = !ov.all; } } }
+                Txt { text: "On GitHub"; color: Theme.accent; font.pixelSize: 13
+                      MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                  onClicked: { Qt.openUrlExternally("https://github.com/Kharata14/daimler/releases"); Ui.picker = ""; } } }
+            }
+            Btn { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "Got it"; primary: true; onClicked: Ui.picker = "" }
         }
     }
 }

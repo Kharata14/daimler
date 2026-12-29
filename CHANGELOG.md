@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1
+
+- **What's new fits how far you came**: update from an old version and this page shows the changes of
+  every version you skipped, each under its number, with the numbers on top to jump to. "Earlier
+  versions" goes all the way back, and Settings › About shows the same list again later
+- Fixed: coming from the very first release (0.1.0), nothing was shown after the update
+
 ## 0.4.0
 
 More for programmers (Settings › Developer):
