@@ -14,17 +14,15 @@ HOME = os.path.expanduser("~")
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"), "daimler/projects.json")
 BASE = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local/share"), "daimler/reviews")
 STATE = os.path.join(BASE, "reviews.json")
-ENV = dict(os.environ, GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True
+import safegit   # noqa: E402  (never runs what a project's own git settings name)
 # github.com through `gh`'s sign-in, whatever the repository's own remote uses
 AUTH = ["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential"]
 
 
 def git(d, *a, timeout=4):
-    try:
-        r = subprocess.run(["git"] + (["-C", d] if d else []) + list(a), capture_output=True, text=True, timeout=timeout, env=ENV)
-        return r.returncode, r.stdout, r.stderr
-    except (OSError, subprocess.SubprocessError) as e:
-        return 1, "", str(e)
+    return safegit.git(d, *a, timeout=timeout, fetch=timeout > 4)
 
 
 def projects():

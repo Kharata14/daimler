@@ -5,7 +5,8 @@
 set -u
 case "${1:-}" in
   setup)
-    u="$2"
+    u="${2:-}"
+    [[ "$u" =~ ^[a-z_][a-z0-9_.-]*$ ]] || { echo "not a user name: $u"; exit 2; }
     for c in root home; do
       snapper -c "$c" get-config >/dev/null 2>&1 || continue
       echo "[$c] before: $(snapper -c "$c" get-config | grep -E '^(ALLOW_USERS|SYNC_ACL|TIMELINE_CREATE|TIMELINE_LIMIT_HOURLY|TIMELINE_LIMIT_DAILY) ' | tr -s ' │' ' ' | tr '\n' ';')"
@@ -19,7 +20,12 @@ case "${1:-}" in
     ;;
   undo)
     shift
-    for f in "$@"; do case "$f" in /var/cache/pacman/pkg/*.pkg.tar.*) ;; *) echo "not a cached package: $f"; exit 2 ;; esac; done
+    [ $# -gt 0 ] || exit 2
+    for f in "$@"; do   # only files right in pacman's own cache (no "..", no links to somewhere else)
+      n="${f#/var/cache/pacman/pkg/}"
+      case "$n" in */*|"$f") n="" ;; *.pkg.tar.*) ;; *) n="" ;; esac
+      [ -n "$n" ] && [ -f "$f" ] && [ ! -L "$f" ] || { echo "not a cached package: $f"; exit 2; }
+    done
     pacman -U --noconfirm "$@"
     ;;
   *) echo "usage: tm-root.sh setup <user> | undo <files>"; exit 2 ;;

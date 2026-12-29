@@ -46,7 +46,7 @@ Singleton {
         if (root.recording) stopRecording();
         else Quickshell.execDetached([Quickshell.shellDir + "/scripts/record.sh"]);
     }
-    function screenshot() { Quickshell.execDetached(["bash", "-c", "touch /tmp/.daimler-shot; sleep 0.35; pidof slurp || hyprshot --freeze --clipboard-only --mode region --silent"]); }
+    function screenshot() { Quickshell.execDetached(["bash", "-c", "touch \"${XDG_RUNTIME_DIR:-/tmp}/daimler-shot\"; sleep 0.35; pidof slurp || hyprshot --freeze --clipboard-only --mode region --silent"]); }
     readonly property string home: Quickshell.env("HOME")
     function run(cmd) { Quickshell.execDetached(cmd); poll.restart(); }
     function refresh() { poll.restart(); }

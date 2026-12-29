@@ -274,11 +274,14 @@ def open_project(path, how, eid=None):
 
 # ------------------------------------------------------------------ git
 def git_info(d):
-    code, top = run(["git", "-C", d, "rev-parse", "--show-toplevel"], 2)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    sys.dont_write_bytecode = True
+    from safegit import git      # (never runs what a project's own git settings name)
+    code, top, _ = git(d, "rev-parse", "--show-toplevel", timeout=2)
     if code != 0:
         return {}
     top = top.strip()
-    _, st = run(["git", "-C", top, "status", "--porcelain=v2", "--branch", "--untracked-files=normal"], 3)
+    _, st, _ = git(top, "status", "--porcelain=v2", "--branch", "--untracked-files=normal", "--ignore-submodules=dirty", timeout=3)
     branch, ahead, behind, dirty = "", 0, 0, 0
     for line in st.splitlines():
         if line.startswith("# branch.head "):

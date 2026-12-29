@@ -1586,7 +1586,7 @@ Scope {
                                         readonly property bool cur: Theme.font === modelData
                                         width: fpT.implicitWidth + 26; height: 36; radius: Theme.r(12)
                                         color: cur ? Theme.accent : fpM.containsMouse ? Theme.tileHover : Theme.ink(0.06)
-                                        Text { id: fpT; anchors.centerIn: parent; text: modelData === Theme.fontDefault ? modelData + " (Daimler)" : modelData
+                                        Text { id: fpT; textFormat: Text.PlainText; anchors.centerIn: parent; text: modelData === Theme.fontDefault ? modelData + " (Daimler)" : modelData
                                                font.family: modelData; font.pixelSize: 14; color: parent.cur ? Theme.onAccent : Theme.text }
                                         MouseArea { id: fpM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.setFont(modelData) }
                                     }

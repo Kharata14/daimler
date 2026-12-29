@@ -8,10 +8,20 @@ DEST=/usr/share/sddm/themes/daimler
 CONF=/etc/sddm.conf.d/10-daimler-theme.conf
 case "$1" in
   install)
+    pic=""; ext=""
+    if [ -n "$2" ] && [ -f "$2" ]; then
+      ext="$(printf %s "${2##*.}" | tr 'A-Z' 'a-z')"
+      case "$ext" in jpg|jpeg|png|webp|bmp|jxl|avif) ;; *) echo "not a picture: $2"; exit 2 ;; esac
+      pic="$(mktemp)"; trap 'rm -f "$pic"' EXIT
+      # read as you, not as root: only a picture you can open yourself ends up on the login screen
+      if [ -n "$PKEXEC_UID" ]; then
+        setpriv --reuid="$PKEXEC_UID" --regid="$(id -g "$PKEXEC_UID")" --init-groups cat -- "$2" > "$pic"
+      else cat -- "$2" > "$pic"; fi
+    fi
     rm -rf "$DEST"; mkdir -p "$DEST"
     cp "$HERE/daimler/Main.qml" "$HERE/daimler/metadata.desktop" "$HERE/daimler/theme.conf" "$DEST/"
-    if [ -n "$2" ] && [ -f "$2" ]; then
-      ext="${2##*.}"; cp "$2" "$DEST/background.$ext"
+    if [ -n "$pic" ]; then
+      install -m644 "$pic" "$DEST/background.$ext"
       sed -i "s|^background=.*|background=background.$ext|" "$DEST/theme.conf"
     fi
     chmod -R a+rX "$DEST"

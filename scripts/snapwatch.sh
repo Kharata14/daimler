@@ -20,7 +20,7 @@ setpriv --pdeathsig KILL wl-paste --type image --watch sh -c '
     image/*) mv "$f" "$f.img"; f="$f.img" ;; *) rm -f "$f"; exit 0 ;;
   esac
   kind=pic; pgrep -x "grim|hyprshot|slurp|grimblast|wayfreeze" >/dev/null && kind=shot
-  [ $(( $(date +%s) - $(stat -c %Y /tmp/.daimler-shot 2>/dev/null || echo 0) )) -lt 15 ] && kind=shot
+  [ $(( $(date +%s) - $(stat -c %Y "${XDG_RUNTIME_DIR:-/tmp}/daimler-shot" 2>/dev/null || echo 0) )) -lt 15 ] && kind=shot
   echo "clip $f $kind"
   ls -1t "$1"/clip-* 2>/dev/null | tail -n +21 | xargs -r rm -f
 ' _ "$D" &

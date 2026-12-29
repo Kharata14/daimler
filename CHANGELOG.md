@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.2
+
+Security fixes. Please update.
+
+- **Project folders can't run anything by themselves**: a project's own git settings can name programs
+  that git starts, even just to show the branch. Opening a project folder from somewhere else (a zip, a
+  USB stick) could run one through Daimler. Those settings are now ignored when Daimler looks at a project
+- **Text from outside stays text**: a notification, window title, Wi-Fi name or song title could contain
+  formatting, which could load a picture from the internet (telling its sender you saw it) or look like
+  something it isn't. It's now always shown as plain text
+- Pictures of the screen made for "copy text" and "translate" now go to a private file, not to a fixed name in /tmp
+- What Daimler remembers (clipboard pictures, the search index, notifications) can only be read by you,
+  also on computers where home folders are open to other users
+- The parts that run with your password check more strictly what they're given (undoing an update, the login screen)
+- The Store only takes names of apps, never options for the package manager
+
 ## 0.4.1
 
 - **What's new fits how far you came**: update from an old version and this page shows the changes of

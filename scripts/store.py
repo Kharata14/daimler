@@ -339,7 +339,7 @@ def install_appimage(path: str) -> int:
         d = glob.glob(t + "/squashfs-root/*.desktop")
         if d:
             e = entry(d[0]) or {}
-            name = e.get("name") or name
+            name = " ".join((e.get("name") or name).split())
         di = os.path.join(t, "squashfs-root", ".DirIcon")
         if os.path.isfile(di) and not os.path.islink(di):
             icons = os.path.join(HOME, ".local/share/icons")
@@ -359,6 +359,9 @@ def run(args: list) -> None:
     what = args[0] if args else ""
     paru = ["paru", "--noconfirm", "--skipreview", "--sudo", "pkexec", "--color", "never"]
     label, rc = "", 1
+    if len(args) == 3 and args[2].startswith("-"):      # a name, never an option for pacman or flatpak
+        emit(op="done", ok=False, msg="That isn't an app's name")
+        return
     if what == "install" and len(args) == 3:
         src, name = args[1], args[2]
         label = "Installing " + os.path.basename(name)

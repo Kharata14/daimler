@@ -523,6 +523,7 @@ Rectangle {
                       font.pixelSize: 11; font.weight: Font.DemiBold; color: Theme.islandAccent }
             }
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 // while you talk, the newest words stay visible: a long sentence loses its start
                 text: Atlas.text.length > 96 ? "…" + Atlas.text.slice(-95) : Atlas.text
@@ -784,7 +785,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             color: "#ffffff"; font.family: Theme.font; font.pixelSize: 13; clip: true
             selectionColor: Theme.islandAccent
-            Text { visible: !rin.text; text: "Reply to " + (rb.target?.title || rb.target?.app || "") + "…"; color: Qt.rgba(1, 1, 1, 0.45)
+            Text { visible: !rin.text; textFormat: Text.PlainText; text: "Reply to " + (rb.target?.title || rb.target?.app || "") + "…"; color: Qt.rgba(1, 1, 1, 0.45)
                    font: rin.font; elide: Text.ElideRight; width: rin.width }
             Keys.onReturnPressed: rb.go()
             Keys.onEnterPressed: rb.go()

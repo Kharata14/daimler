@@ -163,12 +163,12 @@ Item {
                 }
                 // the last typed exchange
                 Txt { visible: atlasCard.asked !== ""; width: parent.width; text: atlasCard.asked; color: Theme.sub; font.pixelSize: 12; elide: Text.ElideRight }
-                Text { visible: atlasCard.asked !== ""; width: parent.width; text: askProc.running ? "…" : atlasCard.reply
+                Text { visible: atlasCard.asked !== ""; textFormat: Text.PlainText; width: parent.width; text: askProc.running ? "…" : atlasCard.reply
                        color: Theme.text; font.family: Theme.font; font.pixelSize: 14; wrapMode: Text.WordWrap; maximumLineCount: 4; elide: Text.ElideRight
                        MouseArea { anchors.fill: parent; enabled: parent.truncated; cursorShape: Qt.PointingHandCursor; onClicked: Ui.atlasChat = true } }
                 // otherwise: what you last said to him, and his reminders
                 Txt { visible: atlasCard.asked === "" && Atlas.lastHeard !== ""; width: parent.width; text: "You said"; color: Theme.accent; font.pixelSize: 11; font.weight: Font.DemiBold }
-                Text { visible: atlasCard.asked === "" && Atlas.lastHeard !== ""; width: parent.width; text: Atlas.lastHeard; color: Theme.text; font.family: Theme.font; font.pixelSize: 14; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
+                Text { textFormat: Text.PlainText; visible: atlasCard.asked === "" && Atlas.lastHeard !== ""; width: parent.width; text: Atlas.lastHeard; color: Theme.text; font.family: Theme.font; font.pixelSize: 14; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
                 Txt { visible: atlasCard.asked === "" && Atlas.reminders.length > 0; width: parent.width; text: "Reminders"; color: Theme.accent; font.pixelSize: 11; font.weight: Font.DemiBold }
                 Repeater {
                     model: atlasCard.asked === "" ? Atlas.reminders.slice().sort((a, b) => a.due_at - b.due_at).slice(0, 2) : []

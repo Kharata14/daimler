@@ -9,6 +9,11 @@ import qs
 // Control Center. In the test desktop it stays off so it can't take your real notifications.
 Singleton {
     id: root
+    // some apps send tags anyway: shown as text without them (never as markup, see components/Txt.qml)
+    function plain(t) {
+        return String(t ?? "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/?(b|i|u|a|p|span|font|img|strong|em)(\s[^<>]*)?\/?>/gi, "")
+            .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&(apos|#39);/g, "'").replace(/&amp;/g, "&");
+    }
     property var list: []           // newest first: {id, app, summary, body, icon, image, time, n}
     signal popup(var item)
 
@@ -63,7 +68,7 @@ Singleton {
                 n.tracked = true;
                 // progress reports (hint "value") live on the island as an activity, not as popups
                 if (n.hints && n.hints.value !== undefined) { Activities.fromNotification(n); return; }
-                const item = { id: n.id, app: n.appName || "", summary: n.summary || "", body: n.body || "",
+                const item = { id: n.id, app: n.appName || "", summary: n.summary || "", body: root.plain(n.body),
                                icon: n.appIcon || "", image: n.image || "", time: Date.now(), n: n,
                                urgent: n.urgency === NotificationUrgency.Critical };
                 n.closed.connect(() => { root.list = root.list.filter(x => x.n !== n); });

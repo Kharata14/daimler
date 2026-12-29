@@ -106,8 +106,8 @@ def save(img):
     os.makedirs(d, exist_ok=True)
     path = os.path.join(d, datetime.datetime.now().strftime("Long screenshot %Y-%m-%d %H-%M-%S.png"))
     img.save(path, optimize=False, compress_level=4)
-    open("/tmp/.daimler-shot", "a").close()
-    os.utime("/tmp/.daimler-shot")
+    open(os.path.join(RUN, "daimler-shot"), "a").close()
+    os.utime(os.path.join(RUN, "daimler-shot"))
     with open(path, "rb") as fh:
         subprocess.run(["wl-copy", "--type", "image/png"], stdin=fh, timeout=10)
     return path

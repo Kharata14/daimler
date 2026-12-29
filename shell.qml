@@ -41,6 +41,9 @@ ShellRoot {
     // helpers an earlier run left behind (scripts/reap.py): cleared once at start
     Component.onCompleted: if (!Theme.test) {
         Quickshell.execDetached(["python3", "-I", Quickshell.shellDir + "/scripts/reap.py"]);
+        // what Daimler remembers (clipboard pictures, the search index, notifications) is only for you to read
+        Quickshell.execDetached(["sh", "-c", 'c="${XDG_CACHE_HOME:-$HOME/.cache}" s="${XDG_STATE_HOME:-$HOME/.local/state}" f="${XDG_CONFIG_HOME:-$HOME/.config}"; '
+                                 + 'for d in "$c/daimler" "$s/daimler" "$s/quickshell" "$f/daimler" "$HOME/.cache/daimler" "$HOME/.local/state/quickshell"; do [ -d "$d" ] && [ ! -L "$d" ] && chmod go-rwx "$d"; done']);
         Quickshell.execDetached(["python3", "-I", Quickshell.shellDir + "/scripts/theme.py", "init"]);   // first start: colours from your wallpaper
     }
 
@@ -85,8 +88,8 @@ ShellRoot {
     Key { name: "reopenClosed"; action: () => Closed.reopen() }
     Key { name: "scanQr"; action: () => { if (Ui.opt("qrScan")) Qr.scan(); } }
     Key { name: "searchScreen"; action: () => root.sh(`pidof slurp || ${root.scripts}/lens.sh`) }
-    Key { name: "copyText"; action: () => root.sh(`pidof slurp || { grim -g "$(slurp)" /tmp/daimler_ocr.png && tesseract /tmp/daimler_ocr.png stdout -l $(tesseract --list-langs | awk 'NR>1{print $1}' | paste -sd+) | wl-copy && notify-send -a Daimler "Text copied" "$(wl-paste | head -c 200)"; rm -f /tmp/daimler_ocr.png; }`) }
-    Key { name: "translateScreen"; action: () => root.sh(`pidof slurp || { grim -g "$(slurp)" /tmp/daimler_tr.png && t=$(tesseract /tmp/daimler_tr.png stdout -l $(tesseract --list-langs | awk 'NR>1{print $1}' | paste -sd+)) && r=$(trans -b :en "$t") && printf %s "$r" | wl-copy && notify-send -a Daimler "Translated (copied)" "$r"; rm -f /tmp/daimler_tr.png; }`) }
+    Key { name: "copyText"; action: () => root.sh(`pidof slurp || { umask 077; f="$(mktemp --suffix=.png)"; grim -g "$(slurp)" "$f" && tesseract "$f" stdout -l $(tesseract --list-langs | awk 'NR>1{print $1}' | paste -sd+) | wl-copy && notify-send -a Daimler -- "Text copied" "$(wl-paste | head -c 200)"; rm -f "$f"; }`) }
+    Key { name: "translateScreen"; action: () => root.sh(`pidof slurp || { umask 077; f="$(mktemp --suffix=.png)"; grim -g "$(slurp)" "$f" && t=$(tesseract "$f" stdout -l $(tesseract --list-langs | awk 'NR>1{print $1}' | paste -sd+)) && r=$(trans -b :en -- "$t") && printf %s "$r" | wl-copy && notify-send -a Daimler -- "Translated (copied)" "$r"; rm -f "$f"; }`) }
     Key { name: "recordRegion"; action: () => root.sh(`${root.scripts}/record.sh`) }
     Key { name: "wallpaperPick"; action: () => root.sh(`python3 -I ${root.scripts}/theme.py pick`) }
     Key { name: "wallpaperRandom"; action: () => root.sh(`python3 -I ${root.scripts}/theme.py random`) }
