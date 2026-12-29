@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.4
+
+- **Typed in the wrong language?** Select the text and press Super + Backspace: it's typed again in your other
+  keyboard language, and the keyboard switches too. What you had copied stays on the clipboard. Works with
+  any two layouts, not in terminals (Settings › Keyboard)
+- **Hide private things in a screenshot**: "Hide" on the island after a screenshot covers the e-mails, phone
+  and card numbers, keys and passwords it can read. Click a box to show it again, drag over anything it
+  missed. The picture is read on this computer, and the one you took stays as it is
+- **USB sticks**: plug one in and the island offers Open and Eject. Eject finishes writing, then says "Safe to
+  unplug"; if a file is still open, it says which app has it (Settings › Island)
+- **Where you left off**: back after a few hours, or the next day, one card shows your last project and branch,
+  file and web page, and brings them back. Kept only on this computer; private windows are left out
+  (Settings › Island)
+- **Wi-Fi with a login page**: in a hotel or café the island offers to open the page where you sign in, and
+  says when you're online (Settings › Island)
+- **What grew on the disk**: the "almost full" note comes in time on smaller disks too and names the folder
+  that grew most. Settings › Storage lists what grew in the last week
+- **Headphones never start too loud**: 70% at most when you connect them, or a limit you choose
+  (Settings › Accessibility)
+
 ## 0.4.3
 
 - **Whose browser is this?** With two or more profiles in Chrome, Brave, Edge, Vivaldi or Chromium, each

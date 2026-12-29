@@ -9,6 +9,10 @@ Everything is read from sysfs / UDisks / the journal: no root, no extra programs
 import glob, json, os, re, shutil, subprocess, sys, time
 
 STATE = os.path.expanduser("~/.local/state/quickshell/daimler-health.json")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True
+import growth   # noqa: E402
+
 QUIET = {"disk": 86400, "space": 86400, "battery": 30 * 86400, "hot": 1800, "crash": 86400}
 
 
@@ -132,8 +136,9 @@ def alerts(d):
             say("disk:" + k["model"], "disk", "Your disk needs attention",
                 f"{k['model']}: " + ("errors reading data" if k["errors"] else f"{k['health']}% life left") + ". Back up what matters")
     for s in d["space"]:
-        if s["free"] / s["total"] < 0.05:
-            say("space:" + s["mount"], "space", "Almost out of space", f"{s['free'] // 2**30} GB left. Settings › Storage can free some")
+        # 5%, or earlier on a smaller disk: 10%, up to 50 GB. It names what grew most (growth.py)
+        if s["free"] < max(0.05 * s["total"], min(0.1 * s["total"], 50 * 2**30)):
+            say("space:" + s["mount"], "space", f"Disk almost full: {growth.gb(s['free'])} left", growth.short() or "See what can be freed")
     b = d["battery"]
     if b and b["health"] < 60:
         say("battery", "battery", "The battery has worn down", f"It holds {b['health']}% of what it did when new")

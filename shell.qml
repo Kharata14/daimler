@@ -28,6 +28,7 @@ ShellRoot {
     WhatsNew {}
     QrView {}
     Compare {}
+    RedactView {}
     Toasts {}
     Lock {}
     Settings {}
@@ -37,7 +38,7 @@ ShellRoot {
 
     // services that work on their own (nothing on screen asks them first): start them now
     readonly property bool _recall: !Recall.frozen
-    readonly property var _always: [CleanMic.on, LowBatt.at, TextIndex.on, TimeZone.on, Heat.on, Finger.ready, OpenWith.py, Tether.plugged, Dev.py, Browsers.on]
+    readonly property var _always: [CleanMic.on, LowBatt.at, TextIndex.on, TimeZone.on, Heat.on, Finger.ready, OpenWith.py, Tether.plugged, Dev.py, Browsers.on, Retype.busy, Portal.on, Usb.on, Where.on]
     // helpers an earlier run left behind (scripts/reap.py): cleared once at start
     Component.onCompleted: if (!Theme.test) {
         Quickshell.execDetached(["python3", "-I", Quickshell.shellDir + "/scripts/reap.py"]);
@@ -86,6 +87,7 @@ ShellRoot {
     Key { name: "longScreenshot"; action: () => LongShot.toggle() }
     Key { name: "voiceType"; action: () => Dictate.toggle() }
     Key { name: "reopenClosed"; action: () => Closed.reopen() }
+    Key { name: "retype"; action: () => Retype.go() }
     Key { name: "scanQr"; action: () => { if (Ui.opt("qrScan")) Qr.scan(); } }
     Key { name: "searchScreen"; action: () => root.sh(`pidof slurp || ${root.scripts}/lens.sh`) }
     Key { name: "copyText"; action: () => root.sh(`pidof slurp || { umask 077; f="$(mktemp --suffix=.png)"; grim -g "$(slurp)" "$f" && tesseract "$f" stdout -l $(tesseract --list-langs | awk 'NR>1{print $1}' | paste -sd+) | wl-copy && notify-send -a Daimler -- "Text copied" "$(wl-paste | head -c 200)"; rm -f "$f"; }`) }

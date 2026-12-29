@@ -152,7 +152,7 @@ Singleton {
                   'printf %s "$t" | python3 -I "$1" clip', "_", root.py]
         stdout: SplitParser { onRead: (line) => {
             let h; try { h = JSON.parse(line); } catch (e) { return; }
-            if (h && h.kind && (h.kind === "error" ? root.errOn : root.clipOn) && Date.now() - root._clipStart > 2500) root.clipHint(h);
+            if (h && h.kind && !Retype.quiet() && (h.kind === "error" ? root.errOn : root.clipOn) && Date.now() - root._clipStart > 2500) root.clipHint(h);
         } }
     }
 

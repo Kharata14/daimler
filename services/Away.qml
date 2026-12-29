@@ -25,6 +25,7 @@ Singleton {
     FileView { id: mFile; path: Quickshell.env("HOME") + "/.local/state/quickshell/daimler-morning" + (Theme.test ? "-test" : ""); blockLoading: true; printErrors: false }
     Timer { running: true; interval: 6000; onTriggered: root.morningCheck() }   // just logged in
     property bool wasAway: false
+    readonly property bool idle: idle5.isIdle
     IdleMonitor { id: idle5; timeout: 300; respectInhibitors: false
                   onIsIdleChanged: if (isIdle) root.wasAway = true; else if (root.wasAway) root.check() }
     Connections { target: Ui; function onLockedChanged() { if (Ui.locked) root.wasAway = true; else if (root.wasAway) root.check(); } }

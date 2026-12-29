@@ -77,22 +77,22 @@ Scope {
                 style: "style look looks ready-made share corners font windows gaps border glow dim icon shape icon pack papirus animation animations motion snappy bouncy lock screen clock lock picture",
                 notifications: "notifications do not disturb dnd quiet pop-ups alerts apps screen sharing presenting corner top right bottom position where how long size compact large banner message text",
                 vpn: "vpn wireguard openvpn private network tunnel lock",
-                island: "island live progress downloads copies copying files steam store weather temperature rain umbrella celsius fahrenheit place city lyrics eye breaks rest 20",
+                island: "island usb stick eject unplug wi-fi login page hotel captive portal where was i left off live progress downloads copies copying files steam store weather temperature rain umbrella celsius fahrenheit place city lyrics eye breaks rest 20",
                 layouts: "layouts workspaces apps open together work games save arrange windows",
                 calendar: "calendar google outlook icloud events meetings ics ical webcal reminders schedule agenda join zoom meet teams",
                 mouse: "mouse touchpad shake find cursor pointer big trackpad pointer speed acceleration scroll natural tap click left-handed gestures gesture swipe pinch fingers three four",
-                access: "accessibility zoom magnifier text size font bigger pointer cursor colour filter color blind grey invert motion animations",
+                access: "accessibility hearing headphones loud volume limit zoom magnifier text size font bigger pointer cursor colour filter color blind grey invert motion animations",
                 desktop: "desktop dock bar island widgets workspaces control center buttons vpn qr new apps open space windows",
                 display: "display screen monitor resolution refresh rate hz scale brightness night light hdmi external",
                 atlas: "atlas assistant voice ai gemini api key chat wake",
                 power: "battery power charging saver performance sleep lid refresh rate hz 60 144 hot heat temperature overheating hibernate",
-                keyboard: "keyboard layout language georgian english shortcuts key repeat typing windows alt tab alt+tab f4 snap win voice typing dictation speech reopen closed window qr code scan your own shortcuts custom hotkey add shortcut",
+                keyboard: "keyboard wrong language retype layout language georgian english shortcuts key repeat typing windows alt tab alt+tab f4 snap win voice typing dictation speech reopen closed window qr code scan your own shortcuts custom hotkey add shortcut",
                 time: "date time clock zone timezone 24-hour 12-hour region travel follows",
                 privacy: "privacy security password clipboard clear camera microphone screen sharing dots indicator firewall encryption lock screen sleep idle clipboard history search inside files index fingerprint app permissions flatpak",
                 printers: "printers printing scanner cups",
                 apps: "default apps browser mail music video files open with",
                 startup: "startup login autostart apps",
-                storage: "storage disk space clean cleanup junk cache trash downloads",
+                storage: "storage disk space full grew growing bigger clean cleanup junk cache trash downloads",
                 health: "health disk smart battery wear temperature crashes",
                 logs: "logs log errors problems crash crashes debug report journal troubleshoot help bug save send export zip what's happening",
                 backups: "backups snapshots time machine restore undo update versions deleted",
@@ -425,6 +425,9 @@ Scope {
             property var junk: null
             property string cleaning: ""
             property string junkArmed: ""
+            property var grew: null
+            Process { id: growP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/growth.py", "report"]
+                      stdout: StdioCollector { onStreamFinished: { try { win.grew = JSON.parse(text); } catch (e) {} } } }
             Process { id: junkP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/cleanup.py", "scan"]
                       stdout: StdioCollector { onStreamFinished: { try { win.junk = JSON.parse(text); } catch (e) {} } } }
             Process { id: cleanP
@@ -439,9 +442,9 @@ Scope {
                       stdout: StdioCollector { onStreamFinished: { try { win.storage = JSON.parse(text); } catch (e) {} } } }
             Process { id: setP; onExited: { defP.running = true; autoP.running = true; } }
             function sys(args) { setP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/sysinfo.py", ...args]; setP.running = true; }
-            Connections { target: scope; function onPageChanged() { if (scope.page === "storage") { if (!win.storage) storP.running = true; if (!junkP.running) junkP.running = true; win.junkArmed = ""; }
+            Connections { target: scope; function onPageChanged() { if (scope.page === "storage") { if (!win.storage) storP.running = true; growP.running = true; if (!junkP.running) junkP.running = true; win.junkArmed = ""; }
                                                                     win.loadPage(scope.page); if (scope.page === "health") Health.refresh(); if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } if (scope.page === "phone") { Phone.camStatus(); Tether.refresh(); } if (scope.page === "dev") { Dev.info(); Dev.loadProjects(false); Dev.credit(); Dev.saveTimes(); if (Dev.prsOn || Dev.reviewsOn) Dev.refreshPrs(); } if (scope.page === "style") { Looks.refresh(); Looks.refreshPacks(); } } }
-            Component.onCompleted: { win.loadPage(scope.page); if (scope.page === "storage") { storP.running = true; junkP.running = true; } if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; } if (scope.page === "health") Health.refresh(); if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } }
+            Component.onCompleted: { win.loadPage(scope.page); if (scope.page === "storage") { storP.running = true; growP.running = true; junkP.running = true; } if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; } if (scope.page === "health") Health.refresh(); if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } }
 
             // ---------------------------------------------------------- sidebar
             Rectangle {
@@ -1180,6 +1183,8 @@ Scope {
                         }
                         Group {
                             visible: scope.page === "keyboard"; title: "More shortcuts"
+                            Row2 { icon: "spellcheck"; title: "Typed in the wrong language · Super + Backspace"; sub: "Select the text first: it's typed again in your other language. Not in terminals"
+                                   Toggle { on: Ui.opt("retype"); onToggled: Ui.setOpt("retype", !Ui.opt("retype")) } }
                             Row2 { icon: "undo"; title: "Reopen a closed window · Super + Shift + Z"; sub: "The last ten you closed, each on its workspace again"
                                    Toggle { on: Ui.opt("reopenClosed"); onToggled: Ui.setOpt("reopenClosed", !Ui.opt("reopenClosed")) } }
                             Row2 { icon: "qr_code_scanner"; title: "Read a QR code · Super + Shift + Q"; sub: "Pick it on the screen: a link opens, text is copied"
@@ -1299,6 +1304,23 @@ Scope {
                             Txt { visible: !win.junk; x: 12; text: "Measuring…"; color: Theme.sub; font.pixelSize: 13; height: 36; verticalAlignment: Text.AlignVCenter }
                         }
                         Group {
+                            visible: scope.page === "storage"; title: "What grew" + (win.grew?.days ? win.grew.days === 1 ? " since yesterday" : " in " + win.grew.days + " days" : "")
+                            Row2 { icon: "notifications_active"; title: "Tell me before the disk is full"; sub: "The island names what grew most. Nothing is deleted by itself"
+                                   Toggle { on: Ui.opt("spaceWarn"); onToggled: Ui.setOpt("spaceWarn", !Ui.opt("spaceWarn")) } }
+                            Repeater {
+                                model: scope.page === "storage" ? (win.grew?.items ?? []) : []
+                                Row2 {
+                                    required property var modelData
+                                    icon: "monitoring"; title: modelData.name + " · +" + win.gb(modelData.grew)
+                                    sub: win.gb(modelData.size) + " now · " + modelData.path.replace(Theme.home, "~")
+                                    clickable: true; onClicked: Quickshell.execDetached(["xdg-open", modelData.path])
+                                    Sym { icon: "open_in_new"; size: 18; color: Theme.sub }
+                                }
+                            }
+                            Txt { visible: !!win.grew && !win.grew.items.length; x: 12; color: Theme.sub; font.pixelSize: 13; height: 36; verticalAlignment: Text.AlignVCenter
+                                  text: win.grew?.days ? "Nothing grew by more than 200 MB" : "Daimler looks once a day; there's something to compare from tomorrow" }
+                        }
+                        Group {
                             visible: scope.page === "storage" && !!win.storage; title: "Biggest folders in your home"
                             Repeater {
                                 model: win.storage?.folders ?? []
@@ -1399,6 +1421,14 @@ Scope {
                                    Toggle { on: Ui.opt("updatesRemind"); onToggled: Ui.setOpt("updatesRemind", !Ui.opt("updatesRemind")) } }
                             Row2 { icon: "health_and_safety"; title: "Problems with the laptop"; sub: "A disk, the battery or the temperature (Settings › Health)"
                                    Toggle { on: Ui.opt("healthIsland"); onToggled: Ui.setOpt("healthIsland", !Ui.opt("healthIsland")) } }
+                            Row2 { icon: "history"; title: "Where you left off"; sub: "Your last project, file and page, when you come back"
+                                   Segments { visible: Ui.opt("whereWas"); options: [["1", "1 hour"], ["3", "3 hours"], ["8", "8 hours"]]
+                                              value: String(Ui.opt("whereHours")); onPicked: (v) => Ui.setOpt("whereHours", Number(v)) }
+                                   Toggle { on: Ui.opt("whereWas"); onToggled: Ui.setOpt("whereWas", !Ui.opt("whereWas")) } }
+                            Row2 { icon: "usb"; title: "USB sticks"; sub: "Open and Eject when you plug one in; “Safe to unplug” when it's done"
+                                   Toggle { on: Ui.opt("usbIsland"); onToggled: Ui.setOpt("usbIsland", !Ui.opt("usbIsland")) } }
+                            Row2 { icon: "captive_portal"; title: "Wi-Fi with a login page"; sub: "Hotels, cafés: offers to open the page where you sign in"
+                                   Toggle { on: Ui.opt("portalAsk"); onToggled: Ui.setOpt("portalAsk", !Ui.opt("portalAsk")) } }
                             Row2 { icon: "wb_twilight"; title: "Good morning card"; sub: "The first time you use the laptop each morning: weather, events, reminders"
                                    Toggle { on: Ui.opt("morningCard"); onToggled: Ui.setOpt("morningCard", !Ui.opt("morningCard")) } }
                         }
@@ -1873,6 +1903,12 @@ Scope {
                                    Segments { options: [["", "None"], ["grayscale", "Grey"], ["invert", "Invert"], ["deutan", "Red-green"], ["protan", "Red-weak"], ["tritan", "Blue-yellow"]]
                                               value: (parent.parent.sh.match(/shaders\/(\w+)\.frag/) ?? ["", ""])[1]
                                               onPicked: (v) => win.hset("decoration:screen_shader", v ? Theme.home + "/.config/quickshell/daimler/hypr/shaders/" + v + ".frag" : "") } }
+                        }
+                        Group {
+                            visible: scope.page === "access"; title: "Hearing"
+                            Row2 { icon: "headphones"; title: "Headphones never start too loud"; sub: "The most they start with when you connect them; you can turn them up"
+                                   Segments { options: [["0", "Off"], ["50", "50%"], ["70", "70%"], ["85", "85%"]]
+                                              value: String(Ui.opt("earMax")); onPicked: (v) => Ui.setOpt("earMax", Number(v)) } }
                         }
                         Group {
                             visible: scope.page === "access"; title: "Motion"

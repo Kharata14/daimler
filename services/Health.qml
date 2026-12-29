@@ -20,5 +20,9 @@ Singleton {
         } }
     }
     Timer { interval: 5 * 60 * 1000; repeat: true; running: !Quickshell.env("DAIMLER_TEST"); onTriggered: root.check() }
+    // once a day: how big the folders are, so "almost full" can say what grew (scripts/growth.py)
+    Timer { interval: 3 * 3600 * 1000; repeat: true; running: !Theme.test && Ui.opt("spaceWarn") !== false; onTriggered: grow.start() }
+    Timer { id: grow; interval: 10 * 60 * 1000; running: !Theme.test && Ui.opt("spaceWarn") !== false
+            onTriggered: Quickshell.execDetached(["python3", "-I", Quickshell.shellDir + "/scripts/growth.py", "sample"]) }
     Timer { interval: 90 * 1000; running: !Quickshell.env("DAIMLER_TEST"); onTriggered: root.check() }
 }

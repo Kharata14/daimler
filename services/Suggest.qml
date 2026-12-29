@@ -10,7 +10,7 @@ import qs
 //   plugged in while on power saver  -> back to balanced?
 //   headphones connected, music paused -> resume it?
 //   late evening, night light off    -> turn it on? (once a night)
-// The island shows `current`; tap the button to do it, the x (or nothing for 12 s) to let it go.
+// The island shows `current`; tap a button to do it, the x (or nothing for 12 s) to let it go.
 Singleton {
     id: root
     property var current: null            // { id, icon, title, sub, action, run }
@@ -30,6 +30,7 @@ Singleton {
         if (root.current?.id === id) next();
     }
     function accept() { const s = root.current; next(); try { s?.run(); } catch (e) {} }
+    function acceptSecond() { const s = root.current; next(); try { s?.runSecond(); } catch (e) {} }      // (some offer two things: Open / Eject)
     function next() {
         root.current = root.queue.length ? root.queue[0] : null;
         root.queue = root.queue.slice(1);

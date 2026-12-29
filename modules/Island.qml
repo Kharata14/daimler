@@ -98,13 +98,13 @@ Rectangle {
         idle: [(hasSlot ? 190 + slotW : 190) + (Shelf.items.length ? 46 : 0), 34], hover: [(hasSlot ? 240 + slotW : 250) + (Shelf.items.length ? 46 : 0), 38],
         shelf: [Shelf.items.length ? Math.min(660, Math.max(480, Shelf.items.length * 92 + 44)) : 480, Shelf.items.length ? 168 : 128],
         info: [Math.max(280, Math.min(480, doneTm.advanceWidth + 140)), 40],
-        snap: [400, 96], phone: [640, 344], pnote: [460, replyNote && st === "pnote" ? 128 : 90],
-        peek: [480, peekCol.implicitHeight + 28], morning: [480, mornCol.implicitHeight + 30],
+        snap: [440, 96], phone: [640, 344], pnote: [460, replyNote && st === "pnote" ? 128 : 90],
+        peek: [480, peekCol.implicitHeight + 28], morning: [480, mornCol.implicitHeight + 30], where: [480, whereCol.implicitHeight + 32],
         clips: [Shelf.clips.length ? 640 : 480, Shelf.clips.length ? 168 : 128],
         media: [Lyrics.current ? 440 : 310, 34], rec: [170, 34], osd: [300, 36], note: root.noteSize === "compact" ? [380, 54] : root.noteSize === "large" ? [460, Ui.opt("notifText") !== false && (note?.body ?? "") !== "" ? 124 : 82] : [440, 78], big: [400, Media.length > 0 ? 178 : 150],
         layout: [236, 38], charge: [250, 38], bt: [320, 40], atlas: [atlasW, atlasH],
         timer: [Countdown.label ? 250 : 190, 34], tbig: [360, 132], ring: [340, 46],
-        tip: [Math.max(380, Math.min(520, tipTm.advanceWidth + 230)), 50],
+        tip: [Math.max(380, Math.min(520, tipTm.advanceWidth + 230)) + (Suggest.current?.second ? 70 : 0), 50],
         act: [Math.max(270, Math.min(440, actTm.advanceWidth + 150)), 34],
         done: [Math.max(300, Math.min(480, doneTm.advanceWidth + 140)), 40] })
     TextMetrics { id: actTm; font.family: Theme.font; font.pixelSize: 13; text: (Activities.top?.title ?? "") + "  " + (Activities.top?.sub ?? "") }
@@ -146,7 +146,7 @@ Rectangle {
         else if (flash === "note") flash = "";
     }
     Timer { id: freshTimer; interval: 250; onTriggered: root.osdFresh = false }
-    Timer { id: flashTimer; interval: 1500; onTriggered: { if ((root.flash === "snap" || root.flash === "pnote" || root.flash === "morning") && (hov.hovered || root.replyNote)) { restart(); return; }
+    Timer { id: flashTimer; interval: 1500; onTriggered: { if ((root.flash === "snap" || root.flash === "pnote" || root.flash === "morning" || root.flash === "where") && (hov.hovered || root.replyNote)) { restart(); return; }
                                                               if (root.flash === "pnote") root.replyNote = null; if (root.flash !== "note") root.flash = ""; } }
     // Settings › Notifications › How long they stay (the pointer on the island keeps one there)
     readonly property int noteMs: ({ short: 3000, normal: 4500, long: 9000, stay: 0 })[Ui.opt("notifTime") ?? "normal"] ?? 4500
@@ -285,9 +285,9 @@ Rectangle {
     Connections { target: GameMode; function onSwitched(on, name) {
         root.showFlash("info", "sports_esports", on ? "Game mode" : "Game mode off", on ? "Performance · quiet" : "Back to normal", -1, 2600, () => Ui.openSettings("power")); } }
     // something wrong with the laptop (Health): once on the island, and kept in the notifications
-    Connections { target: Health; function onAlert(a) { if (!Ui.opt("healthIsland")) return;
+    Connections { target: Health; function onAlert(a) { if (!Ui.opt(a.kind === "space" ? "spaceWarn" : "healthIsland")) return;
         const icon = a.kind === "disk" ? "hard_drive" : a.kind === "space" ? "storage" : a.kind === "battery" ? "battery_alert" : a.kind === "hot" ? "device_thermostat" : "bug_report";
-        root.showFlash("info", icon, a.title, a.sub, -1, 7000, () => Ui.openSettings("health"));
+        root.showFlash("info", icon, a.title, a.sub, -1, 7000, () => Ui.openSettings(a.kind === "space" ? "storage" : "health"));
         Notifs.add({ app: "Daimler", summary: a.title, body: a.sub, icon: "dialog-warning", time: Date.now() }, true);
     } }
     Connections { target: Shelf
@@ -301,10 +301,24 @@ Rectangle {
                            count + " files older than 2 weeks · click to clean up", -1, 9000, () => Ui.openSettings("storage"));
         }
     }
+    Connections { target: Retype; function onFailed(why) { root.showFlash("info", "keyboard", "Type it again", why, -1, 4000); } }
+    Connections { target: Portal; function onOnline() { root.showFlash("info", "wifi", "You're online", Sys.ssid, -1, 2600); } }
+    Connections { target: Usb
+        function onEjectingChanged() { if (Usb.ejecting && root.flash === "info" && root.flashIcon === "usb") root.flash = ""; }   // (what it said before is over)
+        function onSafe(name) { root.showFlash("info", "check_circle", name, "Safe to unplug", -1, 5000); }
+        function onInUse(name, apps) { root.showFlash("info", "usb", name + " is still in use", apps ? "Open in " + apps : "A file on it is still open", -1, 7000); }
+        function onProblem(name, why) { root.showFlash("info", "usb", name, why, -1, 5000); } }
+    Connections { target: Audio; function onEased(name, pct) { root.showFlash("info", "headphones", name, "Started at " + pct + "%, not louder", -1, 3200); } }
+    // where you left off: after whatever else greets you
+    property bool wherePending: false
+    Connections { target: Where; function onShow() { root.wherePending = true; } }
+    Timer { interval: 1500; repeat: true; running: root.wherePending
+            onTriggered: { if (Ui.locked || root.flash !== "" || Suggest.current || Ui.anyPanel) return;
+                           root.wherePending = false; if (root.focusedScreen && Where.shown) { root.flash = "where"; flashTimer.interval = 14000; flashTimer.restart(); } } }
     // a screenshot or a copied picture: a preview to drag anywhere, edit, save or keep
     Connections { target: Snaps; function onSnapped(path, kind) {
         if (!root.focusedScreen || root.flash === "note") return;
-        root.snapPath = path; root.snapKind = kind;
+        root.snapPath = path; root.snapKind = Redact.fresh ? "hidden" : kind; Redact.fresh = false;
         root.flash = "snap"; flashTimer.interval = 7000; flashTimer.restart();
     } }
     // your phone: its notifications, calls, screenshots, coming and going
@@ -415,7 +429,7 @@ Rectangle {
             else if (root.st === "rec") Sys.stopRecording();
             else if (root.st === "atlas" && Atlas.mode === "said") { if (!Ui.cc) Ui.open("cc"); Ui.atlasChat = true; }   // read it all in the chat
             else if (root.st === "atlas") Quickshell.execDetached([Theme.home + "/.local/bin/atlas", "--toggle"]);    // stop him
-            else if (root.st === "morning") root.flash = "";
+            else if (root.st === "morning" || root.st === "where") root.flash = "";
             else if (root.st === "pnote") { if (!root.replyNote) { root.flash = ""; Phone.unread = 0; Ui.closeAll(); Ui.shelfTab = "phone"; Ui.shelfScreen = root.screenWin?.screen?.name ?? ""; Ui.shelf = true; } }
             else if (root.st === "snap") { root.flash = ""; Ui.quickLook = root.snapPath; }
             else if (root.st === "info" && root.flashAct) { const f = root.flashAct; root.flash = ""; f(); }
@@ -722,7 +736,7 @@ Rectangle {
         visible: text !== ""
         spacing: 10
         DSym { icon: parent.icon; size: 18; fill: true; color: parent.tint; anchors.verticalCenter: parent.verticalCenter }
-        DTxt { text: parent.text; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter }
+        DTxt { text: parent.text; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; width: Math.min(implicitWidth, 410) }
     }
     // press and pull a tile: it drags out into any app (the list never grabs it to scroll);
     // a plain click is `tapped`
@@ -1059,6 +1073,31 @@ Rectangle {
         }
     }
 
+    Layer {   // back after a few hours: what you had in front (services/Where.qml)
+        shown: root.st === "where"
+        Column {
+            id: whereCol
+            x: 20; y: 16; width: parent.width - 40
+            spacing: 9
+            readonly property var s: Where.shown
+            DTxt { text: "Where you left off"; font.pixelSize: 20; font.weight: Font.DemiBold }
+            DTxt { text: whereCol.s ? Where.when(whereCol.s.t) : ""; font.pixelSize: 13; color: Qt.rgba(1, 1, 1, 0.6) }
+            Item { width: 1; height: 2 }
+            MRow { icon: "code"; tint: "#30d158"; width: parent.width; text: whereCol.s?.project ? whereCol.s.project.name + (whereCol.s.project.branch ? " · " + whereCol.s.project.branch : "") : "" }
+            MRow { icon: "description"; tint: "#0a84ff"; width: parent.width; text: whereCol.s?.file ?? "" }
+            MRow { icon: "public"; tint: "#ff9f0a"; width: parent.width; text: whereCol.s?.page?.title ?? "" }
+            MRow { icon: "apps"; width: parent.width; text: whereCol.s?.app ?? "" }
+            Item { visible: Where.canBring; width: 1; height: 1 }
+            Rectangle {
+                visible: Where.canBring
+                width: whB.implicitWidth + 30; height: 32; radius: Theme.r(16)
+                color: whM.pressed ? Qt.darker(Theme.islandAccent, 1.2) : Theme.islandAccent
+                Txt { id: whB; anchors.centerIn: parent; text: "Bring it back"; font.pixelSize: 13; font.weight: Font.DemiBold; color: Theme.onAccent }
+                MouseArea { id: whM; anchors.fill: parent; onClicked: { root.flash = ""; Where.bring(); } }
+            }
+        }
+    }
+
     Layer {   // the shelf: things you keep for later
         id: shelfL
         shown: root.st === "shelf"
@@ -1215,7 +1254,7 @@ Rectangle {
             anchors.left: snapThumb.right; anchors.leftMargin: 14; anchors.right: parent.right; anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             spacing: 6
-            DTxt { text: root.snapKind === "shot" ? "Screenshot" : root.snapKind === "file" ? "Screenshot saved" : root.snapKind === "phone" ? "From " + Phone.name : "Picture copied"; font.pixelSize: 14; font.weight: Font.DemiBold }
+            DTxt { text: root.snapKind === "shot" ? "Screenshot" : root.snapKind === "hidden" ? "Private things covered" : root.snapKind === "file" ? "Screenshot saved" : root.snapKind === "phone" ? "From " + Phone.name : "Picture copied"; font.pixelSize: 14; font.weight: Font.DemiBold }
             DTxt { text: "Drag it anywhere · click to look"; font.pixelSize: 11; color: Qt.rgba(1, 1, 1, 0.6) }
             Row {
                 spacing: 6
@@ -1229,6 +1268,7 @@ Rectangle {
                     MouseArea { id: sbm; anchors.fill: parent; hoverEnabled: true; onClicked: parent.clicked() }
                 }
                 SnapBtn { icon: "edit"; label: "Mark up"; onClicked: { root.flash = ""; Quickshell.execDetached(["swappy", "-f", root.snapPath, "-o", root.snapPath]); } }
+                SnapBtn { icon: "visibility_off"; label: "Hide"; visible: root.snapKind !== "hidden"; onClicked: { root.flash = ""; Redact.start(root.snapPath); } }
                 SnapBtn { icon: "save"; label: "Save"; visible: root.snapKind !== "file" && root.snapKind !== "phone"
                           onClicked: { Quickshell.execDetached(["sh", "-c", 'd="$(xdg-user-dir PICTURES)/Screenshots"; mkdir -p "$d"; cp "$1" "$d/Screenshot_$(date +%Y-%m-%d_%H.%M.%S).png"', "_", root.snapPath]);
                                        root.showFlash("info", "save", "Saved", "Pictures › Screenshots", -1, 1600); } }
@@ -1307,6 +1347,27 @@ Rectangle {
                 Rectangle { id: pRec; x: 14; anchors.verticalCenter: parent.verticalCenter; width: 12; height: 12; radius: 6; color: "#ff453a" }
                 DTxt { anchors.left: pRec.right; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter; text: "Recording the screen"; font.pixelSize: 13 }
                 LiveBtn { anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; icon: "stop"; onClicked: Sys.stopRecording() }
+            }
+            Rectangle {   // the Wi-Fi wants a sign-in
+                visible: Portal.waiting
+                width: parent.width; height: 44; radius: Theme.r(14); color: Qt.rgba(1, 1, 1, 0.07)
+                DSym { id: pPor; x: 12; anchors.verticalCenter: parent.verticalCenter; icon: "captive_portal"; size: 19; color: "#ff9f0a" }
+                DTxt { anchors.left: pPor.right; anchors.leftMargin: 10; anchors.right: pPorB.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13; text: (Sys.ssid || "This Wi-Fi") + " wants you to sign in" }
+                LiveBtn { id: pPorB; anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; icon: "open_in_new"; accent: true; onClicked: Portal.open() }
+            }
+            Repeater {   // USB sticks: open, eject
+                model: Usb.list
+                Rectangle {
+                    id: pUsb
+                    required property var modelData
+                    width: peekCol.width; height: 44; radius: Theme.r(14); color: Qt.rgba(1, 1, 1, 0.07)
+                    DSym { id: pUsbI; x: 12; anchors.verticalCenter: parent.verticalCenter; icon: "usb"; size: 19; color: Theme.islandAccent }
+                    DTxt { anchors.left: pUsbI.right; anchors.leftMargin: 10; anchors.right: pUsbB.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13
+                           text: pUsb.modelData.name + "   " + (Usb.ejecting === pUsb.modelData.dev ? "Finishing…" : Usb.line(pUsb.modelData)) }
+                    Row { id: pUsbB; anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; spacing: 4
+                        LiveBtn { icon: "folder_open"; onClicked: Usb.open(pUsb.modelData.dev) }
+                        LiveBtn { icon: "eject"; accent: true; onClicked: Usb.eject(pUsb.modelData.dev) } }
+                }
             }
             Row {   // battery (+ time left) and the next reminder
                 spacing: 8
@@ -1515,7 +1576,7 @@ Rectangle {
             DSym { anchors.centerIn: parent; icon: Suggest.current?.icon ?? "lightbulb"; size: 19; fill: true; color: Theme.islandAccent }
         }
         Column {
-            anchors.left: tipIcon.right; anchors.leftMargin: 11; anchors.right: tipGo.left; anchors.rightMargin: 10
+            anchors.left: tipIcon.right; anchors.leftMargin: 11; anchors.right: tipTwo.visible ? tipTwo.left : tipGo.left; anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
             DTxt { width: parent.width; text: Suggest.current?.title ?? ""; font.pixelSize: 14; font.weight: Font.DemiBold }
             DTxt { width: parent.width; text: Suggest.current?.sub ?? ""; font.pixelSize: 12; color: Qt.rgba(1, 1, 1, 0.66) }
@@ -1529,6 +1590,15 @@ Rectangle {
             scale: tgs.value
             Txt { id: tipGoT; anchors.centerIn: parent; text: Suggest.current?.action ?? ""; font.pixelSize: 13; font.weight: Font.DemiBold; color: Theme.onAccent }
             MouseArea { id: tgm; anchors.fill: parent; onClicked: Suggest.accept() }
+        }
+        Rectangle {
+            id: tipTwo
+            visible: !!Suggest.current?.second
+            width: tipTwoT.implicitWidth + 26; height: 30; radius: Theme.r(15)
+            anchors.right: tipGo.left; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
+            color: t2m.containsMouse ? Qt.rgba(1, 1, 1, 0.24) : Qt.rgba(1, 1, 1, 0.14)
+            DTxt { id: tipTwoT; anchors.centerIn: parent; text: Suggest.current?.second ?? ""; font.pixelSize: 13; font.weight: Font.DemiBold }
+            MouseArea { id: t2m; anchors.fill: parent; hoverEnabled: true; onClicked: Suggest.acceptSecond() }
         }
         Rectangle {
             id: tipX

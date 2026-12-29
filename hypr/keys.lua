@@ -61,11 +61,14 @@ key("SUPER + I", run(qs .. " settings start || systemsettings"), { description =
 
 -- A Super press with another key in between (Super+N, Super+2 ...) isn't a tap: tell the desktop,
 -- so releasing Super doesn't open search. Keycodes are xkb's: 133/134 = Super left/right.
+-- Super+Backspace waits until Super is let go: while it's held, the Ctrl+C it sends would be Super+Ctrl+C.
 do
-    local superDown = false
+    local superDown, retype = false, false
+    key("SUPER + BackSpace", function() retype = true end, { description = "Tools: Typed in the wrong language: select it, then this" })
     hl.on("input.keyboard.key", function(code, _, state)
         if code == 133 or code == 134 then
             superDown = (state == 1)
+            if state == 0 and retype then retype = false; hl.dispatch(desktop("retype")) end
         elseif superDown and state == 1 then
             hl.dispatch(desktop("searchTapCancel"))
         end
