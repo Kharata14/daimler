@@ -33,7 +33,62 @@ Overlay {
         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) press(sel);
     }
 
+    // for programmers: what a shut-down laptop would keep to itself (Settings › Developer)
+    Glass {
+        id: left
+        readonly property var items: Ui.opt("devUnpushed") !== false ? Dev.unpushed : []
+        visible: items.length > 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: buttons.bottom; anchors.topMargin: 56
+        width: 500; height: lcol.implicitHeight + 32; radius: Theme.r(24)
+        MouseArea { anchors.fill: parent }          // a click on the card doesn't close the menu
+        Column {
+            id: lcol
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
+            spacing: 4
+            Row {
+                spacing: 10; leftPadding: 4; bottomPadding: 6
+                Sym { icon: "cloud_upload"; size: 20; anchors.verticalCenter: parent.verticalCenter }
+                Txt { text: "Only on this computer so far"; font.pixelSize: 15; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+            }
+            Repeater {
+                model: left.items.slice(0, 4)
+                Item {
+                    id: lrow
+                    required property var modelData
+                    width: lcol.width; height: 44
+                    Column {
+                        anchors { left: parent.left; leftMargin: 6; right: lbtns.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                        Txt { width: parent.width; text: lrow.modelData.name; font.weight: Font.Medium }
+                        Txt { width: parent.width; font.pixelSize: 12; color: Theme.sub
+                              readonly property int c: lrow.modelData.changed
+                              readonly property int n: lrow.modelData.commits
+                              text: [c ? c + (c === 1 ? " file" : " files") + " not committed" : "", n ? n + (n === 1 ? " commit" : " commits") + " not pushed" : ""].filter(x => x).join(" · ") }
+                    }
+                    Row {
+                        id: lbtns
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        spacing: 8
+                        Repeater {
+                            model: [["Open", "editor"], ["Terminal", "terminal"]]
+                            Rectangle {
+                                required property var modelData
+                                width: lbt.implicitWidth + 26; height: 30; radius: Theme.r(15)
+                                color: lbm.containsMouse ? Theme.tileHover : Theme.tile
+                                Txt { id: lbt; anchors.centerIn: parent; text: parent.modelData[0]; font.pixelSize: 13; font.weight: Font.DemiBold }
+                                MouseArea { id: lbm; anchors.fill: parent; hoverEnabled: true
+                                            onClicked: { Ui.session = false; Dev.open(lrow.modelData.path, parent.modelData[1]); } }
+                            }
+                        }
+                    }
+                }
+            }
+            Txt { readonly property int more: Math.max(0, left.items.length - 4) + Dev.unpushedOlder
+                  visible: more > 0; leftPadding: 6; topPadding: 4; font.pixelSize: 12; color: Theme.sub; text: "and " + more + " more" + (Dev.unpushedOlder ? ", some from weeks ago" : "") }
+        }
+    }
     Row {
+        id: buttons
         anchors.centerIn: parent
         spacing: 22
         Repeater {

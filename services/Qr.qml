@@ -18,10 +18,10 @@ Singleton {
     signal scanned(var r)                // { ok, text, url, error }
     signal problem(string why)
 
-    function show(text, title) {
+    function show(text, title, sub) {
         if (!text) return;
         root.title = title || "QR code"; root.text = text;
-        root.sub = text.length > 70 ? text.slice(0, 68) + "…" : text;
+        root.sub = sub ? sub : text.length > 70 ? text.slice(0, 68) + "…" : text;
         mk.command = ["python3", "-I", root.py, "make", root.png]; mk.input = text; mk.running = true;
     }
     function wifi() { wf.running = true; }

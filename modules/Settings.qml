@@ -71,7 +71,7 @@ Scope {
                 wifi: "wifi wireless internet network password hotspot connect",
                 bt: "bluetooth headphones earbuds speaker mouse keyboard pair",
                 sound: "sound volume speakers microphone mic output input audio headphones",
-                dev: "developer programmer programming code git branch github pull request pr checks ci ports localhost dev server projects editor rider vscode terminal json jwt token base64 uuid hash sha timestamp unix clipboard",
+                dev: "developer programmer programming code git branch github pull request pr checks ci ports localhost dev server projects editor rider vscode terminal json jwt token base64 uuid hash sha timestamp unix clipboard error stack trace exception line unpushed commit push review compare diff phone qr time tracking hours per project",
                 phone: "phone samsung android kde connect mirror screen sms messages camera files share pair iphone ios apple bluetooth notifications usb tethering tether cable hotspot internet",
                 look: "appearance dark light mode wallpaper background colour color theme pointer cursor dock hide icons workspace picture video live",
                 style: "style look looks ready-made share corners font windows gaps border glow dim icon shape icon pack papirus animation animations motion snappy bouncy lock screen clock lock picture",
@@ -440,7 +440,7 @@ Scope {
             Process { id: setP; onExited: { defP.running = true; autoP.running = true; } }
             function sys(args) { setP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/sysinfo.py", ...args]; setP.running = true; }
             Connections { target: scope; function onPageChanged() { if (scope.page === "storage") { if (!win.storage) storP.running = true; if (!junkP.running) junkP.running = true; win.junkArmed = ""; }
-                                                                    win.loadPage(scope.page); if (scope.page === "health") Health.refresh(); if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } if (scope.page === "phone") { Phone.camStatus(); Tether.refresh(); } if (scope.page === "dev") { Dev.info(); Dev.loadProjects(false); if (Dev.prsOn) Dev.refreshPrs(); } if (scope.page === "style") { Looks.refresh(); Looks.refreshPacks(); } } }
+                                                                    win.loadPage(scope.page); if (scope.page === "health") Health.refresh(); if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } if (scope.page === "phone") { Phone.camStatus(); Tether.refresh(); } if (scope.page === "dev") { Dev.info(); Dev.loadProjects(false); Dev.credit(); Dev.saveTimes(); if (Dev.prsOn || Dev.reviewsOn) Dev.refreshPrs(); } if (scope.page === "style") { Looks.refresh(); Looks.refreshPacks(); } } }
             Component.onCompleted: { win.loadPage(scope.page); if (scope.page === "storage") { storP.running = true; junkP.running = true; } if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; } if (scope.page === "health") Health.refresh(); if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } }
 
             // ---------------------------------------------------------- sidebar
@@ -2134,6 +2134,41 @@ Scope {
                                       : Dev.prsOk ? Dev.prs.length + " open · the island says when their checks pass or fail · asks GitHub every 3 minutes"
                                       : "When the checks on your open pull requests pass or fail (through your own gh sign-in)"
                                    Toggle { on: Dev.prsOn; onToggled: Ui.setOpt("devPrs", !Dev.prsOn) } }
+                            Row2 { icon: "rate_review"; title: "Reviews waiting for you"
+                                   sub: Dev.reviewsOn && Dev.prsOk && Dev.reviews.length ? Dev.reviews.length + " waiting · in Control Center › Dev servers, where “Try it” opens one in its own folder"
+                                      : "Pull requests someone asked you to review: on the island and in Control Center, where “Try it” opens one in its own folder"
+                                   Toggle { on: Dev.reviewsOn; onToggled: Ui.setOpt("devReviews", !Dev.reviewsOn) } }
+                            Row2 { icon: "cloud_upload"; title: "Unpushed work in the power menu"; sub: "Projects with changes that aren't committed, or commits that aren't pushed, before you shut down"
+                                   Toggle { on: Ui.opt("devUnpushed") !== false; onToggled: Ui.setOpt("devUnpushed", Ui.opt("devUnpushed") === false) } }
+                        }
+                        Group {
+                            id: timeG
+                            property string range: "7"
+                            readonly property var list: scope.page === "dev" && Dev.timeOn ? Dev.timesFor(Number(range)) : []
+                            readonly property real total: list.reduce((n, p) => n + p.secs, 0)
+                            visible: scope.page === "dev"; title: "Time per project"
+                            Row2 { icon: "timer"; title: "Count the time in each project and branch"
+                                   sub: "While its editor or terminal is in front; stops 3 minutes after you leave. Kept for 60 days, only on this computer"
+                                   Toggle { on: Dev.timeOn; onToggled: { if (Dev.timeOn) Dev.saveTimes(); Ui.setOpt("devTime", !Dev.timeOn); } } }
+                            Row2 { visible: Dev.timeOn; icon: "calendar_month"; title: timeG.total ? Dev.span(timeG.total) + " in all" : "Nothing counted yet"
+                                   Segments { options: [["1", "Today"], ["7", "7 days"], ["30", "30 days"]]; value: timeG.range; onPicked: (v) => timeG.range = v }
+                                   Btn { visible: Dev.timesRev >= 0 && Object.keys(Dev.times).length > 0; text: timeG.armed ? "Delete it all?" : "Clear"; danger: timeG.armed
+                                         onClicked: { if (!timeG.armed) { timeG.armed = true; return; } timeG.armed = false; Dev.clearTimes(); } } }
+                            property bool armed: false
+                            Repeater {
+                                model: timeG.list.slice(0, 8)
+                                Item {
+                                    id: tp
+                                    required property var modelData
+                                    width: parent ? parent.width : 300; height: 58
+                                    Txt { id: tpN; x: 12; y: 8; width: parent.width - tpT.width - 34; text: tp.modelData.name }
+                                    Txt { id: tpT; anchors.right: parent.right; anchors.rightMargin: 12; y: 8; text: Dev.span(tp.modelData.secs); font.weight: Font.DemiBold }
+                                    Txt { x: 12; y: 27; width: parent.width - 24; font.pixelSize: 12; color: Theme.sub
+                                          text: tp.modelData.branches.filter(b => b[0]).slice(0, 3).map(b => b[0] + " " + Dev.span(b[1])).join(" · ") }
+                                    Rectangle { x: 12; y: 49; width: parent.width - 24; height: 4; radius: 2; color: Theme.ink(0.1)
+                                                Rectangle { width: parent.width * tp.modelData.secs / Math.max(1, timeG.list[0]?.secs ?? 1); height: 4; radius: 2; color: Theme.accent } }
+                                }
+                            }
                         }
                         Group {
                             visible: scope.page === "dev"; title: "Dev servers"
@@ -2150,8 +2185,11 @@ Scope {
                             Row2 { icon: "content_paste"; title: "Offer to format or decode what you copy"
                                    sub: "JSON, tokens (JWT), Unix times, base64, encoded links: click the island and the result is copied. Done on this computer; a password manager's copies are skipped"
                                    Toggle { on: Dev.clipOn; onToggled: Ui.setOpt("devClip", !Dev.clipOn) } }
+                            Row2 { icon: "bug_report"; title: "Open the line a copied error is about"
+                                   sub: "Copy an error, a stack trace or “Player.cs:42”: click the island and your editor opens that line"
+                                   Toggle { on: Dev.errOn; onToggled: Ui.setOpt("devErrors", !Dev.errOn) } }
                             Row2 { icon: "search"; title: "In search"
-                                   sub: "uuid · sha256 text · md5 text · base64 text · unbase64 text · urlencode text · ts (now) · ts 1700000000 · jwt token · json text" }
+                                   sub: "compare (the last two copies) · uuid · sha256 text · md5 text · base64 text · unbase64 text · urlencode text · ts (now) · ts 1700000000 · jwt token · json text" }
                         }
                         Group {
                             visible: scope.page === "logs"; title: "Send them to someone"

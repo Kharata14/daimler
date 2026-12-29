@@ -40,6 +40,7 @@ Overlay {
         { name: Sys.recording ? "Stop recording" : "Record screen", keys: "record video screencast capture", sub: "Select an area", icon: "screen_record", run: () => Sys.toggleRecording() },
         { name: "Workspace overview", keys: "overview windows workspaces", sub: "Super+Tab", icon: "grid_view", run: () => Ui.open("overview") },
         { name: "Clipboard history", keys: "clipboard paste copy history", sub: "Super+V", icon: "content_paste", run: () => Ui.open("clipboard") },
+        { name: "Compare the last two copies", keys: "compare diff difference copies clipboard", sub: "Side by side, with what changed", icon: "difference", prime: /^(compare|diff)$/.test(q), run: () => Dev.compare() },
         { name: "Emoji", keys: "emoji smiley", sub: "Super+.", icon: "mood", run: () => Ui.open("emoji") },
         { name: "Keyboard shortcuts", keys: "keys shortcuts keybinds cheatsheet help", sub: "Super+/", icon: "keyboard", run: () => Ui.open("keys") },
         { atlas: true, name: "Talk to Atlas", keys: "atlas voice talk speak assistant", sub: "Wake him to talk (voice)", icon: "mic", run: () => Quickshell.execDetached([Theme.home + "/.local/bin/atlas", "--wake"]) },

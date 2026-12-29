@@ -299,9 +299,11 @@ PanelWindow {
                 Toggle { idx: 9; visible: Ui.opt("ccVpn") && Vpn.list.length > 0; on: !!Vpn.active
                          icon: Vpn.active ? "vpn_lock" : "vpn_key"; label: Vpn.busy ? "Connecting…" : Vpn.active ? Vpn.active.name : "VPN"
                          onClicked: Vpn.toggle() }
-                Toggle { idx: 9; visible: Ui.opt("ccDev") !== false && Dev.devPorts.length > 0; on: true; icon: "dns"
-                         label: Dev.devPorts.length === 1 ? ":" + Dev.devPorts[0].port : Dev.devPorts.length + " dev servers"
-                         onClicked: { Dev.refreshPorts(); if (Dev.prsOn) Dev.refreshPrs(); win.page = "dev"; } }
+                Toggle { idx: 9; visible: Ui.opt("ccDev") !== false && (Dev.devPorts.length > 0 || waiting > 0); on: true; icon: Dev.devPorts.length ? "dns" : "rate_review"
+                         readonly property int waiting: Dev.reviewsOn ? Dev.reviews.length : 0
+                         label: Dev.devPorts.length === 1 ? ":" + Dev.devPorts[0].port : Dev.devPorts.length ? Dev.devPorts.length + " dev servers"
+                              : waiting === 1 ? "1 to review" : waiting + " to review"
+                         onClicked: { Dev.refreshPorts(); if (Dev.prsOn || Dev.reviewsOn) Dev.refreshPrs(); Dev.loadTried(); Dev.tryMsg = ""; win.page = "dev"; } }
                 Toggle { idx: 9; visible: Ui.opt("ccQr") && Sys.wifi && !!Sys.ssid; icon: "qr_code"; label: "Share Wi-Fi"
                          onClicked: Qr.wifi() }
                 Toggle { idx: 9; visible: Ui.opt("ccDictate") && Ui.opt("dictate"); on: Dictate.stage !== ""; icon: "mic"; label: Dictate.stage === "listening" ? "Listening…" : "Voice typing"

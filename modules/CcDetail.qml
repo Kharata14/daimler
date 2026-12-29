@@ -120,11 +120,13 @@ Item {
     component Pill: Rectangle {   // small text button (Disconnect, Join, Forget)
         id: pl
         property string text
+        property string icon: ""            // instead of the text, where there's little room
         property bool primary: false
         signal clicked()
-        width: pt.implicitWidth + 24; height: 28; radius: Theme.r(14)
+        width: icon ? 32 : pt.implicitWidth + 24; height: 28; radius: Theme.r(14)
         color: primary ? Theme.fill : pm.containsMouse ? Theme.ink(0.24) : Theme.ink(0.14)
-        Txt { id: pt; anchors.centerIn: parent; text: pl.text; font.pixelSize: 12; font.weight: Font.DemiBold; color: pl.primary ? Theme.inverse : Theme.text }
+        Sym { visible: pl.icon !== ""; anchors.centerIn: parent; icon: pl.icon; size: 16; color: pl.primary ? Theme.inverse : Theme.text }
+        Txt { id: pt; visible: pl.icon === ""; anchors.centerIn: parent; text: pl.text; font.pixelSize: 12; font.weight: Font.DemiBold; color: pl.primary ? Theme.inverse : Theme.text }
         MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; onClicked: pl.clicked() }
     }
     component Spinner: Sym {
@@ -183,13 +185,52 @@ Item {
                         required property var modelData
                         icon: modelData.dev ? "dns" : "lan"; iconOn: modelData.dev
                         title: "localhost:" + modelData.port
-                        sub: modelData.label + (modelData.local ? "" : " · network")
+                        readonly property bool shared: Dev.sharePort === modelData.port && Dev.shareUrl !== ""
+                        sub: modelData.label + (shared ? " · on phone" : modelData.local ? "" : " · network")
                         onClicked: Quickshell.execDetached(["xdg-open", "http://localhost:" + modelData.port])
                         Pill { text: "Open"; onClicked: Quickshell.execDetached(["xdg-open", "http://localhost:" + modelData.port]) }
-                        Pill { text: "Copy"; onClicked: Quickshell.execDetached(["wl-copy", "http://localhost:" + modelData.port]) }
+                        Pill { text: "Copy"; icon: modelData.dev ? "content_copy" : ""; onClicked: Quickshell.execDetached(["wl-copy", "http://localhost:" + modelData.port]) }
+                        Pill { visible: modelData.dev; text: "Phone"; icon: "qr_code"; primary: parent.parent.shared; onClicked: Dev.share(modelData.port) }
                         Pill { visible: modelData.dev; text: "Stop"; onClicked: Dev.stop(modelData.pid) }
                     }
                 }
+                Entry {
+                    visible: root.page === "dev" && Dev.shareUrl !== ""
+                    icon: "qr_code"; iconOn: true
+                    title: "Open to your phone"; sub: "localhost:" + Dev.sharePort + " · show the code"
+                    onClicked: Dev.showShare()
+                    Pill { text: "Close it"; onClicked: Dev.unshare() }
+                }
+                SectionLabel { visible: root.page === "dev" && Dev.reviewsOn && Dev.reviews.length > 0; text: "Waiting for your review" }
+                Repeater {
+                    model: root.page === "dev" && Dev.reviewsOn ? Dev.reviews.slice(0, 6) : []
+                    Entry {
+                        required property var modelData
+                        readonly property string dir: Dev.triedDir(modelData.id)
+                        icon: "rate_review"; iconOn: true
+                        title: modelData.title
+                        sub: modelData.repo.replace(/^.*\//, "") + " #" + modelData.num + " · " + modelData.by
+                        onClicked: Quickshell.execDetached(["xdg-open", modelData.url])
+                        Spinner { visible: Dev.trying === modelData.id; anchors.verticalCenter: parent.verticalCenter }
+                        Pill { visible: Dev.trying !== modelData.id; text: parent.parent.dir ? "Open" : "Try it"; onClicked: Dev.tryPr(modelData) }
+                        Pill { visible: parent.parent.dir !== "" && Dev.trying !== modelData.id; text: "Done"; onClicked: Dev.donePr(modelData.id) }
+                    }
+                }
+                SectionLabel { visible: root.page === "dev" && Dev.triedOnly.length > 0; text: "Pull requests you're trying" }
+                Repeater {
+                    model: root.page === "dev" ? Dev.triedOnly : []
+                    Entry {
+                        required property var modelData
+                        icon: "folder"
+                        title: modelData.title || modelData.id
+                        sub: modelData.id.replace(/^.*\//, "").replace("#", " #")
+                        onClicked: Dev.open(modelData.dir, "editor")
+                        Spinner { visible: Dev.trying === modelData.id; anchors.verticalCenter: parent.verticalCenter }
+                        Pill { visible: Dev.trying !== modelData.id; text: "Open"; onClicked: Dev.open(modelData.dir, "editor") }
+                        Pill { visible: Dev.trying !== modelData.id; text: "Done"; onClicked: Dev.donePr(modelData.id) }
+                    }
+                }
+                Txt { visible: root.page === "dev" && Dev.tryMsg !== ""; Layout.fillWidth: true; Layout.leftMargin: 10; Layout.rightMargin: 10; wrapMode: Text.WordWrap; color: Theme.sub; font.pixelSize: 12; text: Dev.tryMsg }
                 SectionLabel { visible: root.page === "dev" && Dev.prsOk && Dev.prs.length > 0; text: "Your pull requests" }
                 Repeater {
                     model: root.page === "dev" && Dev.prsOk ? Dev.prs.slice(0, 6) : []

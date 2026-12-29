@@ -30,7 +30,7 @@ Overlay {
                     cache: false; smooth: false; fillMode: Image.PreserveAspectFit
                 }
             }
-            Txt { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WrapAnywhere; maximumLineCount: 3; elide: Text.ElideRight
+            Txt { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
                   text: Qr.sub; font.pixelSize: 13; color: Theme.sub }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter

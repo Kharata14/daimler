@@ -162,7 +162,11 @@ Rectangle {
         function onPortReady(p) { root.showFlash("info", "dns", "localhost:" + p.port + " is ready", p.label + " · click to open", -1, 6000, () => Quickshell.execDetached(["xdg-open", "http://localhost:" + p.port])); }
         function onPrDone(pr) { const ok = pr.state === "SUCCESS";
             root.showFlash("info", ok ? "check_circle" : "cancel", ok ? "Checks passed" : "Checks failed", pr.repo.replace(/^.*\//, "") + " #" + pr.num + " · " + pr.title, -1, 9000, () => Quickshell.execDetached(["xdg-open", pr.url])); }
-        function onClipHint(h) { root.showFlash("info", { json: "data_object", jwt: "key", time: "schedule", base64: "code", url: "link" }[h.kind] ?? "content_paste", h.title, h.sub, -1, 6000, () => Quickshell.execDetached(["wl-copy", "--", h.copy])); }
+        function onReviewAsked(pr) { root.showFlash("info", "rate_review", pr.by + " asks for your review", pr.repo.replace(/^.*\//, "") + " #" + pr.num + " · " + pr.title, -1, 9000, () => Quickshell.execDetached(["xdg-open", pr.url])); }
+        function onNote(icon, title, sub) { root.showFlash("info", icon, title, sub, -1, 5000); }
+        function onClipHint(h) {
+            if (h.kind === "error") { root.showFlash("info", "bug_report", h.title, h.sub, -1, 8000, () => Dev.goTo(h)); return; }
+            root.showFlash("info", { json: "data_object", jwt: "key", time: "schedule", base64: "code", url: "link" }[h.kind] ?? "content_paste", h.title, h.sub, -1, 6000, () => Quickshell.execDetached(["wl-copy", "--", h.copy])); }
     }
     // your phone's internet over USB (services/Tether.qml)
     Connections {
@@ -660,14 +664,15 @@ Rectangle {
                       color: root.st === "charge" && Sys.charging ? "#30d158"
                            : root.st === "done" ? (root.flashOk ? "#30d158" : "#ff453a") : "#ffffff" }
             }
-            DTxt { text: root.flashTitle; font.pixelSize: 14; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter
+            DTxt { id: flashT; text: root.flashTitle; font.pixelSize: 14; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter
                   width: Math.min(implicitWidth, root.width - 140) }
         }
         Row {
             anchors.right: parent.right; anchors.rightMargin: 14
             anchors.verticalCenter: parent.verticalCenter
             spacing: 8
-            DTxt { text: root.flashSub; font.pixelSize: 13; color: root.st === "layout" || (root.st === "info" && root.flashAct) ? Theme.islandAccent : Qt.rgba(1, 1, 1, 0.66); font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+            DTxt { text: root.flashSub; font.pixelSize: 13; width: Math.min(implicitWidth, Math.max(60, root.width - flashT.width - (root.flashLevel >= 0 ? 110 : 76)))   // never over the title
+                   color: root.st === "layout" || (root.st === "info" && root.flashAct) ? Theme.islandAccent : Qt.rgba(1, 1, 1, 0.66); font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
             Rectangle {   // a battery that fills to its level
                 visible: root.flashLevel >= 0
                 width: 26; height: 13; radius: Theme.r(4)

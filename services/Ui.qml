@@ -145,7 +145,7 @@ Singleton {
         textIndex: true,             // search inside documents and screenshots (services/TextIndex.qml)
         tzAuto: false,               // the time zone follows where you are (services/TimeZone.qml)
         heatWarn: true,
-        devPorts: true, devPortNote: true, devPrs: true, devClip: true, devProjects: true,   // Settings › Developer
+        devPorts: true, devPortNote: true, devPrs: true, devClip: true, devProjects: true, devErrors: true, devReviews: true, devUnpushed: true, devTime: true,   // Settings › Developer
         tetherPrefer: "usb",         // phone over USB and Wi-Fi both there: which one the internet uses
         tetherFallback: true,        // the cable keeps stalling: move to Wi-Fi until it's plugged in again
         notifWhere: "island",        // where pop-ups show: island | right (top right) | bottomRight

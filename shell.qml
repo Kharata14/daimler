@@ -27,6 +27,7 @@ ShellRoot {
     Cheatsheet {}
     WhatsNew {}
     QrView {}
+    Compare {}
     Toasts {}
     Lock {}
     Settings {}

@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.4.0
+
+More for programmers (Settings › Developer):
+
+- **From an error to its line**: copy an error, a stack trace or "Player.cs:42" and the island offers
+  the line of your code it's about; click it and your editor opens there (Rider, VS Code, Zed, the
+  JetBrains editors, Sublime Text, Kate, Neovim)
+- **Unpushed work in the power menu**: before you shut down, see which projects have changes that
+  aren't committed or commits that aren't pushed, and open them from there. It only tells you; nothing
+  is held up
+- **Reviews waiting for you**: when someone asks you to review a pull request, the island says so and
+  Control Center lists it. "Try it" gets it into a folder of its own and opens it, so your own
+  unfinished work isn't touched; "Done" removes that folder, unless you changed something in it
+- **A dev server on your phone**: press the QR button next to it in Control Center and scan the code
+  with a phone on the same Wi-Fi. Only a phone that scanned the code gets in, and it closes when you press "Close it",
+  when the server stops, or after 2 hours without use
+- **Compare two copies**: copy two texts, type "compare" in search, and see them side by side with what
+  changed marked (JSON is laid out the same way first)
+- **Time per project**: how long you spent in each project and branch today, this week and this month.
+  Counted only while you're there, kept only on this computer, with Clear
+- **Git in peace**: looking at a project's branch never holds git's lock any more, so it can't get in
+  the way of a commit you make at the same moment
+
 ## 0.3.9
 
 For programmers, all in Settings › Developer:

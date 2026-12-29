@@ -10,11 +10,13 @@ only `prs` asks GitHub, through your own `gh` login.
     dev.py ports                     JSON [{port, addr, proc, pid, dev}] what your programs serve on this computer
     dev.py stop PID                  stop one of them (yours only)
     dev.py clip                      (the copied text on stdin) JSON: a hint for it, or {}
+    dev.py goto FILE LINE            open a file of yours at that line in your editor
     dev.py tool TEXT                 JSON: a quick answer for search (uuid, sha256 x, base64 x, ts 1700000000 …) or {}
     dev.py editor ID|auto            the editor projects open in
     dev.py addroot [PATH]            look for projects in this folder too (no PATH: choose it in a dialog)
     dev.py delroot PATH              stop looking there
-    dev.py prs                       JSON [{id, num, title, repo, url, state}] your open pull requests' checks
+    dev.py prs                       JSON {ok, prs: [{id, num, title, repo, url, state}], reviews: [{…, by}]}: your open
+                                     pull requests' checks, and the ones waiting for your review
 """
 import json, os, re, subprocess, sys, time
 import shutil   # (the rest is imported where it is used: each command starts faster)
@@ -25,7 +27,7 @@ CONF = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".co
 ROOTS = ["projects", "RiderProjects", "code", "Code", "src", "dev", "Dev", "git", "repos", "work", "Projects",
          "Documents/GitHub", "Documents/Projects", "Documents/code", "go/src", "IdeaProjects", "PycharmProjects",
          "WebstormProjects", "CLionProjects", "AndroidStudioProjects", "Godot", "godot"]
-MARKS = [("project.godot", "godot"), ("*.sln", "dotnet"), ("*.csproj", "dotnet"), ("Cargo.toml", "rust"),
+MARKS = [("project.godot", "godot"), ("*.sln", "dotnet"), ("*.slnx", "dotnet"), ("*.csproj", "dotnet"), ("Cargo.toml", "rust"),
          ("package.json", "node"), ("pyproject.toml", "python"), ("go.mod", "go"), ("pom.xml", "java"),
          ("build.gradle*", "java"), ("CMakeLists.txt", "c"), ("Makefile", "make"), ("requirements.txt", "python")]
 SKIP = {"node_modules", ".git", "bin", "obj", "target", "build", "dist", ".venv", "venv", "__pycache__", ".godot",
@@ -41,9 +43,14 @@ TERMINALS = [("foot", ["foot", "-D", "{d}"]), ("kitty", ["kitty", "-1", "--direc
              ("gnome-terminal", ["gnome-terminal", "--working-directory={d}"])]
 
 
+# looking at a project never holds git's lock, so it can't get in the way of a commit of yours
+ENV = dict(os.environ, GIT_OPTIONAL_LOCKS="0")
+ROOT_NOTE = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "daimler-dev-root")   # the project you're in
+
+
 def run(cmd, timeout=4, cwd=None, inp=None):
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=cwd, input=inp)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=cwd, input=inp, env=ENV)
         return r.returncode, r.stdout
     except (OSError, subprocess.SubprocessError):
         return 1, ""
@@ -254,8 +261,8 @@ def open_project(path, how, eid=None):
                     if kind_of(sub, sn):
                         target, names = sub, sn
                         break
-        eid = eid if eid in have else best_editor({"kind": kind_of(target, names), "cs": any(n.endswith((".csproj", ".sln")) for n in names)}, have)
-        sln = sorted(n for n in names if n.endswith(".sln"))
+        eid = eid if eid in have else best_editor({"kind": kind_of(target, names), "cs": any(n.endswith((".csproj", ".sln", ".slnx")) for n in names)}, have)
+        sln = sorted(n for n in names if n.endswith((".sln", ".slnx")))
         cmd = editor_cmd(eid, os.path.join(target, sln[0]) if eid == "rider" and sln else target) if eid else None
         if not cmd:
             cmd = ["xdg-open", path]
@@ -333,7 +340,21 @@ def ctx(pid, cls, title):
             d = best["path"]
     if not d or not os.path.isdir(d) or os.path.realpath(d) == HOME:
         return {}
-    return git_info(d)
+    g = git_info(d)
+    if not g:                                  # a project without git: its name is enough
+        real = os.path.realpath(d) + "/"
+        for p in projects():
+            if real.startswith(os.path.realpath(p["path"]) + "/"):
+                g = {"name": p["name"], "root": p["path"], "branch": "", "dirty": 0, "ahead": 0, "behind": 0}
+                break
+    if g:
+        try:
+            if not os.path.exists(ROOT_NOTE) or open(ROOT_NOTE).read() != g["root"]:
+                with open(os.open(ROOT_NOTE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+                    f.write(g["root"])
+        except OSError:
+            pass
+    return g
 
 
 # ------------------------------------------------------------------ ports
@@ -369,6 +390,8 @@ def ports():
             cmd = open(f"/proc/{pid}/cmdline").read().replace("\0", " ").strip()
         except OSError:
             pass
+        if "/scripts/devshare.py" in cmd:      # Daimler's own link for a phone
+            continue
         label = proc
         cm = re.search(r"(vite|next|nuxt|astro|webpack|react-scripts|remix|svelte-kit|angular|parcel|esbuild|"
                        r"uvicorn|gunicorn|flask|django|manage\.py|streamlit|jupyter|hugo|jekyll|rails|mkdocs|"
@@ -415,6 +438,148 @@ def when(ts):
     return d.strftime("%a %-d %b %Y, %H:%M:%S")
 
 
+# ---- a copied error: the line of your code it talks about
+CODE = set("cs fs vb gd gdshader tscn razor cshtml xaml js mjs cjs jsx ts mts tsx vue svelte astro py pyx rb php java kt kts "
+           "scala go rs c h cc cpp cxx hpp hh m mm swift dart lua sh bash zsh fish ps1 sql html css scss less json yaml yml "
+           "toml xml csproj proto ex exs erl hs ml qml zig nim glsl hlsl shader".split())
+FRAMES = [re.compile(r"\bin (.+?\.\w{1,8}):line (\d+)"),                                   # .NET
+          re.compile(r'File "(.+?)", line (\d+)'),                                          # Python
+          re.compile(r"^(?:\s*\d+>)?\s*(.+?\.\w{1,8})\((\d+)(?:,\d+)*\)\s*:", re.M),       # MSBuild, tsc
+          re.compile(r"((?:res://|file://|webpack:///)?[\w@.+\-/~\\]*[\w\-]\.[A-Za-z]\w{0,7}):(\d+)")]   # the rest
+NOT_YOURS = re.compile(r"/(node_modules|site-packages|dist-packages|\.nuget|\.cargo|\.rustup|\.dotnet|\.venv|venv|\.godot|obj|\.npm)/|^/(usr|opt|nix|lib)/")
+
+
+def lines_in(path):
+    try:
+        with open(path, "rb") as f:
+            return f.read(8_000_000).count(b"\n") + 1
+    except OSError:
+        return 0
+
+
+def find_file(name, places):
+    """Where NAME from an error is, in your projects: as written, else the file whose path ends most like it."""
+    from urllib.parse import unquote
+    n = name
+    if n.startswith("file://"):
+        n = unquote(n[7:])
+    res = n.startswith("res://")
+    n = n[6:] if res else re.sub(r"^webpack:///", "", n)
+    n = os.path.expanduser(n.replace("\\", "/"))
+    if n.startswith("/") and not res:
+        if os.path.isfile(n):
+            return None if NOT_YOURS.search(n) else os.path.realpath(n)
+        if NOT_YOURS.search(n):
+            return None
+    parts = [x for x in n.split("/") if x not in ("", ".", "..")]
+    if not parts or "node_modules" in parts:
+        return None
+    end = time.time() + 0.8
+    for root in places:
+        direct = os.path.join(root, *parts)
+        if os.path.isfile(direct):
+            return os.path.realpath(direct)
+        best, top = None, 0
+        for dp, dirs, files in os.walk(root):
+            dirs[:] = [d for d in dirs if d not in SKIP and not d.startswith(".")]
+            if parts[-1] in files:
+                have = os.path.join(dp, parts[-1]).split("/")
+                k = 0
+                while k < min(len(parts), len(have)) and parts[-1 - k] == have[-1 - k]:
+                    k += 1
+                if k > top:
+                    best, top = os.path.join(dp, parts[-1]), k
+            if time.time() > end:
+                break
+        if best:
+            return os.path.realpath(best)
+        if time.time() > end:
+            break
+    return None
+
+
+def error_hint(t):
+    t = t[:20000]
+    hits = []
+    for rx in FRAMES:
+        for m in rx.finditer(t):
+            f = m.group(1).strip()
+            if f.rsplit(".", 1)[-1].lower() in CODE and "\n" not in f:
+                hits.append((m.start(1), f, int(m.group(2))))
+    if not hits:
+        return {}
+    hits.sort(key=lambda h: h[0])
+    if "Traceback (most recent call last)" in t:      # Python puts the newest call last
+        hits.reverse()
+    places = []
+    try:
+        places.append(open(ROOT_NOTE).read())
+    except OSError:
+        pass
+    places += [p["path"] for p in projects() if p["path"] not in places]
+    places = [p for p in places if os.path.isdir(p)]
+    seen = set()
+    for _, f, line in hits:
+        if (f, line) in seen or len(seen) > 12:
+            continue
+        seen.add((f, line))
+        path = find_file(f, places)
+        if not path or not 1 <= line <= lines_in(path):
+            continue
+        what = [x.strip() for x in t.splitlines() if re.search(r"(exception|error)\b|\bpanic", x, re.I)]
+        msg = ""
+        if what:
+            msg = what[-1] if hits[0][0] > hits[-1][0] else what[0]
+            msg = re.sub(r"^(.*?\(\d+(,\d+)*\)|\S+:\d+(:\d+)?)\s*[:\-]\s*", "", msg)            # the file again
+            msg = re.sub(r"^Unhandled exception\.\s*", "", msg)
+            msg = re.sub(r"\s*\[/[^\]]*\]$", "", msg)[:70]
+        proj = next((p for p in places if (path + "/").startswith(os.path.realpath(p) + "/")), "")
+        return {"kind": "error", "title": f"Open {os.path.basename(path)}, line {line}", "file": path, "line": line,
+                "sub": msg or os.path.basename(proj) or "Click to open"}
+    return {}
+
+
+def goto(path, line):
+    path = os.path.realpath(os.path.expanduser(path))
+    line = int(line)
+    if not os.path.isfile(path):
+        return {"ok": False, "error": "That file is gone"}
+    root, names, d = "", set(), os.path.dirname(path)
+    while d not in ("/", HOME):                       # the project it's in: the nearest one, up to the repo
+        n = set(os.listdir(d))
+        if kind_of(d, n) and (not root or any(x.endswith((".sln", ".slnx")) for x in n)):
+            root, names = d, n
+        if ".git" in n:
+            root, names = root or d, names or n
+            break
+        d = os.path.dirname(d)
+    root = root or os.path.dirname(path)
+    have = {k: v for k, v in editors().items() if k != "godot"}      # Godot can't be told a line
+    kind = {"cs": "dotnet", "razor": "dotnet", "cshtml": "dotnet", "gd": "dotnet", "py": "python", "java": "java", "kt": "java",
+            "c": "c", "cpp": "c", "h": "c", "hpp": "c", "cc": "c", "js": "node", "ts": "node", "tsx": "node", "jsx": "node"
+            }.get(path.rsplit(".", 1)[-1].lower(), kind_of(root, names))
+    eid = best_editor({"kind": kind}, have)
+    sln = sorted(n for n in names if n.endswith((".sln", ".slnx")))
+    at = f"{path}:{line}"
+    if eid in ("rider", "idea", "pycharm", "clion", "webstorm"):
+        base = editor_cmd(eid, os.path.join(root, sln[0]) if eid == "rider" and sln else root)
+        cmd = base + ["--line", str(line), path] if base else None
+    elif eid == "code":
+        cmd = editor_cmd(eid, root) + ["-g", at]
+    elif eid in ("zed", "sublime"):
+        cmd = editor_cmd(eid, root) + [at]
+    elif eid == "kate":
+        cmd = ["kate", "-l", str(line), path]
+    elif eid == "nvim":
+        cmd = terminal_cmd(root, ["nvim", f"+{line}", path])
+    else:
+        cmd = ["xdg-open", path]
+    if os.environ.get("DAIMLER_TEST") == "1":         # the test desktop only says what it would run
+        return {"ok": True, "cmd": cmd}
+    subprocess.Popen(cmd, cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return {"ok": True}
+
+
 def clip(text):
     import urllib.parse
     t = text.strip()
@@ -450,6 +615,10 @@ def clip(text):
         if 946684800 <= ts <= 4102444800:
             s = when(ts)
             return {"kind": "time", "title": t + " → " + s.split(",")[0], "sub": s.split(", ")[1] + " · click to copy the date", "act": "Copy", "copy": s}
+    # an error, a stack trace, or just "Player.cs:42"
+    err = error_hint(t)
+    if err:
+        return err
     # base64 that is text inside
     dec = b64(t) if " " not in t else None
     if dec and len(t) >= 24:
@@ -515,13 +684,16 @@ def prs():
     if not shutil.which("gh"):
         return {"ok": False, "why": "nogh", "prs": []}
     qry = ("query{viewer{pullRequests(states:OPEN,first:20,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{"
-           "number title url repository{nameWithOwner} commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}}")
+           "number title url repository{nameWithOwner} commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}"
+           'reviews:search(query:"is:pr is:open archived:false review-requested:@me sort:updated-desc",type:ISSUE,first:20){nodes{'
+           "... on PullRequest{number title url author{login} repository{nameWithOwner}}}}}")
     code, out = run(["gh", "api", "graphql", "-f", "query=" + qry], 20)
     if code != 0:                       # why: not signed in, or offline / GitHub down
         c2, _ = run(["gh", "auth", "status"], 8)
         return {"ok": False, "why": "nologin" if c2 != 0 else "error", "prs": []}
     try:
-        nodes = json.loads(out)["data"]["viewer"]["pullRequests"]["nodes"]
+        data = json.loads(out)["data"]
+        nodes = data["viewer"]["pullRequests"]["nodes"]
     except (ValueError, KeyError, TypeError):
         return {"ok": False, "why": "error", "prs": []}
     res = []
@@ -529,7 +701,10 @@ def prs():
         roll = (((n.get("commits") or {}).get("nodes") or [{}])[-1].get("commit") or {}).get("statusCheckRollup") or {}
         res.append({"id": n["repository"]["nameWithOwner"] + "#" + str(n["number"]), "num": n["number"], "title": n["title"],
                     "repo": n["repository"]["nameWithOwner"], "url": n["url"], "state": roll.get("state") or "NONE"})
-    return {"ok": True, "prs": res}
+    rev = [{"id": n["repository"]["nameWithOwner"] + "#" + str(n["number"]), "num": n["number"], "title": n["title"],
+            "repo": n["repository"]["nameWithOwner"], "url": n["url"], "by": (n.get("author") or {}).get("login") or "Someone"}
+           for n in ((data.get("reviews") or {}).get("nodes") or []) if n.get("number")]
+    return {"ok": True, "prs": res, "reviews": rev}
 
 
 if __name__ == "__main__":
@@ -551,6 +726,8 @@ if __name__ == "__main__":
         out = stop(a[1])
     elif a[:1] == ["clip"]:
         out = clip(sys.stdin.read(500001))
+    elif a[:1] == ["goto"] and len(a) == 3 and a[2].isdigit():
+        out = goto(a[1], a[2])
     elif a[:1] == ["tool"] and len(a) == 2:
         out = tool(a[1])
     elif a[:1] == ["editor"] and len(a) == 2:
