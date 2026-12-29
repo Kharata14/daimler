@@ -46,7 +46,7 @@ Singleton {
         stdout: StdioCollector { onStreamFinished: {
             let r = {}; try { r = JSON.parse(text); } catch (e) { return; }
             const left = r.taken + r.lost;
-            if (!left) root.undone("Put back", (r.back === 1 ? "" : r.back + " files · ") + "in " + r.where);
+            if (!left) root.undone("Put back", (r.back === 1 ? "" : r.back + " files · ") + (r.where ? "in " + r.where : "where they were"));
             else root.undone(r.back ? r.back + " put back, " + left + " not" : "Not put back", r.taken ? "Something with that name is there again" : "No longer in the Trash");
         } }
     }

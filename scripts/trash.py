@@ -27,7 +27,7 @@ def origin(info):
 
 def undo(names):
     back = taken = lost = 0
-    where = ""
+    where = set()
     for i in names:
         dst, src = origin(i), os.path.join(T, "files", i[:-10])
         if not dst or not os.path.lexists(src):
@@ -41,10 +41,10 @@ def undo(names):
             shutil.move(src, dst)
             os.remove(os.path.join(T, "info", i))
             back += 1
-            where = os.path.dirname(dst)
+            where.add(os.path.dirname(dst))
         except OSError:
             lost += 1
-    return {"back": back, "taken": taken, "lost": lost, "where": os.path.basename(where)}
+    return {"back": back, "taken": taken, "lost": lost, "where": os.path.basename(where.pop()) if len(where) == 1 else ""}
 
 
 if __name__ == "__main__":

@@ -203,7 +203,7 @@ Rectangle {
         root.showFlash("info", "system_update", n === 1 ? "1 update" : n + " updates", SysUpdate.news.length ? "Something to read first · Store" : "Store", -1, 6000, () => Quickshell.execDetached(["qs", "-c", "daimler", "ipc", "call", "store", "page", "updates"])); } }
     Connections { target: Agenda   // calendar events: 10 minutes before, and at the start
         function onSoon(e, m) { if (!Ui.dnd || Ui.allowedNow("Calendar"))
-            root.showFlash("info", "event", e.title, "In " + m + " min" + (e.join ? " · click to join" : e.where ? " · " + e.where : ""), -1, 15000, e.join ? () => Agenda.join(e) : null); }
+            root.showFlash("info", "event", e.title, "In " + m + " min" + (e.join && BtBattery.headset ? " · " + BtBattery.headset : e.join ? " · click to join" : e.where ? " · " + e.where : ""), -1, 15000, e.join ? () => Agenda.join(e) : null); }
         function onStarting(e) { if (!Ui.dnd || Ui.allowedNow("Calendar"))
             root.showFlash("info", "event_available", e.title, "Now" + (e.join ? " · click to join" : e.where ? " · " + e.where : ""), -1, 20000, e.join ? () => Agenda.join(e) : null); }
     }
@@ -309,6 +309,8 @@ Rectangle {
         function onInUse(name, apps) { root.showFlash("info", "usb", name + " is still in use", apps ? "Open in " + apps : "A file on it is still open", -1, 7000); }
         function onProblem(name, why) { root.showFlash("info", "usb", name, why, -1, 5000); } }
     Connections { target: Audio; function onEased(name, pct) { root.showFlash("info", "headphones", name, "Started at " + pct + "%, not louder", -1, 3200); } }
+    Connections { target: BtBattery; function onLow(name, icon, pct) {
+        root.showFlash("info", icon, name.slice(0, 24) + " · " + pct + "%", pct <= 10 ? "Almost empty, charge it now" : "Charge it when you can", -1, 7000); } }
     Connections { target: Trash; function onUndone(title, sub) { root.showFlash("info", "undo", title, sub, -1, 3500); } }
     Connections { target: SysUpdate; function onLeftBehind(n) {
         root.showFlash("info", "difference", n === 1 ? "An update left a settings file" : n + " settings files from updates", "Yours or the new one? · click", -1, 9000, () => Ui.openSettings("health")); } }
@@ -1360,6 +1362,14 @@ Rectangle {
                 DSym { id: pPor; x: 12; anchors.verticalCenter: parent.verticalCenter; icon: "captive_portal"; size: 19; color: "#ff9f0a" }
                 DTxt { anchors.left: pPor.right; anchors.leftMargin: 10; anchors.right: pPorB.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13; text: (Sys.ssid || "This Wi-Fi") + " wants you to sign in" }
                 LiveBtn { id: pPorB; anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; icon: "open_in_new"; accent: true; onClicked: Portal.open() }
+            }
+            Rectangle {   // on the phone's internet: how much it was
+                visible: NetUse.phone && !!NetUse.now?.dev
+                width: parent.width; height: 44; radius: Theme.r(14); color: Qt.rgba(1, 1, 1, 0.07)
+                DSym { id: pNet; x: 12; anchors.verticalCenter: parent.verticalCenter; icon: "data_usage"; size: 19; color: Theme.islandAccent }
+                DTxt { anchors.left: pNet.right; anchors.leftMargin: 10; anchors.right: pNetB.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13
+                       text: "Phone's internet   " + NetUse.size(NetUse.now?.used ?? 0) + " used" }
+                LiveBtn { id: pNetB; anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; icon: "open_in_new"; onClicked: Ui.openSettings("net") }
             }
             Repeater {   // USB sticks: open, eject
                 model: Usb.list

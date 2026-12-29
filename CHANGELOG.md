@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.6
+
+- **Headphones about to run out**: the island says so at 20% and again at 10%, also for a wireless mouse or
+  controller, and a call in your calendar mentions a headset that won't last (Settings › Island)
+- **What's using the internet**: see which app is downloading or uploading right now. On your phone's
+  internet, the island says when an app has used a lot (Settings › Internet use)
+- **Files you forgot**: finds identical copies, and big files nothing has changed in a year. You choose what
+  goes to the Trash, one of each copy always stays, and Undo works there too (Settings › Storage)
+- Fixed: undoing a delete of files from several folders no longer names only one of the folders
+
 ## 0.4.5
 
 - **Before it freezes**: when memory is nearly full, the island names the app using the most and offers to

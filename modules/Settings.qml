@@ -39,6 +39,7 @@ Scope {
                 { id: "sound", label: "Sound", icon: "volume_up", group: "Connections" },
                 { id: "phone", label: "Phone", icon: "smartphone", group: "Connections" },
                 { id: "vpn", label: "VPN", icon: "vpn_key", group: "Connections" },
+                { id: "net", label: "Internet use", icon: "data_usage", group: "Connections" },
                 { id: "look", label: "Appearance", icon: "palette", group: "Desktop" },
                 { id: "style", label: "Style", icon: "style", group: "Desktop" },
                 { id: "bar", label: "Top bar", icon: "toolbar", group: "Desktop" },
@@ -68,6 +69,7 @@ Scope {
 
             // search: what each page has, in plain words (the sidebar filters as you type)
             readonly property var words: ({
+                net: "internet use usage data traffic bandwidth download upload speed slow hotspot phone app limited metered",
                 wifi: "wifi wireless internet network password hotspot connect",
                 bt: "bluetooth headphones earbuds speaker mouse keyboard pair",
                 sound: "sound volume speakers microphone mic output input audio headphones",
@@ -1321,6 +1323,56 @@ Scope {
                                   text: win.grew?.days ? "Nothing grew by more than 200 MB" : "Daimler looks once a day; there's something to compare from tomorrow" }
                         }
                         Group {
+                            id: fgG
+                            visible: scope.page === "storage"; title: "Files you forgot"
+                            readonly property var r: Forgotten.found
+                            component TickBtn: Rectangle {
+                                property bool on: false
+                                signal clicked()
+                                width: 30; height: 30; radius: 15; color: tkM.containsMouse ? Theme.ink(0.12) : "transparent"
+                                Sym { anchors.centerIn: parent; icon: parent.on ? "check_circle" : "radio_button_unchecked"; fill: parent.on; size: 22; color: parent.on ? Theme.accent : Theme.sub }
+                                MouseArea { id: tkM; anchors.fill: parent; hoverEnabled: true; onClicked: parent.clicked() }
+                            }
+                            function day(t) { return Qt.formatDate(new Date(t * 1000), "d MMM yyyy"); }
+                            function place(p) { return p.replace(/\/[^\/]*$/, "").replace(Theme.home, "~"); }
+                            function show(p) { Quickshell.execDetached(["xdg-open", p.replace(/\/[^\/]*$/, "")]); }
+                            Row2 { icon: "content_copy"; title: "Identical copies and old big files"
+                                   sub: Forgotten.doing || Forgotten.msg || (fgG.r ? fgG.r.copies.length || fgG.r.old.length ? "Nothing is ticked for you. Ticked files go to the Trash; one of each copy always stays" : "Nothing forgotten: no copies, and no big files from over a year ago"
+                                                                             : "Looks through your own folders, not hidden ones, code projects or games")
+                                   Btn { text: scanBusy ? "Stop" : fgG.r ? "Look again" : "Look now"; readonly property bool scanBusy: Forgotten.busy; onClicked: scanBusy ? Forgotten.stop() : Forgotten.look() } }
+                            Txt { visible: (fgG.r?.copies.length ?? 0) > 0; x: 12; height: 34; verticalAlignment: Text.AlignBottom; bottomPadding: 6; text: "Identical copies"; font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.sub }
+                            Repeater {
+                                model: scope.page === "storage" ? (fgG.r?.copies ?? []) : []
+                                Item {
+                                    id: cg
+                                    required property var modelData
+                                    x: 6; width: parent.width - 12; height: cgC.implicitHeight + 20
+                                    Rectangle { width: parent.width; height: parent.height - 8; radius: Theme.r(12); color: Theme.ink(0.05) }
+                                    Column { id: cgC; y: 6; width: parent.width
+                                        Txt { x: 12; height: 22; text: cg.modelData.files.length + " copies · " + win.gb(cg.modelData.size) + " each"; font.pixelSize: 12; color: Theme.sub }
+                                        Repeater { model: cg.modelData.files
+                                            Row2 { required property var modelData
+                                                   title: modelData.path.split("/").pop(); sub: fgG.place(modelData.path) + " · " + fgG.day(modelData.t)
+                                                   clickable: true; onClicked: fgG.show(modelData.path)
+                                                   TickBtn { on: Forgotten.ticked[modelData.path] !== undefined; onClicked: Forgotten.tick(modelData.path, cg.modelData.size, cg.modelData) } } } }
+                                }
+                            }
+                            Txt { visible: (fgG.r?.old.length ?? 0) > 0; x: 12; height: 34; verticalAlignment: Text.AlignBottom; bottomPadding: 6; font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.sub
+                                  text: fgG.r?.opened ? "Not opened or changed in a year" : "Not changed in a year · you may still be opening them, this disk doesn't note that" }
+                            Repeater {
+                                model: scope.page === "storage" ? (fgG.r?.old ?? []) : []
+                                Row2 { required property var modelData
+                                       icon: "history"; title: modelData.path.split("/").pop() + " · " + win.gb(modelData.size); sub: fgG.place(modelData.path) + " · " + fgG.day(modelData.t)
+                                       clickable: true; onClicked: fgG.show(modelData.path)
+                                       TickBtn { on: Forgotten.ticked[modelData.path] !== undefined; onClicked: Forgotten.tick(modelData.path, modelData.size, null) } }
+                            }
+                            Item { visible: !!fgG.r && (fgG.r.copies.length > 0 || fgG.r.old.length > 0); width: parent.width; height: 54
+                                Row { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 8
+                                    Btn { visible: fgG.r?.copies.length > 0; text: "Tick the extra copies"; onClicked: Forgotten.tickExtras() }
+                                    Btn { primary: true; enabled: Forgotten.paths.length > 0 && !Forgotten.busy
+                                          text: Forgotten.paths.length ? "Move " + Forgotten.paths.length + " to the Trash · " + win.gb(Forgotten.bytes) : "Move to the Trash"; onClicked: Forgotten.trash() } } }
+                        }
+                        Group {
                             visible: scope.page === "storage" && !!win.storage; title: "Biggest folders in your home"
                             Repeater {
                                 model: win.storage?.folders ?? []
@@ -1332,6 +1384,39 @@ Scope {
                                     Sym { icon: "open_in_new"; size: 18; color: Theme.sub }
                                 }
                             }
+                        }
+
+                        // ------------------------------------------------ internet use
+                        Group {
+                            id: nuG
+                            visible: scope.page === "net"
+                            readonly property bool here: scope.page === "net"
+                            onHereChanged: NetUse.watchers += here ? 1 : -1
+                            Component.onCompleted: if (here && NetUse.watchers === 0) NetUse.watchers = 1
+                            Component.onDestruction: if (here) NetUse.watchers = Math.max(0, NetUse.watchers - 1)
+                            readonly property var n: NetUse.now
+                            title: "Right now" + (n?.dev ? " · down " + NetUse.speed(n.down) + " · up " + NetUse.speed(n.up) : "")
+                            Txt { visible: !nuG.n || !nuG.n.dev; x: 12; height: 40; verticalAlignment: Text.AlignVCenter; color: Theme.sub; font.pixelSize: 13; text: nuG.n ? "Not connected" : "Looking…" }
+                            Repeater {
+                                model: nuG.here ? (nuG.n?.apps ?? []).length : 0
+                                Row2 {
+                                    required property int index
+                                    readonly property var a: nuG.n?.apps[index] ?? ({ name: "", cls: "", down: 0, up: 0, used: 0 })
+                                    icon: a.cls ? "apps" : "terminal"; title: NetUse.nameOf(a); sub: NetUse.size(a.used) + (NetUse.phone ? " on your phone's internet" : " since you opened this")
+                                    Txt { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13; color: a.down + a.up > 2000 ? Theme.text : Theme.sub
+                                          text: a.down + a.up > 2000 ? (a.down >= a.up ? "down " + NetUse.speed(a.down) : "up " + NetUse.speed(a.up)) : "quiet" }
+                                }
+                            }
+                            Row2 { visible: !!nuG.n?.dev; icon: "public"; title: "Everything else"; sub: NetUse.size(nuG.n?.other.used ?? 0) + " · system updates, and some video in browsers, can't be told apart"
+                                   Txt { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13; color: Theme.sub; readonly property var o: nuG.n?.other ?? ({ down: 0, up: 0 })
+                                         text: o.down + o.up > 2000 ? (o.down >= o.up ? "down " + NetUse.speed(o.down) : "up " + NetUse.speed(o.up)) : "quiet" } }
+                        }
+                        Group {
+                            visible: scope.page === "net"; title: "On your phone's internet"
+                            Row2 { icon: "wifi_tethering"; title: "Tell me about big downloads"; sub: "When an app has used 300 MB, then again around 1 GB and 3 GB" + (NetUse.phone ? " · you're on it now" : "")
+                                   Toggle { on: Ui.opt("netWarn"); onToggled: Ui.setOpt("netWarn", !Ui.opt("netWarn")) } }
+                            Txt { x: 12; width: parent.width - 24; wrapMode: Text.WordWrap; topPadding: 4; bottomPadding: 8; font.pixelSize: 12; color: Theme.sub
+                                  text: "Only while this page is open or you're on your phone's internet. Amounts are close, not exact. Which websites you visit isn't looked at, and nothing is kept." }
                         }
 
                         // ------------------------------------------------ vpn
@@ -1427,6 +1512,8 @@ Scope {
                                    Toggle { on: Ui.opt("whereWas"); onToggled: Ui.setOpt("whereWas", !Ui.opt("whereWas")) } }
                             Row2 { icon: "usb"; title: "USB sticks"; sub: "Open and Eject when you plug one in; “Safe to unplug” when it's done"
                                    Toggle { on: Ui.opt("usbIsland"); onToggled: Ui.setOpt("usbIsland", !Ui.opt("usbIsland")) } }
+                            Row2 { icon: "headphones"; title: "Headphones, mouse or controller running out"; sub: "At 20% and at 10%, and before a call in your calendar"
+                                   Toggle { on: Ui.opt("btLow"); onToggled: Ui.setOpt("btLow", !Ui.opt("btLow")) } }
                             Row2 { icon: "delete"; title: "Undo after deleting"; sub: "When files go to the Trash, a button puts them back"
                                    Toggle { on: Ui.opt("trashUndo"); onToggled: Ui.setOpt("trashUndo", !Ui.opt("trashUndo")) } }
                             Row2 { icon: "movie"; title: "Trim after a screen recording"; sub: "Cut the ends and save a small video or GIF that fits in a chat"
