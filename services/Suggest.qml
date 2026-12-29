@@ -59,7 +59,7 @@ Singleton {
         else withdraw("saver");
         if (Sys.battery > 0.3 || Sys.charging) rearm("saver");
 
-        if (pluggedSaver)
+        if (pluggedSaver && !Charger.saving)
             offer({ id: "balanced", icon: "power", title: "Plugged in",
                     sub: "Back to Balanced?", action: "Balanced", run: () => Sys.setProfile("balanced") });
         else { withdraw("balanced"); if (!Sys.charging) rearm("balanced"); }

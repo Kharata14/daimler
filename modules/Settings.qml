@@ -79,7 +79,7 @@ Scope {
                 style: "style look looks ready-made share corners font windows gaps border glow dim icon shape icon pack papirus animation animations motion snappy bouncy lock screen clock lock picture",
                 notifications: "notifications do not disturb dnd quiet pop-ups alerts apps screen sharing presenting corner top right bottom position where how long size compact large banner message text",
                 vpn: "vpn wireguard openvpn private network tunnel lock",
-                island: "island usb stick eject unplug wi-fi login page hotel captive portal where was i left off live progress downloads copies copying files steam store weather temperature rain umbrella celsius fahrenheit place city lyrics eye breaks rest 20",
+                island: "island note notes reminder remind later back project app todo usb stick eject unplug wi-fi login page hotel captive portal where was i left off live progress downloads copies copying files steam store weather temperature rain umbrella celsius fahrenheit place city lyrics eye breaks rest 20",
                 layouts: "layouts workspaces apps open together work games save arrange windows",
                 calendar: "calendar google outlook icloud events meetings ics ical webcal reminders schedule agenda join zoom meet teams",
                 mouse: "mouse touchpad shake find cursor pointer big trackpad pointer speed acceleration scroll natural tap click left-handed gestures gesture swipe pinch fingers three four",
@@ -87,7 +87,7 @@ Scope {
                 desktop: "desktop dock bar island widgets workspaces control center buttons vpn qr new apps open space windows",
                 display: "display screen monitor resolution refresh rate hz scale brightness night light hdmi external",
                 atlas: "atlas assistant voice ai gemini api key chat wake",
-                power: "battery power charging saver performance sleep lid refresh rate hz 60 144 hot heat temperature overheating hibernate",
+                power: "battery power charger weak charging saver performance sleep lid refresh rate hz 60 144 hot heat temperature overheating hibernate",
                 keyboard: "keyboard wrong language retype layout language georgian english shortcuts key repeat typing windows alt tab alt+tab f4 snap win voice typing dictation speech reopen closed window qr code scan your own shortcuts custom hotkey add shortcut",
                 time: "date time clock zone timezone 24-hour 12-hour region travel follows",
                 privacy: "privacy security password clipboard clear camera microphone screen sharing dots indicator firewall encryption lock screen sleep idle clipboard history search inside files index fingerprint app permissions flatpak",
@@ -980,7 +980,7 @@ Scope {
                         Group {
                             visible: scope.page === "power" && Sys.hasBattery; title: "Battery"
                             Row2 { icon: Sys.charging ? "battery_charging_full" : "battery_5_bar"; title: Math.round(Sys.battery * 100) + "%"
-                                   sub: Sys.charging ? "Charging" : "On battery" }
+                                   sub: Sys.charging ? "Charging" : Sys.plugged ? "Plugged in" : "On battery" }
                         }
                         Group {
                             visible: scope.page === "power"; title: "Power mode"
@@ -1005,6 +1005,9 @@ Scope {
                                    sub: Heat.temp > 0 ? "Processor now " + Math.round(Heat.temp) + "°. Over 90° for a minute: the island names the app and offers Quiet mode"
                                                       : "Over 90° for a minute: the island names the app and offers Quiet mode"
                                    Toggle { on: Ui.opt("heatWarn"); onToggled: Ui.setOpt("heatWarn", !Ui.opt("heatWarn")) } }
+                            Row2 { visible: Sys.hasBattery; icon: "electrical_services"; title: "Tell me when the charger is too weak"
+                                   sub: Charger.weak ? "It is now: plugged in, and the battery still goes down" : "Plugged in, but the battery still goes down: a small charger, or a game that needs more"
+                                   Toggle { on: Ui.opt("chargerWarn"); onToggled: Ui.setOpt("chargerWarn", !Ui.opt("chargerWarn")) } }
                             Row2 { visible: Sys.hasBattery; icon: "eco"; title: "Slower screen on battery"
                                    sub: "The laptop screen at 60 Hz while unplugged (not during games), back when you plug in. Saves battery"
                                    Toggle { on: Ui.opt("lowHzOnBattery"); onToggled: Ui.setOpt("lowHzOnBattery", !Ui.opt("lowHzOnBattery")) } }
@@ -1529,6 +1532,17 @@ Scope {
                                    Segments { visible: Ui.opt("breaks"); options: [["20", "20 min"], ["30", "30 min"], ["50", "50 min"], ["60", "1 hour"]]
                                               value: String(Ui.opt("breakEvery")); onPicked: (v) => Ui.setOpt("breakEvery", Number(v)) }
                                    Toggle { on: Ui.opt("breaks"); onToggled: Ui.setOpt("breaks", !Ui.opt("breaks")) } }
+                        }
+                        Group {
+                            visible: scope.page === "island"; title: "Notes for when you're back"
+                            Row2 { icon: "sticky_note_2"; title: Later.notes.length ? "Leave another one" : "Leave yourself a note"
+                                   sub: "In search: “later fix the save bug” for the project or app you're in, or “later harbor: fix the save bug”" }
+                            Repeater {
+                                model: scope.page === "island" ? Later.notes : []
+                                Row2 { required property var modelData
+                                       icon: modelData.kind === "project" ? "code" : "apps"; title: modelData.text; sub: "When you're back in " + modelData.name
+                                       Btn { text: "Done"; onClicked: Later.done(modelData.id) } }
+                            }
                         }
                         Group {
                             visible: scope.page === "island"; title: "Suggestions · a tap does it, nothing happens by itself"

@@ -104,12 +104,15 @@ Rectangle {
         media: [Lyrics.current ? 440 : 310, 34], rec: [170, 34], osd: [300, 36], note: root.noteSize === "compact" ? [380, 54] : root.noteSize === "large" ? [460, Ui.opt("notifText") !== false && (note?.body ?? "") !== "" ? 124 : 82] : [440, 78], big: [400, Media.length > 0 ? 178 : 150],
         layout: [236, 38], charge: [250, 38], bt: [320, 40], atlas: [atlasW, atlasH],
         timer: [Countdown.label ? 250 : 190, 34], tbig: [360, 132], ring: [340, 46],
-        tip: [Math.max(380, Math.min(520, tipTm.advanceWidth + 230)) + (Suggest.current?.second ? 70 : 0), 50],
+        tip: [tipW, 50 + (Math.max(1, tipFit.lineCount) - 1) * 16],
         act: [Math.max(270, Math.min(440, actTm.advanceWidth + 150)), 34],
         done: [Math.max(300, Math.min(480, doneTm.advanceWidth + 140)), 40] })
     TextMetrics { id: actTm; font.family: Theme.font; font.pixelSize: 13; text: (Activities.top?.title ?? "") + "  " + (Activities.top?.sub ?? "") }
     TextMetrics { id: doneTm; font.family: Theme.font; font.pixelSize: 14; text: root.flashTitle + "   " + root.flashSub }
     TextMetrics { id: tipTm; font.family: Theme.font; font.pixelSize: 12; text: Suggest.current?.sub ?? "" }
+    readonly property real tipW: Math.max(380, Math.min(520, tipTm.advanceWidth + 230)) + (Suggest.current?.second ? 70 : 0)
+    Txt { id: tipFit; visible: false; font.pixelSize: 12; text: Suggest.current?.sub ?? ""; wrapMode: tipSub.wrapMode; maximumLineCount: tipSub.most     // how many lines it takes at full width
+          width: root.tipW - 52 - 10 - tipGo.width - (Suggest.current?.second ? tipTwo.width + 6 : 0) - 46 }
     Binding { target: Suggest; property: "hovered"; value: hov.hovered && root.st === "tip" }
 
     Spring { id: sw; target: root.sizes[root.st][0]; k: 210; c: 22; precision: 0.3 }
@@ -192,7 +195,7 @@ Rectangle {
             root.showFlash("layout", "keyboard", l ? l.native : name.replace(/\s*\(.*\)$/, ""), l ? l.short : "", -1, 1300);
         }
         function onChargingSwitched(on) {
-            root.showFlash("charge", on ? "bolt" : "battery_full", on ? "Charging" : "On battery", Math.round(Sys.battery * 100) + "%", Sys.battery, 2200);
+            root.showFlash("charge", on ? "bolt" : "battery_full", on ? "Charging" : !Sys.plugged ? "On battery" : Sys.battery > 0.97 ? "Fully charged" : "Not charging", Math.round(Sys.battery * 100) + "%", Sys.battery, 2200);
         }
         function onDeviceConnected(name, icon, battery) {
             root.showFlash("bt", /head|audio|ear/i.test(icon + name) ? "headphones" : "bluetooth", name, "Connected", battery, 2600);
@@ -309,6 +312,7 @@ Rectangle {
         function onInUse(name, apps) { root.showFlash("info", "usb", name + " is still in use", apps ? "Open in " + apps : "A file on it is still open", -1, 7000); }
         function onProblem(name, why) { root.showFlash("info", "usb", name, why, -1, 5000); } }
     Connections { target: Audio; function onEased(name, pct) { root.showFlash("info", "headphones", name, "Started at " + pct + "%, not louder", -1, 3200); } }
+    Connections { target: Later; function onNoted(title, sub) { root.showFlash("info", "sticky_note_2", title, sub, -1, 3500); } }
     Connections { target: BtBattery; function onLow(name, icon, pct) {
         root.showFlash("info", icon, name.slice(0, 24) + " · " + pct + "%", pct <= 10 ? "Almost empty, charge it now" : "Charge it when you can", -1, 7000); } }
     Connections { target: Trash; function onUndone(title, sub) { root.showFlash("info", "undo", title, sub, -1, 3500); } }
@@ -1363,6 +1367,18 @@ Rectangle {
                 DTxt { anchors.left: pPor.right; anchors.leftMargin: 10; anchors.right: pPorB.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13; text: (Sys.ssid || "This Wi-Fi") + " wants you to sign in" }
                 LiveBtn { id: pPorB; anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; icon: "open_in_new"; accent: true; onClicked: Portal.open() }
             }
+            Repeater {   // your notes for the project or app you're in (services/Later.qml)
+                model: Later.hereNotes.slice(0, 3)
+                Rectangle {
+                    id: pNote
+                    required property var modelData
+                    width: peekCol.width; height: Math.max(44, pNoteT.implicitHeight + 20); radius: Theme.r(14); color: Qt.rgba(1, 1, 1, 0.07)
+                    DSym { id: pNoteI; x: 12; anchors.verticalCenter: parent.verticalCenter; icon: "sticky_note_2"; size: 19; color: Theme.islandAccent }
+                    DTxt { id: pNoteT; anchors.left: pNoteI.right; anchors.leftMargin: 10; anchors.right: pNoteB.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13
+                           wrapMode: Text.Wrap; maximumLineCount: 6; text: pNote.modelData.text }
+                    LiveBtn { id: pNoteB; anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; icon: "check"; accent: true; onClicked: Later.done(pNote.modelData.id) }
+                }
+            }
             Rectangle {   // on the phone's internet: how much it was
                 visible: NetUse.phone && !!NetUse.now?.dev
                 width: parent.width; height: 44; radius: Theme.r(14); color: Qt.rgba(1, 1, 1, 0.07)
@@ -1391,7 +1407,7 @@ Rectangle {
                 DTxt { visible: Sys.hasBattery; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13
                        readonly property var d: peekL.bat
                        text: Math.round(Sys.battery * 100) + "%" + (Sys.charging ? ((d?.timeToFull ?? 0) > 60 ? " · full in " + peekL.dur(d.timeToFull) : " · charging")
-                                                                   : (d?.timeToEmpty ?? 0) > 60 ? " · " + peekL.dur(d.timeToEmpty) + " left" : "") }
+                                                                   : Charger.weak ? " · the charger is too weak" : (d?.timeToEmpty ?? 0) > 60 ? " · " + peekL.dur(d.timeToEmpty) + " left" : "") }
                 DTxt { visible: root.hasReminder; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13; color: Theme.islandAccent; text: (Sys.hasBattery ? "   " : "") + "⏰ in " + Atlas.nextMinutes + " min" }
             }
             Row {   // the next calendar event (today or tomorrow)
@@ -1595,7 +1611,8 @@ Rectangle {
             anchors.left: tipIcon.right; anchors.leftMargin: 11; anchors.right: tipTwo.visible ? tipTwo.left : tipGo.left; anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
             DTxt { width: parent.width; text: Suggest.current?.title ?? ""; font.pixelSize: 14; font.weight: Font.DemiBold }
-            DTxt { width: parent.width; text: Suggest.current?.sub ?? ""; font.pixelSize: 12; color: Qt.rgba(1, 1, 1, 0.66) }
+            DTxt { id: tipSub; width: parent.width; text: Suggest.current?.sub ?? ""; font.pixelSize: 12; color: Qt.rgba(1, 1, 1, 0.66)
+                   readonly property int most: Suggest.current?.lines ?? 1; wrapMode: most > 1 ? Text.Wrap : Text.NoWrap; maximumLineCount: most }
         }
         Rectangle {
             id: tipGo

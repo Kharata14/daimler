@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.7
+
+- **Remind me when I'm back**: type "later fix the save bug first" in search, and the island shows it the next
+  time you come back to that project or app, until you tick it off (Settings › Island)
+- **Charger too weak**: the island says when you're plugged in but the battery still goes down, and offers to
+  save power (Settings › Battery & power)
+- Fixed: voice typing no longer flashes "error" as the keyboard language on the island
+- Fixed: a full battery with the charger connected is "Plugged in", no longer "On battery"
+
 ## 0.4.6
 
 - **Headphones about to run out**: the island says so at 20% and again at 10%, also for a wireless mouse or

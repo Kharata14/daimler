@@ -76,7 +76,8 @@ Singleton {
     // ------------------------------------------------ git of the window you're in
     readonly property var focused: Hypr.clients.find(c => c.focusHistoryID === 0) ?? null
     readonly property string focusKey: focused ? focused.address + " " + focused.title : ""
-    readonly property bool ctxOn: gitOn || timeOn          // the bar's branch, or time per project
+    property bool ctxWanted: false         // a note is waiting for a project (services/Later.qml)
+    readonly property bool ctxOn: gitOn || timeOn || ctxWanted          // the bar's branch, or time per project
     onFocusKeyChanged: if (ctxOn) ctxSoon.restart()
     onCtxOnChanged: if (ctxOn) ctxSoon.restart(); else root.ctx = ({})
     Timer { id: ctxSoon; interval: 350; onTriggered: root.askCtx() }

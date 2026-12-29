@@ -15,6 +15,7 @@ Singleton {
     readonly property bool bt: Bluetooth.defaultAdapter?.enabled ?? false
     readonly property bool hasBattery: UPower.displayDevice?.isLaptopBattery ?? false
     readonly property real battery: UPower.displayDevice?.percentage ?? 1
+    readonly property bool plugged: !UPower.onBattery        // the charger is connected (also when the battery is full)
     readonly property bool charging: UPower.displayDevice?.state === UPowerDeviceState.Charging
     property string profile: "balanced"
     property bool night: false
@@ -110,7 +111,7 @@ Singleton {
         function onRawEvent(ev) {
             if (ev.name !== "activelayout") return;
             const name = ev.data.slice(ev.data.lastIndexOf(",") + 1).trim();
-            if (!name || name === root.layout) return;
+            if (!name || name === "error" || name === root.layout) return;      // "error": a typing tool's own keyboard, not yours
             root.layout = name;
             if (!root.layoutInfo(name) && !kbInfo.running) kbInfo.running = true;   // layouts changed: read them again
             if (root.ready) root.layoutSwitched(name);
@@ -119,7 +120,8 @@ Singleton {
 
     // charger plugged in / out
     signal chargingSwitched(bool on)
-    onChargingChanged: if (ready) chargingSwitched(charging)
+    onChargingChanged: if (ready) { if (charging) { stopped.stop(); chargingSwitched(true); } else stopped.restart(); }
+    Timer { id: stopped; interval: 300; onTriggered: if (!root.charging) root.chargingSwitched(false) }     // unplugged, or full? `plugged` knows a moment later
 
     // Bluetooth device connected (headphones etc.), with its battery when it reports one
     signal deviceConnected(string name, string icon, real battery)

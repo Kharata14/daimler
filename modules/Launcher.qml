@@ -28,7 +28,9 @@ Overlay {
     property int sel: 0
 
     readonly property string q: field.text.trim().toLowerCase()
+    Binding { target: Later; property: "asking"; value: Ui.search && /^later/.test(ov.q) }
     readonly property var actions: [
+        { name: "Remind me when I'm back", keys: "later reminder remind me note todo back project app", sub: "type: later <what> · for this project or app", icon: "sticky_note_2", stay: true, prime: q === "later", run: () => { field.text = "later "; field.focusNow(); } },
         { name: "Control Center", keys: "wifi wi-fi bluetooth volume brightness settings quick", sub: "Wi-Fi, Bluetooth, sliders, music", icon: "tune", run: () => Ui.open("cc") },
         { name: "Lock screen", keys: "lock", sub: "Super+L", icon: "lock", run: () => Ui.locked = true },
         { name: "Do not disturb", keys: "dnd focus silent notifications quiet", sub: Ui.dnd ? "On · turn off" : "Off · turn on", icon: "do_not_disturb_on", run: () => Ui.dnd = !Ui.dnd },
@@ -117,6 +119,13 @@ Overlay {
             if (qrm[1] && /^(wi-?fi|wlan)$/i.test(qrm[1].trim())) out.unshift({ kind: "action", prime: true, name: "Show a QR code of this Wi-Fi", sub: "For a phone to join", icon: "qr_code", run: () => Qr.wifi() });
             else if (qrm[1]) out.unshift({ kind: "action", prime: true, name: "Show it as a QR code", sub: "“" + qrm[1] + "”", icon: "qr_code", run: () => Qr.show(qrm[1], "QR code") });
             else out.unshift({ kind: "action", prime: true, name: "Show what's copied as a QR code", sub: "or type: qr <text> · qr wifi", icon: "qr_code", run: () => qrClip.running = true });
+        }
+        // "later fix the save bug": shown when you're back in this project or app (services/Later.qml)
+        const lm = field.text.trim().match(/^later\s+(.+)$/i);
+        if (lm) {
+            const l = Later.targets(lm[1]).filter(o => o.text);
+            for (const o of l.slice().reverse()) out.unshift({ kind: "action", prime: o === l[0], name: "Remind me when I'm back in " + o.name, sub: "“" + o.text + "”", icon: "sticky_note_2", run: () => Later.add(o) });
+            if (!l.length) out.unshift({ kind: "action", prime: true, stay: true, name: "Remind me when I'm back", sub: "type: later <project or app>: <text>", icon: "sticky_note_2", run: () => field.focusNow() });
         }
         // a browser profile by its name: "work" goes to that window, or opens one
         if (q.length >= 2)
@@ -321,7 +330,7 @@ Overlay {
         if (named) return [{ kind: "timer", prime: true, name: "Start a 5 min timer", icon: "timer", sub: "or add a time: timer 10, 25m tea, 1:30", run: () => Countdown.start(300000, "") }];
         return [];
     }
-    function runExtra(x) { Ui.search = false; x.run(); }
+    function runExtra(x) { if (x.stay) { x.run(); return; } Ui.search = false; x.run(); }
     function submit() {
         if (extras.length && extras[0].prime) return runExtra(extras[0]);
         if (count) return activate(appAt(sel));

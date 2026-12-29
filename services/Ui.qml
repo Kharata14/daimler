@@ -148,7 +148,7 @@ Singleton {
         heatWarn: true,
         devPorts: true, devPortNote: true, devPrs: true, devClip: true, devProjects: true, devErrors: true, devReviews: true, devUnpushed: true, devTime: true, browserProfiles: true,   // Settings › Developer
         retype: true, portalAsk: true, usbIsland: true, whereWas: true, whereHours: 3, spaceWarn: true,   // Keyboard, Island, Storage
-        btLow: true, netWarn: true,  // Island, Internet use
+        btLow: true, netWarn: true, chargerWarn: true,  // Island, Internet use, Battery & power
         memWarn: true, trashUndo: true, recTrim: true, archNews: true, restartNote: true, pacnewNote: true,   // Health, Island
         earMax: 70,                  // headphones start at this volume at most, % (0: no limit; services/Audio.qml)
         tetherPrefer: "usb",         // phone over USB and Wi-Fi both there: which one the internet uses

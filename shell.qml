@@ -39,7 +39,7 @@ ShellRoot {
 
     // services that work on their own (nothing on screen asks them first): start them now
     readonly property bool _recall: !Recall.frozen
-    readonly property var _always: [CleanMic.on, LowBatt.at, TextIndex.on, TimeZone.on, Heat.on, Finger.ready, OpenWith.py, Tether.plugged, Dev.py, Browsers.on, Retype.busy, Portal.on, Usb.on, Where.on, MemWatch.on, Trash.on, SysUpdate.on, Trim.on, BtBattery.on, NetUse.on]
+    readonly property var _always: [CleanMic.on, LowBatt.at, TextIndex.on, TimeZone.on, Heat.on, Finger.ready, OpenWith.py, Tether.plugged, Dev.py, Browsers.on, Retype.busy, Portal.on, Usb.on, Where.on, MemWatch.on, Trash.on, SysUpdate.on, Trim.on, BtBattery.on, NetUse.on, Later.on, Charger.on]
     // helpers an earlier run left behind (scripts/reap.py): cleared once at start
     Component.onCompleted: if (!Theme.test) {
         Quickshell.execDetached(["python3", "-I", Quickshell.shellDir + "/scripts/reap.py"]);

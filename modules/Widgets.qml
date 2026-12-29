@@ -253,7 +253,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - (Sys.hasBattery ? 96 + 18 : 0)
                     spacing: 8
-                    Txt { text: !Sys.hasBattery ? "Devices" : Sys.charging ? "Charging" : "On battery"; font.weight: Font.DemiBold }
+                    Txt { text: !Sys.hasBattery ? "Devices" : Sys.charging ? "Charging" : Sys.plugged ? "Plugged in" : "On battery"; font.weight: Font.DemiBold }
                     Repeater {
                         model: Bluetooth.devices.values.filter(d => d.connected)
                         Row {   // icon, name (shortened to fit), battery
