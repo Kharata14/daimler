@@ -6,8 +6,7 @@
 #   record.sh --region "X,Y WxH"
 # Saved in your Videos folder as recording_<date>.mp4. Needs wf-recorder and slurp.
 if pgrep -x wf-recorder >/dev/null; then
-  pkill -INT -x wf-recorder
-  notify-send -a Recorder "Recording saved" "In $(basename "$(xdg-user-dir VIDEOS 2>/dev/null || echo "$HOME/Videos")")"
+  pkill -INT -x wf-recorder   # (the island says when it's saved: services/Trim.qml)
   exit 0
 fi
 dir="$(xdg-user-dir VIDEOS 2>/dev/null)"; [[ -n "$dir" && "$dir" != "$HOME" ]] || dir="$HOME/Videos"
@@ -35,4 +34,5 @@ if (( sound )); then   # what the speakers play: the default output's monitor
   args+=(--audio="$mon")
 fi
 notify-send -a Recorder "Recording" "$file"
+printf '%s' "$PWD/$file" > "${XDG_RUNTIME_DIR:-/tmp}/daimler-recording"
 exec wf-recorder "${args[@]}"

@@ -414,6 +414,21 @@ Scope {
                             Btn { primary: true; visible: win.ups.length > 0; enabled: !win.job; text: "Update everything"
                                   onClicked: win.act("update", "", "", "Updating everything") }
                         }
+                        Repeater {      // Arch news that asks for something before you update (services/SysUpdate.qml)
+                            model: scope.page === "updates" ? SysUpdate.news : []
+                            Card {
+                                id: nw
+                                required property var modelData
+                                Layout.fillWidth: true; implicitHeight: Math.max(64, nwC.implicitHeight + 24)
+                                Sym { id: nwI; x: 18; anchors.verticalCenter: parent.verticalCenter; icon: "campaign"; size: 26; fill: true; color: "#ff9f0a" }
+                                Column { id: nwC; anchors.left: nwI.right; anchors.leftMargin: 14; anchors.right: nwB.left; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                                    Txt { width: parent.width; text: "Read this before you update"; font.pixelSize: 14; font.weight: Font.DemiBold }
+                                    Txt { width: parent.width; wrapMode: Text.WordWrap; text: nw.modelData.title; color: Theme.sub; font.pixelSize: 12 } }
+                                Row { id: nwB; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 8
+                                    Btn { text: "Done"; onClicked: SysUpdate.readDone(nw.modelData) }
+                                    Btn { primary: true; text: "Read"; onClicked: SysUpdate.read(nw.modelData) } }
+                            }
+                        }
                         Row { visible: scope.page === "updates" && win.upsLoading; spacing: 8
                               Spinner {} Txt { text: "Checking for updates…"; color: Theme.sub; font.pixelSize: 13 } }
                         Card {

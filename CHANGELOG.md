@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.5
+
+- **Before it freezes**: when memory is nearly full, the island names the app using the most and offers to
+  close it, before everything gets stuck. Nothing is closed by itself (Settings › Health)
+- **Undo a delete**: when files go to the Trash, the island has an Undo button for a few seconds. It puts them
+  back where they were and never replaces anything (Settings › Island)
+- **Trim a recording**: after a screen recording, cut the start and end and save a small video or a GIF that
+  fits in a chat. It's copied, ready to paste, and the recording stays as it is (Settings › Island)
+- **A speaker for each app**: with more than one output connected, choose where each app plays, like music on
+  the speakers and the call in the headset. It's remembered (Settings › Sound)
+- **Read before you update**: when Arch asks for a step by hand for something you have installed, the island
+  and the Store say so before you update (Settings › Health)
+- **Settings files left by updates**: see what's different, keep yours or take the new one. The other one is
+  kept as a backup, and Daimler won't offer a new one that would break something it knows about
+  (Settings › Health)
+- **Restart needed**: said only when something really stops working until you restart (Settings › Health)
+
 ## 0.4.4
 
 - **Typed in the wrong language?** Select the text and press Super + Backspace: it's typed again in your other

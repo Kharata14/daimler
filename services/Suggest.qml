@@ -22,7 +22,8 @@ Singleton {
         if (root.optFor[s.id] && !Ui.opt(root.optFor[s.id])) return;
         if (root.spent[s.id] || (root.current && root.current.id === s.id) || root.queue.some(q => q.id === s.id)) return;
         const sp = Object.assign({}, root.spent); sp[s.id] = true; root.spent = sp;
-        if (!root.current) { root.current = s; life.restart(); } else root.queue = [...root.queue, s];
+        if (s.urgent && root.current) { root.queue = [root.current, ...root.queue]; root.current = s; life.restart(); }
+        else if (!root.current) { root.current = s; life.restart(); } else root.queue = [...root.queue, s];
     }
     function rearm(id) { if (root.spent[id]) { const sp = Object.assign({}, root.spent); delete sp[id]; root.spent = sp; } }
     function withdraw(id) {
@@ -37,7 +38,7 @@ Singleton {
         if (root.current) life.restart(); else life.stop();
     }
     property bool hovered: false          // the island holds it while the pointer is on it
-    Timer { id: life; interval: 12000; onTriggered: if (root.hovered) restart(); else root.next() }
+    Timer { id: life; interval: root.current?.urgent ? 30000 : 12000; onTriggered: if (root.hovered) restart(); else root.next() }
 
     // ------------------------------------------------------------- the situations
     // wait a little after startup, so nothing is offered just because the shell started

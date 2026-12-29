@@ -642,6 +642,9 @@ Item {
                 readonly property var outputs: pwNodes.filter(n => n.audio && n.isSink && !n.isStream)
                 readonly property var inputs: pwNodes.filter(n => n.audio && !n.isSink && !n.isStream)
                 readonly property var apps: pwNodes.filter(n => n.audio && n.isSink && n.isStream)
+                readonly property string appIds: root.page === "sound" ? apps.map(n => n.id).join(" ") : ""
+                onAppIdsChanged: if (appIds) AppOut.look()
+                function appKey(n) { const p = n.properties ?? {}; return p["application.process.binary"] || p["application.name"] || n.name; }
                 PwObjectTracker { objects: root.page === "sound" ? list.pwNodes : [] }
 
                 SectionLabel { visible: root.page === "sound"; text: "Output" }
@@ -694,9 +697,30 @@ Item {
                             return bin.startsWith("python") ? "Atlas" : bin || n;   // Atlas plays through ALSA from python
                         }
                         readonly property real vol: modelData.audio?.volume ?? 0
-                        Layout.fillWidth: true; Layout.preferredHeight: 52
+                        // which output this app plays on, when there's more than one (services/AppOut.qml)
+                        readonly property var chosen: list.outputs.find(o => AppOut.pinned(modelData, o)) ?? null
+                        Layout.fillWidth: true; Layout.preferredHeight: outs.visible ? 58 + outs.height : 52
+                        Flow {
+                            id: outs
+                            visible: list.outputs.length > 1
+                            x: 50; y: 46; width: parent.width - 62; spacing: 6
+                            Repeater {
+                                model: outs.visible ? [null, ...list.outputs] : []
+                                Rectangle {
+                                    id: oc
+                                    required property var modelData
+                                    readonly property bool cur: appRow.chosen === modelData
+                                    width: Math.min(outs.width, ocT.implicitWidth + 22); height: 26; radius: Theme.r(13)
+                                    color: cur ? Theme.fill : ocM.containsMouse ? Theme.tileHover : Theme.tile
+                                    Txt { id: ocT; x: 11; width: parent.width - 22; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 11
+                                          color: oc.cur ? Theme.inverse : Theme.text; text: oc.modelData ? oc.modelData.description || oc.modelData.nickname || oc.modelData.name : "Automatic" }
+                                    MouseArea { id: ocM; anchors.fill: parent; hoverEnabled: true
+                                                onClicked: AppOut.set(list.apps.filter(a => list.appKey(a) === list.appKey(appRow.modelData)), oc.modelData) }
+                                }
+                            }
+                        }
                         IconImage {
-                            x: 10; anchors.verticalCenter: parent.verticalCenter; implicitSize: 28
+                            x: 10; y: 12; implicitSize: 28
                             source: Quickshell.iconPath(appRow.modelData.properties?.["application.icon-name"] || (appRow.appName || "").toLowerCase(), "audio-x-generic")
                         }
                         Txt { x: 50; y: 6; width: parent.width - 60; text: appRow.appName; font.pixelSize: 13 }

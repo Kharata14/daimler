@@ -200,7 +200,7 @@ Rectangle {
     }
     // updates waiting (once a day): click opens them in the Store
     Connections { target: Updates; function onRemind(n) { if (!Ui.opt("updatesRemind")) return;
-        root.showFlash("info", "system_update", n === 1 ? "1 update" : n + " updates", "Store", -1, 6000, () => Quickshell.execDetached(["qs", "-c", "daimler", "ipc", "call", "store", "page", "updates"])); } }
+        root.showFlash("info", "system_update", n === 1 ? "1 update" : n + " updates", SysUpdate.news.length ? "Something to read first · Store" : "Store", -1, 6000, () => Quickshell.execDetached(["qs", "-c", "daimler", "ipc", "call", "store", "page", "updates"])); } }
     Connections { target: Agenda   // calendar events: 10 minutes before, and at the start
         function onSoon(e, m) { if (!Ui.dnd || Ui.allowedNow("Calendar"))
             root.showFlash("info", "event", e.title, "In " + m + " min" + (e.join ? " · click to join" : e.where ? " · " + e.where : ""), -1, 15000, e.join ? () => Agenda.join(e) : null); }
@@ -309,6 +309,12 @@ Rectangle {
         function onInUse(name, apps) { root.showFlash("info", "usb", name + " is still in use", apps ? "Open in " + apps : "A file on it is still open", -1, 7000); }
         function onProblem(name, why) { root.showFlash("info", "usb", name, why, -1, 5000); } }
     Connections { target: Audio; function onEased(name, pct) { root.showFlash("info", "headphones", name, "Started at " + pct + "%, not louder", -1, 3200); } }
+    Connections { target: Trash; function onUndone(title, sub) { root.showFlash("info", "undo", title, sub, -1, 3500); } }
+    Connections { target: SysUpdate; function onLeftBehind(n) {
+        root.showFlash("info", "difference", n === 1 ? "An update left a settings file" : n + " settings files from updates", "Yours or the new one? · click", -1, 9000, () => Ui.openSettings("health")); } }
+    Connections { target: Trim; function onSaved(path, kind, size, fits) {
+        root.showFlash("info", kind === "gif" ? "gif" : "movie", (kind === "gif" ? "GIF" : "Video") + " · " + Trim.mb(size), fits ? "Copied, paste it where you like" : "Copied · may be too big for some chats", -1, 8000,
+                       () => Quickshell.execDetached(["xdg-open", path])); } }
     // where you left off: after whatever else greets you
     property bool wherePending: false
     Connections { target: Where; function onShow() { root.wherePending = true; } }

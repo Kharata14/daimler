@@ -443,8 +443,8 @@ Scope {
             Process { id: setP; onExited: { defP.running = true; autoP.running = true; } }
             function sys(args) { setP.command = ["python3", "-I", Quickshell.shellDir + "/scripts/sysinfo.py", ...args]; setP.running = true; }
             Connections { target: scope; function onPageChanged() { if (scope.page === "storage") { if (!win.storage) storP.running = true; growP.running = true; if (!junkP.running) junkP.running = true; win.junkArmed = ""; }
-                                                                    win.loadPage(scope.page); if (scope.page === "health") Health.refresh(); if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } if (scope.page === "phone") { Phone.camStatus(); Tether.refresh(); } if (scope.page === "dev") { Dev.info(); Dev.loadProjects(false); Dev.credit(); Dev.saveTimes(); if (Dev.prsOn || Dev.reviewsOn) Dev.refreshPrs(); } if (scope.page === "style") { Looks.refresh(); Looks.refreshPacks(); } } }
-            Component.onCompleted: { win.loadPage(scope.page); if (scope.page === "storage") { storP.running = true; growP.running = true; junkP.running = true; } if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; } if (scope.page === "health") Health.refresh(); if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } }
+                                                                    win.loadPage(scope.page); if (scope.page === "health") { Health.refresh(); SysUpdate.check(); } if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; win.updArmed = false; win.updMsg = ""; } if (scope.page === "display") dGetP.running = true; if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } if (scope.page === "phone") { Phone.camStatus(); Tether.refresh(); } if (scope.page === "dev") { Dev.info(); Dev.loadProjects(false); Dev.credit(); Dev.saveTimes(); if (Dev.prsOn || Dev.reviewsOn) Dev.refreshPrs(); } if (scope.page === "style") { Looks.refresh(); Looks.refreshPacks(); } } }
+            Component.onCompleted: { win.loadPage(scope.page); if (scope.page === "storage") { storP.running = true; growP.running = true; junkP.running = true; } if (scope.page === "backups") { bkP.running = true; tmP.running = true; updP.running = true; } if (scope.page === "health") { Health.refresh(); SysUpdate.check(); } if (scope.page === "power") { drP.running = true; LowBatt.check(); } if (scope.page === "time") TimeZone.refresh(); if (scope.page === "privacy") { Finger.refresh(); Perms.refresh(); TextIndex.status(); } }
 
             // ---------------------------------------------------------- sidebar
             Rectangle {
@@ -1427,6 +1427,10 @@ Scope {
                                    Toggle { on: Ui.opt("whereWas"); onToggled: Ui.setOpt("whereWas", !Ui.opt("whereWas")) } }
                             Row2 { icon: "usb"; title: "USB sticks"; sub: "Open and Eject when you plug one in; “Safe to unplug” when it's done"
                                    Toggle { on: Ui.opt("usbIsland"); onToggled: Ui.setOpt("usbIsland", !Ui.opt("usbIsland")) } }
+                            Row2 { icon: "delete"; title: "Undo after deleting"; sub: "When files go to the Trash, a button puts them back"
+                                   Toggle { on: Ui.opt("trashUndo"); onToggled: Ui.setOpt("trashUndo", !Ui.opt("trashUndo")) } }
+                            Row2 { icon: "movie"; title: "Trim after a screen recording"; sub: "Cut the ends and save a small video or GIF that fits in a chat"
+                                   Toggle { on: Ui.opt("recTrim"); onToggled: Ui.setOpt("recTrim", !Ui.opt("recTrim")) } }
                             Row2 { icon: "captive_portal"; title: "Wi-Fi with a login page"; sub: "Hotels, cafés: offers to open the page where you sign in"
                                    Toggle { on: Ui.opt("portalAsk"); onToggled: Ui.setOpt("portalAsk", !Ui.opt("portalAsk")) } }
                             Row2 { icon: "wb_twilight"; title: "Good morning card"; sub: "The first time you use the laptop each morning: weather, events, reminders"
@@ -2103,6 +2107,42 @@ Scope {
 
                         // ------------------------------------------------ health
                         Group {
+                            visible: scope.page === "health" && (SysUpdate.files.length > 0 || SysUpdate.msg !== ""); title: "Settings files left by updates"
+                            Repeater {
+                                model: scope.page === "health" ? SysUpdate.files : []
+                                Column {
+                                    id: pn
+                                    required property var modelData
+                                    readonly property bool open: SysUpdate.shown === modelData.file
+                                    width: parent.width
+                                    Row2 {
+                                        icon: "description"; title: pn.modelData.name
+                                        sub: pn.modelData.why ? pn.modelData.why : pn.modelData.same ? "The two are the same" : pn.modelData.mine === null ? "New one from " + Qt.formatDate(new Date(pn.modelData.t * 1000), "d MMM yyyy")
+                                             : pn.modelData.mine + " lines only in yours, " + pn.modelData.theirs + " only in the new one"
+                                        Btn { text: pn.open ? "Hide" : "Compare"; onClicked: SysUpdate.show(pn.modelData) }
+                                        Btn { visible: !pn.modelData.why; enabled: !SysUpdate.busy; text: "Take the new one"; onClicked: SysUpdate.swap("take", pn.modelData) }
+                                        Btn { enabled: !SysUpdate.busy; primary: true; text: SysUpdate.busy === pn.modelData.file ? "Waiting…" : "Keep mine"; onClicked: SysUpdate.swap("keep", pn.modelData) }
+                                    }
+                                    Rectangle {
+                                        visible: pn.open; x: 12; width: parent.width - 24; height: visible ? Math.min(300, dfC.implicitHeight + 20) : 0
+                                        radius: Theme.r(12); color: Theme.ink(0.08); clip: true
+                                        Flickable {
+                                            anchors.fill: parent; anchors.margins: 10; contentHeight: dfC.implicitHeight; clip: true; boundsBehavior: Flickable.StopAtBounds
+                                            Column { id: dfC; width: parent.width
+                                                Repeater { model: pn.open ? SysUpdate.lines : []
+                                                    Txt { required property var modelData
+                                                          width: dfC.width; elide: Text.ElideRight; font.family: "monospace"; font.pixelSize: 11
+                                                          color: modelData.k === "-" ? "#ff6961" : modelData.k === "+" ? "#30d158" : Theme.sub
+                                                          text: modelData.k === "@" ? "···" : (modelData.k === "-" ? "yours  " : modelData.k === "+" ? "new    " : "       ") + modelData.text } }
+                                                Txt { visible: SysUpdate.linesNote !== ""; text: SysUpdate.linesNote; font.pixelSize: 12; color: Theme.sub } }
+                                        }
+                                    }
+                                }
+                            }
+                            Txt { x: 12; width: parent.width - 24; wrapMode: Text.WordWrap; topPadding: 6; bottomPadding: 8; font.pixelSize: 12; color: Theme.sub
+                                  text: SysUpdate.msg || "Not sure? Keep yours: the computer works with it now. Asks for your password; the one you don't use is kept in /var/backups/daimler" }
+                        }
+                        Group {
                             visible: scope.page === "health"; title: "Disks"
                             Repeater {
                                 model: scope.page === "health" ? (Health.data?.disks ?? []) : []
@@ -2141,6 +2181,18 @@ Scope {
                             }
                         }
 
+                        Group {
+                            visible: scope.page === "health"; title: "Warnings"
+                            Row2 { icon: "memory_alt"; title: "Memory almost full"; sub: "Names the app using the most and offers to close it, before everything gets stuck"
+                                   Toggle { on: Ui.opt("memWarn"); onToggled: Ui.setOpt("memWarn", !Ui.opt("memWarn")) } }
+                            Row2 { icon: "campaign"; title: "News before an update"; sub: "When Arch asks for a step by hand for something you have installed"
+                                   Toggle { on: Ui.opt("archNews"); onToggled: Ui.setOpt("archNews", !Ui.opt("archNews")) } }
+                            Row2 { icon: "restart_alt"; title: SysUpdate.restart ? "Restart when you can" : "Restart needed"
+                                   sub: SysUpdate.restart ? SysUpdate.restart.text : "Only when something really stops working until you restart" + (SysUpdate.looked ? " · not needed now" : "")
+                                   Toggle { on: Ui.opt("restartNote"); onToggled: Ui.setOpt("restartNote", !Ui.opt("restartNote")) } }
+                            Row2 { icon: "notifications"; title: "Settings files left by updates"; sub: "When an update brings its own version of a file that was changed here"
+                                   Toggle { on: Ui.opt("pacnewNote"); onToggled: Ui.setOpt("pacnewNote", !Ui.opt("pacnewNote")) } }
+                        }
                         // ------------------------------------------------ backups
                         // ------------------------------------------------ logs
                         Group {

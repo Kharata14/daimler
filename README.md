@@ -98,6 +98,7 @@ you use them:
 | Store | Arch's package mirrors, the AUR, Flathub | what you search for |
 | Install, updates | GitHub | downloading Daimler, its fonts and wallpapers |
 | New-version reminder (Settings › About, can be turned off) | GitHub | nothing: once a day it reads the public page of the latest release |
+| News before an update (Arch and its relatives; Settings › Health, can be turned off) | archlinux.org | nothing: it reads the public news page every 6 hours |
 | Calendar (Settings › Calendar) | your calendar's own server (Google, Outlook, iCloud…) | the calendar address you added, every 10 minutes; your events stay on this computer |
 | iPhone set-up (Settings › Phone › iPhone) | Codeberg, crates.io | downloading and building [ancs-client](https://codeberg.org/chf/ancs-client); the iPhone's notifications themselves only travel over Bluetooth |
 
