@@ -26,12 +26,13 @@ Item {
     // nothing focused on this workspace (empty desktop): show nothing
     readonly property int wsHere: Hypr.wsOn(screenRef)
     readonly property bool present: !!win && cls !== "" && (win.workspace?.id ?? -1) === wsHere && !Ui.locked
-    readonly property var entry: cls ? DesktopEntries.heuristicLookup(cls) : null
+    readonly property var entry: cls ? Pins.entry(cls) : null   // (follows the app list, which is still filling right after a start)
     // the other windows on this workspace, one click away (left to right, at most 5)
     readonly property var others: !present ? [] : Hypr.clients
         .filter(c => (c.workspace?.id ?? -1) === root.wsHere && c.address !== win.address && c.mapped !== false && !c.hidden)
         .sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1]).slice(0, 5)
     readonly property string appName: cls === "org.quickshell" ? (win?.title || "Daimler").replace(/^Daimler /, "") : entry?.name || cls.replace(/^.*\./, "").replace(/^\w/, c => c.toUpperCase())
+    readonly property var profile: Browsers.of(win)      // a browser with several profiles: whose window this is
     readonly property var preset: {
         for (const p of presets) if (p.match.test(cls)) return p;
         return null;
@@ -152,6 +153,7 @@ Item {
                     spacing: 7
                     IconImage { implicitSize: 17; source: Quickshell.iconPath(root.entry?.icon || root.cls, "application-x-executable"); anchors.verticalCenter: parent.verticalCenter }
                     Txt { text: root.appName; font.pixelSize: 13; font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
+                    ProfilePill { profile: root.profile; textSize: 11; anchors.verticalCenter: parent.verticalCenter }
                     Sym { icon: "expand_more"; size: 16; color: Theme.sub; anchors.verticalCenter: parent.verticalCenter
                           rotation: menuBox.shown ? 180 : 0; Behavior on rotation { NumberAnimation { duration: 180 } } }
                 }
@@ -162,12 +164,13 @@ Item {
                 Rectangle {
                     id: oth
                     required property var modelData
-                    readonly property var e: DesktopEntries.heuristicLookup(modelData.class || modelData.initialClass || "")
+                    readonly property var e: Pins.entry(modelData.class || modelData.initialClass || "")
                     width: 28; height: 28; radius: 14
                     anchors.verticalCenter: parent.verticalCenter
                     color: om.containsMouse ? Theme.ink(0.14) : "transparent"
                     IconImage { anchors.centerIn: parent; implicitSize: 17; opacity: om.containsMouse ? 1 : 0.7
                                 source: Quickshell.iconPath(oth.e?.icon || oth.modelData.class || "", "application-x-executable") }
+                    ProfileBadge { profile: Browsers.of(oth.modelData); size: 13; x: 16; y: 15 }
                     MouseArea { id: om; anchors.fill: parent; hoverEnabled: true; onClicked: Hypr.focusAddr(oth.modelData.address) }
                 }
             }
@@ -227,7 +230,7 @@ Item {
             readonly property var items: {
                 const out = [];
                 for (const a of (root.entry?.actions ?? [])) out.push({ label: a.name, icon: "bolt", fn: () => a.execute() });
-                if (root.entry) out.push({ label: "New window", icon: "add_box", fn: () => root.entry.execute() });
+                if (root.entry) out.push({ label: "New window", icon: "add_box", fn: () => Browsers.launch(root.entry.id, root.profile?.id ?? "") });
                 out.push({ sep: true });
                 out.push({ label: "Fullscreen", icon: "fullscreen", fn: () => root.onWin(`hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle", window = $W })`) });
                 out.push({ label: "Maximize", icon: "open_in_full", fn: () => root.onWin(`hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle", window = $W })`) });
@@ -241,8 +244,8 @@ Item {
                 out.push({ ws: true });
                 out.push({ sep: true });
                 out.push({ label: "Close window", icon: "close", fn: () => root.onWin(`hl.dsp.window.close({ window = $W })`) });
-                out.push({ label: "Quit " + root.appName, icon: "power_settings_new", danger: true, fn: () => {
-                    for (const c of Hypr.windowsOf(root.cls)) Hypr.dispatch(`hl.dsp.window.close({ window = "address:0x${String(c.address).replace(/^0x/, "")}" })`);
+                out.push({ label: "Quit " + root.appName + (root.profile ? " · " + root.profile.name : ""), icon: "power_settings_new", danger: true, fn: () => {
+                    for (const c of Browsers.windows(root.win)) Hypr.dispatch(`hl.dsp.window.close({ window = "address:0x${String(c.address).replace(/^0x/, "")}" })`);
                 } });
                 return out;
             }

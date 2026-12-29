@@ -550,6 +550,8 @@ Scope {
                             visible: scope.page === "desktop"; title: "Dock"
                             Row2 { icon: "dock_to_bottom"; title: "Hide the dock"; sub: "It slides away; move the pointer to the bottom edge to bring it back"
                                    Toggle { on: Ui.dockAutoHide; onToggled: Ui.setDockAutoHide(!Ui.dockAutoHide) } }
+                            Row2 { icon: "account_circle"; title: "Tell browser profiles apart"; sub: "Each open one gets its own dock icon, and its name in the top bar"
+                                   Toggle { on: Browsers.on; onToggled: Ui.setOpt("browserProfiles", !Browsers.on) } }
                         }
                         Group {
                             visible: scope.page === "desktop"; title: "When you log in"

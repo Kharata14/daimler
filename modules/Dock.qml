@@ -48,18 +48,26 @@ Variants {
         readonly property int dragTo: dragKey === "" ? -1 : Math.max(0, Math.min(appCount - 1, dragFrom + Math.round(dragDx / slot)))
         function dropDrag() {
             if (dragKey === "") return;
-            const apps = items.filter(it => it.kind === "app").map(it => it.key);
-            const pinnedBefore = Pins.list.filter(k => apps.includes(k)).length;
-            const k = dragKey, to = dragTo;
-            apps.splice(dragFrom, 1); apps.splice(to, 0, k);
+            const apps = items.filter(it => it.kind === "app");
+            const pinnedBefore = apps.filter(it => it.pin).length;
+            const k = dragKey, to = dragTo, moved = apps[dragFrom];
+            apps.splice(dragFrom, 1); apps.splice(to, 0, moved);
             // dropped among the pinned apps: it's pinned (a running app becomes a pinned one)
-            const keep = apps.filter(x => Pins.has(x) || (x === k && to < pinnedBefore + (Pins.has(k) ? 0 : 1)));
-            const hiddenPins = Pins.list.filter(x => !apps.includes(x));   // pins with no entry right now stay
+            const keep = [];
+            for (const it of apps) {
+                const p = it.pin || (it.key === k && to <= pinnedBefore ? it.key : "");
+                if (p && !keep.includes(p)) keep.push(p);
+            }
+            const hiddenPins = Pins.list.filter(x => !keep.includes(x));   // pins with no entry right now stay
             dragKey = ""; dragFrom = -1; dragDx = 0;
             Pins.setList([...keep, ...hiddenPins]);
         }
 
-        function keyOf(c) { return Pins.entry(c.class || c.initialClass || "")?.id ?? (c.class || "").toLowerCase(); }
+        // a browser with several profiles: "<app>#<profile>", an icon for each (services/Browsers.qml)
+        function keyOf(c) {
+            const id = Pins.entry(c.class || c.initialClass || "")?.id ?? (c.class || "").toLowerCase(), p = Browsers.of(c);
+            return p ? id + "#" + p.id : id;
+        }
         readonly property var running: {
             const m = {};
             for (const c of Hypr.clients) { if (!c.mapped && c.mapped !== undefined) continue; const k = keyOf(c); (m[k] = m[k] || []).push(c); }
@@ -69,10 +77,24 @@ Variants {
         readonly property bool shown: !Ui.barHidden && (!Ui.dockAutoHide || hold || menuFor !== "" || dragKey !== "" || emptyWs)
         // the dock's apps: pinned, then running ones. Rebuilt only when that list really changes
         // (not on every window event), so the icons aren't torn down and made again each time
-        readonly property string itemsKey: [...Pins.list, ...Object.keys(running).filter(k => !Pins.has(k))].join("\n")
+        // Each line is "key<tab>the pin it stands for". A pinned browser with several profiles gives its
+        // place to the profiles that are open; pinning a profile keeps that one there for good.
+        readonly property string itemsKey: {
+            const open = Object.keys(running), out = [], done = new Set();
+            const add = (k, pin) => { if (!done.has(k)) { done.add(k); out.push(k + "\t" + pin); } };
+            for (const k of Pins.list) {
+                const [id, p] = Browsers.split(k);
+                if (p) { if (Browsers.ofKey(k) || running[k]) add(k, k); continue; }
+                const mine = open.filter(o => o.startsWith(id + "#")).sort(), own = Pins.list.some(x => x.startsWith(id + "#") && Browsers.ofKey(x));
+                if (running[k] || (!mine.length && !own)) add(k, k);
+                if (!own) for (const o of mine) add(o, k);
+            }
+            for (const k of open) add(k, "");
+            return out.join("\n");
+        }
         property var items: []
         function buildItems() {
-            const out = (itemsKey ? itemsKey.split("\n") : []).map(k => ({ kind: "app", key: k }));
+            const out = (itemsKey ? itemsKey.split("\n") : []).map(l => { const [k, pin] = l.split("\t"); return { kind: "app", key: k, pin: pin }; });
             out.push({ kind: "sep", key: "|" });
             if (Atlas.enabled) out.push({ kind: "atlas", key: "atlas" });
             out.push({ kind: "search", key: "search" });
@@ -89,9 +111,10 @@ Variants {
             for (const ww of w) { r.push(x + ww / 2); x += ww + gap; }
             return r;
         }
+        function start(key) { const [id, p] = Browsers.split(key); Browsers.launch(id, p); }
         function activate(it, cell) {
             const wins = (running[it.key] || []).slice().sort((a, b) => a.focusHistoryID - b.focusHistoryID);
-            if (!wins.length) { Pins.entry(it.key)?.execute(); cell.bounce(); return; }
+            if (!wins.length) { win.start(it.key); cell.bounce(); return; }
             if (wins[0].focusHistoryID === 0 && wins.length > 1) Hypr.focusAddr(wins[wins.length - 1].address);
             else Hypr.focusAddr(wins[0].address);
         }
@@ -147,6 +170,7 @@ Variants {
                     readonly property bool sep: modelData.kind === "sep"
                     readonly property real d: Math.abs(win.mx - (win.rests[index] ?? 0))
                     readonly property var entry: modelData.kind === "app" ? Pins.entry(modelData.key) : null
+                    readonly property var profile: modelData.kind === "app" ? Browsers.ofKey(modelData.key) : null
                     readonly property int nwin: (win.running[modelData.key] || []).length
                     readonly property real s: sc.value
                     // the design's magnification: a gaussian bump around the pointer
@@ -182,6 +206,7 @@ Variants {
                             anchors.fill: parent
                             source: Quickshell.iconPath(cell.entry?.icon || cell.modelData.key, "application-x-executable")
                         }
+                        ProfileBadge { profile: cell.profile; size: 22; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: -3 }
                         Item {   // Atlas: the design's dark tile with a soft light, and the glowing orb
                             visible: cell.modelData.kind === "atlas"
                             anchors.fill: parent
@@ -237,7 +262,7 @@ Variants {
                             if (k === "atlas") { Quickshell.execDetached([Theme.home + "/.local/bin/atlas", "--toggle"]); cell.bounce(); return; }
                             if (k === "search") { Ui.open("search"); return; }
                             if (m.button === Qt.RightButton) { win.menuX = cell.mapToItem(null, cell.width / 2, 0).x; win.menuFor = win.menuFor === cell.modelData.key ? "" : cell.modelData.key; return; }
-                            if (m.button === Qt.MiddleButton) { cell.entry?.execute(); cell.bounce(); return; }
+                            if (m.button === Qt.MiddleButton) { win.start(cell.modelData.key); cell.bounce(); return; }
                             win.activate(cell.modelData, cell);
                         }
                     }
@@ -256,7 +281,7 @@ Variants {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: (win.base - win.base * cell.s - (cell.s - 1) * 20) - 8 - height + tipY.value + lift.value
                         Txt { id: tip; anchors.centerIn: parent; font.pixelSize: 13; font.weight: Font.Medium
-                              text: cell.modelData.kind === "atlas" ? "Atlas" : cell.modelData.kind === "search" ? "Search" : (cell.entry?.name ?? cell.modelData.key) }
+                              text: cell.modelData.kind === "atlas" ? "Atlas" : cell.modelData.kind === "search" ? "Search" : (cell.entry?.name ?? cell.modelData.key) + (cell.profile ? " · " + cell.profile.name : "") }
                     }
                 }
             }
@@ -295,11 +320,15 @@ Variants {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "daimler-menu"
             WlrLayershell.keyboardFocus: win.menuFor !== "" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            readonly property HoldsKeys holdsKeys: HoldsKeys { on: win.menuFor !== "" }
             color: "transparent"
             Glass {
                 id: menu
                 strong: true
                 readonly property var entry: Pins.entry(win.menuShownFor)
+                readonly property var profile: Browsers.ofKey(win.menuShownFor)
+                // this profile's icon is here because its browser is in the dock
+                readonly property string stand: { const it = win.items.find(x => x.key === win.menuShownFor); return it?.pin && it.pin !== it.key ? it.pin : ""; }
                 readonly property bool running: (win.running[win.menuShownFor] || []).length > 0
                 x: 4; y: 4
                 radius: Theme.r(16)
@@ -312,12 +341,13 @@ Variants {
                 Column {
                     id: col
                     anchors.fill: parent; anchors.margins: 6
-                    Txt { width: parent.width; leftPadding: 10; topPadding: 6; bottomPadding: 6; text: menu.entry?.name ?? win.menuShownFor
+                    Txt { width: parent.width; leftPadding: 10; topPadding: 6; bottomPadding: 6; text: (menu.entry?.name ?? win.menuShownFor) + (menu.profile ? " · " + menu.profile.name : "")
                           font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.sub }
                     Repeater {
                         model: [
-                            { t: Pins.has(win.menuShownFor) ? "Unpin from dock" : "Keep in dock", i: "keep", f: () => Pins.toggle(win.menuShownFor) },
-                            { t: "New window", i: "add", f: () => menu.entry?.execute() },
+                            { t: Pins.has(win.menuShownFor) ? "Unpin from dock" : menu.profile ? "Keep this profile" : "Keep in dock", i: "keep", f: () => Pins.toggle(win.menuShownFor) },
+                            ...(menu.stand ? [{ t: "Unpin the browser", i: "keep_off", f: () => Pins.toggle(menu.stand) }] : []),
+                            { t: "New window", i: "add", f: () => win.start(win.menuShownFor) },
                             ...(menu.running ? [{ t: "Quit", i: "close", f: () => { for (const w of (win.running[win.menuShownFor] || [])) Hypr.dispatch(`hl.dsp.window.close({ window = "address:${w.address}" })`); } }] : [])
                         ]
                         Rectangle {

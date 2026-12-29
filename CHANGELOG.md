@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.3
+
+- **Whose browser is this?** With two or more profiles in Chrome, Brave, Edge, Vivaldi or Chromium, each
+  open one now has its own dock icon with its picture or letter on it, so one click opens the right one. The
+  top bar and the overview show its name in its colour, and typing the name in search goes to its window.
+  A window Daimler didn't open itself is recognised after up to 12 seconds in front. Only the
+  profile's name, colour and picture are read, on this computer (Settings › Desktop & dock)
+- Right-click a profile's icon and choose "Keep this profile" to have it in the dock all the time
+- Fixed: after Daimler restarted, the top bar could show an app's technical name and a plain icon
+
 ## 0.4.2
 
 Security fixes. Please update.

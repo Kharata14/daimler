@@ -106,6 +106,13 @@ Overlay {
                                 anchors.bottom: parent.bottom; anchors.bottomMargin: -implicitSize / 3
                                 source: Quickshell.iconPath(Pins.entry(w.modelData.class)?.icon || (w.modelData.class || "").toLowerCase(), "application-x-executable")
                             }
+                            Row {   // a browser with several profiles: whose window it is
+                                readonly property var profile: Browsers.of(w.modelData)
+                                visible: profile !== null
+                                x: 6; y: 6; spacing: 0
+                                ProfilePill { visible: parent.visible && w.width > 90; profile: parent.profile; textSize: 11; maxWidth: w.width - 12 }
+                                ProfileBadge { visible: parent.visible && w.width <= 90; profile: parent.profile; size: 18 }
+                            }
                             MouseArea {
                                 id: winMouse
                                 anchors.fill: parent

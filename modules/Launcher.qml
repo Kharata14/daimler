@@ -118,6 +118,18 @@ Overlay {
             else if (qrm[1]) out.unshift({ kind: "action", prime: true, name: "Show it as a QR code", sub: "“" + qrm[1] + "”", icon: "qr_code", run: () => Qr.show(qrm[1], "QR code") });
             else out.unshift({ kind: "action", prime: true, name: "Show what's copied as a QR code", sub: "or type: qr <text> · qr wifi", icon: "qr_code", run: () => qrClip.running = true });
         }
+        // a browser profile by its name: "work" goes to that window, or opens one
+        if (q.length >= 2)
+            for (const e of allApps) {
+                const b = Browsers.browserOf(e.id);
+                if (!b || !Browsers.many(b)) continue;
+                for (const p of Browsers.info[b].profiles) {
+                    if (score(q, p.name) <= 0 && !(q.includes(" ") && score(q, e.name + " " + p.name) >= 3)) continue;
+                    const w = Hypr.clients.filter(c => Browsers.known[c.address]?.b === b && Browsers.of(c)?.id === p.id).sort((x, y) => x.focusHistoryID - y.focusHistoryID)[0];
+                    out.unshift({ kind: "action", prime: p.name.toLowerCase() === q, name: e.name + " · " + p.name, sub: w ? "Go to its window" : "Open a window", icon: "account_circle", profile: p,
+                                  run: () => w ? Hypr.focusAddr(w.address) : Browsers.launch(e.id, p.id) });
+                }
+            }
         // your layouts (Settings › Layouts): "work", "layout", "layout work"
         if (Ui.opt("layoutsSearch"))
             for (const l of Layouts.list)
@@ -518,7 +530,8 @@ Overlay {
                     Row {
                         id: exRow
                         anchors.centerIn: parent; spacing: 10
-                        Sym { icon: ex.modelData.icon; size: 20; anchors.verticalCenter: parent.verticalCenter
+                        ProfileBadge { profile: ex.modelData.profile ?? null; size: 24; anchors.verticalCenter: parent.verticalCenter }
+                        Sym { visible: !ex.modelData.profile; icon: ex.modelData.icon; size: 20; anchors.verticalCenter: parent.verticalCenter
                               color: ex.modelData.prime ? Theme.onAccent : Theme.text }
                         Column {
                             anchors.verticalCenter: parent.verticalCenter

@@ -26,6 +26,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "daimler-overlay"
     WlrLayershell.keyboardFocus: Ui.cc ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    readonly property HoldsKeys holdsKeys: HoldsKeys { on: Ui.cc }
     color: "transparent"
     visible: Ui.cc || pp.value > 0.004
 

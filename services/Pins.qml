@@ -33,6 +33,7 @@ Singleton {
     function entry(k) {
         const all = root.apps;
         if (!k) return null;
+        if (k.includes("#")) k = k.slice(0, k.indexOf("#"));      // one profile of a browser (services/Browsers.qml)
         return all.find(e => e.id === k) ?? DesktopEntries.heuristicLookup(k);
     }
     function setList(ids) {
