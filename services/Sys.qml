@@ -102,7 +102,29 @@ Singleton {
     property string layout: ""
     signal layoutSwitched(string name)
     // your layouts and the shortcut that switches them (scripts/keyboard.py), for Settings and the island
-    property var keyboard: ({ layouts: [], switch: "" })
+    property var keyboard: ({ layouts: [], switch: "", grp: "" })
+    // Settings › Keyboard › Languages: add, remove, put first, the keys that switch (scripts/keyboard.py set)
+    property string keyboardMsg: ""
+    readonly property bool keyboardBusy: kbSet.running
+    function setLanguages(list, grp) {     // [[code, variant]], "" = the keys as they are
+        if (kbSet.running) return;
+        root.keyboardMsg = ""; kbSet.req = JSON.stringify({ layouts: list, grp: grp || "" }); kbSet.running = true;
+    }
+    Process { id: kbSet
+        property string req: ""
+        stdinEnabled: true
+        command: ["python3", "-I", Quickshell.shellDir + "/scripts/keyboard.py", "set"]
+        onStarted: { Recall.kbAt = Date.now() + 2000; write(req); stdinEnabled = false; }      // the island stays quiet meanwhile
+        onExited: { stdinEnabled = true; Recall.kbAt = Date.now(); }
+        stdout: StdioCollector { onStreamFinished: {
+            let r; try { r = JSON.parse(text); } catch (e) { root.keyboardMsg = "It didn't work"; return; }
+            root.keyboardMsg = r.error || "";
+            root.keyboard = r; if (r.active) root.layout = r.active;
+            if (!r.map) return;
+            const l = {};                  // "language per app" remembers places in the list: move them along
+            for (const k in Ui.appLayouts) { const to = r.map[String(Ui.appLayouts[k])]; if (to !== undefined) l[k] = to; }
+            Ui.appLayouts = l; Ui.save(); Recall.curIdx = -1;
+        } } }
     function layoutInfo(name) { return root.keyboard.layouts.find(l => l.name === name) || null; }
     Process { id: kbInfo; running: true; command: ["python3", "-I", Quickshell.shellDir + "/scripts/keyboard.py"]
               stdout: StdioCollector { onStreamFinished: { try { root.keyboard = JSON.parse(text); if (!root.layout) root.layout = root.keyboard.active || ""; } catch (e) {} } } }

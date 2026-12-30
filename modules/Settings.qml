@@ -88,7 +88,7 @@ Scope {
                 display: "display screen monitor resolution refresh rate hz scale brightness night light hdmi external",
                 atlas: "atlas assistant voice ai gemini api key chat wake",
                 power: "battery power charger weak charging saver performance sleep lid refresh rate hz 60 144 hot heat temperature overheating hibernate",
-                keyboard: "keyboard wrong language retype layout language georgian english shortcuts key repeat typing windows alt tab alt+tab f4 snap win voice typing dictation speech reopen closed window qr code scan your own shortcuts custom hotkey add shortcut",
+                keyboard: "keyboard add language input layout switch wrong language retype layout language georgian english shortcuts key repeat typing windows alt tab alt+tab f4 snap win voice typing dictation speech reopen closed window qr code scan your own shortcuts custom hotkey add shortcut",
                 time: "date time clock zone timezone 24-hour 12-hour region travel follows",
                 privacy: "privacy security password clipboard clear camera microphone screen sharing dots indicator firewall encryption lock screen sleep idle clipboard history search inside files index fingerprint app permissions flatpak",
                 printers: "printers printing scanner cups",
@@ -1046,9 +1046,67 @@ Scope {
 
                         // ------------------------------------------------ keyboard
                         Group {
-                            visible: scope.page === "keyboard"; title: "Languages"
-                            Row2 { icon: "language"; title: Sys.keyboard.layouts.map(l => l.name).join(" · ") || Sys.layout || "—"
-                                   sub: (Sys.keyboard.switch ? "Switch with " + Sys.keyboard.switch + " · " : "") + "now: " + (Sys.layout || "—") }
+                            id: lgG
+                            visible: scope.page === "keyboard"; title: "Languages you type in"
+                            readonly property var have: Sys.keyboard.layouts
+                            property bool adding: false
+                            property var every: []         // all there are (scripts/keyboard.py all), read when you add one
+                            function same(a, b) { return a.code === b.code && (a.variant || "") === (b.variant || ""); }
+                            function put(list, grp) { Sys.setLanguages(list.map(l => [l.code, l.variant || ""]), grp); }
+                            // what fits what you typed: languages before their variants, the start of a word before the middle
+                            readonly property var hits: {
+                                const q = lgIn.text.trim().toLowerCase();
+                                if (!lgG.adding || !q) return [];
+                                const s = (l) => { const n = (l.name + " " + l.native).toLowerCase(), i = n.indexOf(q);
+                                                   return l.code === q && !l.variant ? 0 : i < 0 ? -1 : (i === 0 || l.native.toLowerCase().startsWith(q) ? 1 : / |\(/.test(n[i - 1]) ? 2 : 9) + (l.variant ? 4 : 0); };
+                                return lgG.every.map(l => ({ l: l, s: s(l) })).filter(o => o.s >= 0).sort((a, b) => a.s - b.s || a.l.name.length - b.l.name.length).slice(0, 7).map(o => o.l);
+                            }
+                            Process { id: lgP; command: ["python3", "-I", Quickshell.shellDir + "/scripts/keyboard.py", "all"]
+                                      stdout: StdioCollector { onStreamFinished: { try { lgG.every = JSON.parse(text); } catch (e) {} } } }
+                            Repeater {
+                                model: scope.page === "keyboard" ? lgG.have : []
+                                Row2 { id: lgR
+                                       required property var modelData; required property int index
+                                       icon: "language"; title: modelData.name
+                                       sub: [modelData.native !== modelData.name && !modelData.name.startsWith(modelData.native) ? modelData.native : "", index === 0 && lgG.have.length > 1 ? "first" : "",
+                                             modelData.name === Sys.layout ? "in use now" : ""].filter(x => x).join(" · ")
+                                       Btn { visible: lgR.index > 0 && lgR.modelData.latin === true; text: "Make first"
+                                             onClicked: lgG.put([lgR.modelData, ...lgG.have.filter(l => !lgG.same(l, lgR.modelData))]) }
+                                       Btn { visible: lgG.have.length > 1; text: "Remove"
+                                             onClicked: lgG.put(lgG.have.filter(l => !lgG.same(l, lgR.modelData))) } }
+                            }
+                            Row2 { icon: "add"; title: "Add a language"
+                                   sub: Sys.keyboardMsg || (lgG.have.length >= 4 ? "Four at most. Remove one to add another" : "It works right away and after a restart")
+                                   Btn { visible: lgG.have.length < 4 || lgG.adding; primary: !lgG.adding; text: lgG.adding ? "Close" : "Add"
+                                         onClicked: { lgG.adding = !lgG.adding; lgIn.text = ""; Sys.keyboardMsg = ""; if (lgG.adding) { if (!lgG.every.length) lgP.running = true; lgIn.forceActiveFocus(); } } } }
+                            Item {
+                                visible: lgG.adding; width: parent.width; height: 48
+                                Rectangle {
+                                    x: 12; width: parent.width - 24; height: 36; anchors.verticalCenter: parent.verticalCenter; radius: Theme.r(12)
+                                    color: Theme.tile; border.width: lgIn.activeFocus ? 1.5 : 0; border.color: Theme.accent
+                                    TextInput { id: lgIn; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter
+                                                color: Theme.text; font.family: Theme.font; font.pixelSize: 13; clip: true; maximumLength: 60
+                                                Keys.onReturnPressed: { const l = lgG.hits.find(h => !lgG.have.some(x => lgG.same(x, h))); if (l) lgG.add(l); }
+                                                Txt { visible: !lgIn.text; anchors.verticalCenter: parent.verticalCenter; color: Theme.sub; font.pixelSize: 13; text: "Type a language: German, Français, Dvorak…" } }
+                                }
+                            }
+                            function add(l) { lgG.put([...lgG.have, l]); lgG.adding = false; }
+                            Repeater {
+                                model: lgG.hits
+                                Row2 { id: lgH
+                                       required property var modelData
+                                       readonly property bool there: lgG.have.some(x => lgG.same(x, modelData))
+                                       title: modelData.name
+                                       sub: modelData.ime ? "Only the keys: writing its characters needs an extra program, which Daimler doesn't set up" : modelData.variant || modelData.name.startsWith(modelData.native) ? "" : modelData.native
+                                       clickable: !there; onClicked: lgG.add(modelData)
+                                       Txt { visible: lgH.there; anchors.verticalCenter: parent.verticalCenter; text: "Added"; color: Theme.sub; font.pixelSize: 13 }
+                                       Btn { visible: !lgH.there; text: "Add"; onClicked: lgG.add(lgH.modelData) } }
+                            }
+                            Txt { visible: lgG.adding && lgIn.text.trim() !== "" && lgG.every.length > 0 && lgG.hits.length === 0; x: 12; height: 36; verticalAlignment: Text.AlignVCenter; color: Theme.sub; font.pixelSize: 13; text: "No language called that" }
+                            Row2 { visible: lgG.have.length > 1; icon: "keyboard"; title: "Switch with"
+                                   sub: Sys.keyboard.switch && !["alt_shift_toggle", "ctrl_shift_toggle", "win_space_toggle", "caps_toggle"].includes(Sys.keyboard.grp) ? "Now: " + Sys.keyboard.switch : ""
+                                   Segments { options: [["alt_shift_toggle", "Alt+Shift"], ["ctrl_shift_toggle", "Ctrl+Shift"], ["win_space_toggle", "Super+Space"], ["caps_toggle", "Caps Lock"]]
+                                              value: Sys.keyboard.grp ?? ""; onPicked: (v) => lgG.put(lgG.have, v) } }
                         }
                         Group {
                             visible: scope.page === "keyboard"; title: "Language per app"

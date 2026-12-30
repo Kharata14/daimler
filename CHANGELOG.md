@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.8
+
+- **Add a language**: choose the languages you type in, which comes first and which keys switch between them,
+  without editing a file (Settings › Keyboard)
+
 ## 0.4.7
 
 - **Remind me when I'm back**: type "later fix the save bug first" in search, and the island shows it the next
