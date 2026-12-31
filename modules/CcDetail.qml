@@ -31,6 +31,7 @@ Item {
     Connections { target: Theme; function onWallpaperChanged() { root.listWalls(); } function onLightChanged() { root.listWalls(); } }
     property bool active: false          // the page is on screen (scan only then)
     property bool embedded: false        // inside Daimler Settings: no back button, taller list
+    property real headerInset: 0         // room kept free at the header's right end (Settings' close button)
     property real listMax: 420
     signal back()
     implicitHeight: col.implicitHeight
@@ -142,7 +143,7 @@ Item {
 
         // header: back, title, the main switch
         RowLayout {
-            Layout.fillWidth: true; Layout.preferredHeight: 44
+            Layout.fillWidth: true; Layout.preferredHeight: 44; Layout.rightMargin: root.headerInset
             spacing: 8
             Rectangle {
                 visible: !root.embedded
