@@ -534,22 +534,29 @@ Scope {
                     visible: ["wifi", "bt", "sound", "look"].includes(scope.page)
                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 28 }
                     embedded: true
+                    headerInset: closeBtn.width + 12
                     listMax: content.height - 120
                     page: visible ? scope.page : ""
                     active: visible && Ui.settings
                 }
 
+                // the title stays put, so what scrolls never goes under the close button
+                Txt {
+                    visible: pageFlick.visible
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 28; rightMargin: 28 + closeBtn.width + 12 }
+                    height: 44; verticalAlignment: Text.AlignVCenter
+                    text: (win.pages.find(p => p.id === scope.page) ?? {}).label ?? ""; font.pixelSize: 26; font.weight: Font.Bold
+                }
                 Flickable {
+                    id: pageFlick
                     visible: !["wifi", "bt", "sound", "look"].includes(scope.page)
-                    anchors.fill: parent; anchors.margins: 28
+                    anchors.fill: parent; anchors.margins: 28; anchors.topMargin: 80
                     contentHeight: pageCol.implicitHeight + 20
                     clip: true; boundsBehavior: Flickable.StopAtBounds
                     ColumnLayout {
                         id: pageCol
                         width: parent.width
                         spacing: 16
-                        Txt { text: (win.pages.find(p => p.id === scope.page) ?? {}).label ?? ""; font.pixelSize: 26; font.weight: Font.Bold; Layout.bottomMargin: 4 }
-
                         // ------------------------------------------------ desktop & dock
                         Group {
                             visible: scope.page === "desktop"; title: "Dock"
@@ -2594,6 +2601,14 @@ Scope {
                         }
                     }
                 }
+            }
+
+            Rectangle {   // outside the pages, so it stays still when they slide in
+                id: closeBtn
+                anchors { right: parent.right; rightMargin: 28; top: parent.top; topMargin: 33 }
+                width: 34; height: 34; radius: Theme.r(17); color: closeM.containsMouse ? Theme.tileHover : Theme.tile
+                Sym { anchors.centerIn: parent; icon: "close"; size: 17 }
+                MouseArea { id: closeM; anchors.fill: parent; hoverEnabled: true; onClicked: Ui.settings = false }
             }
         }
     }
