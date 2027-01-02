@@ -1,6 +1,7 @@
 -- Started once when you log in.
 hl.on("hyprland.start", function()
-    hl.exec_cmd("qs -c daimler")                                                         -- the desktop
+    -- the desktop. The setting before it makes it give memory back to your apps as soon as it's done with it
+    hl.exec_cmd("MALLOC_CONF=narenas:2,dirty_decay_ms:1000,muzzy_decay_ms:0 qs -c daimler")
     hl.exec_cmd("command -v daimler-watchdog >/dev/null && exec daimler-watchdog || exec \"$HOME/.local/bin/daimler-watchdog\"")  -- keeps it running
     hl.exec_cmd("hypridle")                                                              -- dim, lock and sleep when idle
     hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")                     -- saved passwords for apps

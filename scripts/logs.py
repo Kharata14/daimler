@@ -67,6 +67,40 @@ def daimler_log(n, problems=False):
     return re.sub(r"\x1b\[[0-9;]*m", "", out)
 
 
+def memory(n, problems=False):
+    """How full memory is, what uses the most, and what the system stopped because it ran out."""
+    out = []
+    try:
+        m = {k: int(v.split()[0]) for k, v in (l.split(":", 1) for l in open("/proc/meminfo"))}
+        gb = lambda k: f"{m.get(k, 0) / 1048576:.1f} GB"
+        out += [f"Memory {gb('MemTotal')}, {gb('MemAvailable')} left. Swap {gb('SwapTotal')}, {gb('SwapFree')} left.",
+                "Waiting for memory (pressure):", *("    " + l.strip() for l in open("/proc/pressure/memory"))]
+    except (OSError, ValueError):
+        pass
+    for f in glob.glob("/sys/class/drm/card*/device/mem_info_vram_total"):
+        try:
+            out.append(f"Set aside for graphics: {int(open(f).read()) / 1073741824:.1f} GB")
+        except (OSError, ValueError):
+            pass
+    apps = {}
+    for p in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            s = open(f"/proc/{p}/status").read()
+            kb = lambda k: int((re.search(k + r":\s+(\d+)", s) or [0, 0])[1])
+            name = re.search(r"Name:\s+(.*)", s)[1]
+            a = apps.setdefault(name, [0, 0, 0])
+            a[0] += kb("RssAnon") + kb("RssShmem"); a[1] += kb("VmSwap"); a[2] += 1
+        except (OSError, TypeError):
+            pass
+    out += ["", "Using the most now (in memory + in swap):"]
+    out += [f"    {a[0] / 1024:6.0f} MB + {a[1] / 1024:5.0f} MB  {name}" + (f" ({a[2]} processes)" if a[2] > 1 else "")
+            for name, a in sorted(apps.items(), key=lambda x: -x[1][0] - x[1][1])[:20]]
+    log = run(["journalctl", "--no-pager", "-q", "-o", "short-iso", "--since=-7d", "-t", "systemd-oomd", "-t", "systemd", "-t", "kernel"], timeout=30) if has("journalctl") else ""
+    hits = [l for l in log.splitlines() if re.search(r"systemd-oomd killed|oom-kill|Out of memory|^\S+ \S+ systemd-oomd\[\d+\]: Killed|page allocation failure", l)]
+    out += ["", "Stopped because memory ran out, the last 7 days:", *(hits[-n:] or ["    nothing"])]
+    return "\n".join(out) + "\n"
+
+
 def pick(text, problems):
     """Only the lines that look like trouble."""
     if not problems:
@@ -94,6 +128,8 @@ SOURCES = [
      lambda n, p: journal(["-b", "-p", "err"], n), lambda: has("journalctl")),
     ("lastboot", "Problems last time", "Errors from before the last restart: useful after a freeze or crash", "history",
      lambda n, p: journal(["-b", "-1", "-p", "err"], n), lambda: has("journalctl")),
+    ("memory", "Memory", "What uses the most, and what was stopped because it ran out", "memory_alt",
+     lambda n, p: memory(n, p), lambda: True),
     ("crashes", "Apps that crashed", "The last 7 days", "heart_broken",
      lambda n, p: run(["coredumpctl", "list", "--since", "-7d", "--no-pager"]) or "No crashes in the last 7 days.\n",
      lambda: has("coredumpctl")),
@@ -225,7 +261,8 @@ class Blank:
                 (re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+"), "[email]"),
                 (re.compile(r"\b(?!127\.|0\.0\.0\.0|255\.)(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b"), "[ip]"),
                 (re.compile(r"(?i)\b(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}\b|\b(?:[0-9a-f]{1,4}:){1,6}:[0-9a-f]{1,4}\b"), "[ip]"),
-                (re.compile(r"(?i)\b(serial|uuid|machine[-_ ]?id)(\s*[=:]\s*)\S+"), r"\1\2[hidden]"),
+                (re.compile(r"(?i)\b(serial(?: ?number)?|uuid|machine[-_ ]?id)(\s*[=:]\s*)\S+"), r"\1\2[hidden]"),
+                (re.compile(r"(?<!\d)7656119\d{10}(?!\d)|\[U:1:\d+\]|\bSTEAM_[0-5]:[01]:\d+"), "[steam account]"),
             ]
         # longest first, so "Sam's Phone" goes before "Sam"; whole words for short ones
         self.words = []
@@ -308,6 +345,18 @@ def downloads():
     return d
 
 
+def in_utc(text):
+    """times that say how far from UTC they are (pacman's are local) -> UTC, without that"""
+    def one(m):
+        try:
+            t = datetime.datetime.strptime(m[1] + m[2].replace(":", ""), "%Y-%m-%dT%H:%M:%S%z")
+            return t.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+        except ValueError:
+            return m[1]
+    text = re.sub(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)([+-]\d\d:?\d\d)\b", one, text)
+    return re.sub(r"(\d\d:\d\d(?::\d\d)?)[+-]\d\d:?\d\d\b", r"\1", text)
+
+
 def save(private, folder=""):
     blank = Blank(private)
     stamp = datetime.datetime.now().strftime("%Y-%m-%d-%H%M")
@@ -326,7 +375,7 @@ def save(private, folder=""):
                 continue
             text = read(20000 if sid != "daimler" else 8000, False)
             if private:
-                text = re.sub(r"(\d\d:\d\d(?::\d\d)?)[+-]\d\d:?\d\d\b", r"\1", text)
+                text = in_utc(text)
             z.writestr(f"{sid}.txt", blank(f"# {name}: {sub}\n\n" + (text or "(empty)\n")))
         # coredump details for the newest crashes (a few lines each, the stack trace)
         if has("coredumpctl"):
@@ -341,7 +390,7 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["list"]:
         print(json.dumps([{"id": s[0], "name": s[1], "sub": s[2], "icon": s[3], "ok": bool(s[5]()),
-                          "filter": s[0] not in ("problems", "lastboot", "crashes")} for s in SOURCES]))
+                          "filter": s[0] not in ("problems", "lastboot", "crashes", "memory")} for s in SOURCES]))
     elif a[:1] == ["show"] and len(a) >= 2 and a[1] in BY_ID:
         s = BY_ID[a[1]]
         text = s[4](400, len(a) > 2 and a[2] == "problems")

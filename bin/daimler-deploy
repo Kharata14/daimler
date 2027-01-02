@@ -9,7 +9,7 @@ restart() {
   touch "${XDG_RUNTIME_DIR:-/tmp}/daimler-watchdog.deploy"   # tell daimler-watchdog these restarts are on purpose
   pkill -f "qs -c daimler$" || true
   sleep "$1"
-  pgrep -f "qs -c daimler$" >/dev/null || (cd "$HOME" && exec setsid qs -c daimler >/dev/null 2>&1 < /dev/null &)
+  pgrep -f "qs -c daimler$" >/dev/null || (cd "$HOME" && exec env MALLOC_CONF=narenas:2,dirty_decay_ms:1000,muzzy_decay_ms:0 setsid qs -c daimler >/dev/null 2>&1 < /dev/null &)
 }
 # the version running now works: keep it, so a broken deploy can be undone (also by daimler-watchdog)
 if showing && hypr_ok; then rsync -a --delete "$Q/daimler/" "$Q/daimler.good/"; fi

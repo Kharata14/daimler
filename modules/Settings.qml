@@ -2342,7 +2342,7 @@ Scope {
 
                         Group {
                             visible: scope.page === "health"; title: "Warnings"
-                            Row2 { icon: "memory_alt"; title: "Memory almost full"; sub: "Names the app using the most and offers to close it, before everything gets stuck"
+                            Row2 { icon: "memory_alt"; title: "Memory almost full"; sub: "Names the app using the most and offers to close it, also over a game. Says so when the system stopped an app"
                                    Toggle { on: Ui.opt("memWarn"); onToggled: Ui.setOpt("memWarn", !Ui.opt("memWarn")) } }
                             Row2 { icon: "campaign"; title: "News before an update"; sub: "When Arch asks for a step by hand for something you have installed"
                                    Toggle { on: Ui.opt("archNews"); onToggled: Ui.setOpt("archNews", !Ui.opt("archNews")) } }

@@ -56,7 +56,7 @@ key("CTRL + ALT + Delete", desktop("power"), { description = "Desktop: Power men
 key("CTRL + SUPER + T", desktop("wallpaperPick"), { description = "Desktop: Change wallpaper" })
 key("CTRL + SUPER + ALT + T", desktop("wallpaperRandom"), { description = "Desktop: Random wallpaper" })
 key("CTRL + SUPER + SHIFT + D", desktop("lightDark"), { description = "Desktop: Light / dark" })
-key("CTRL + SUPER + R", run("killall ydotool qs quickshell; qs -c daimler &"), { description = "Desktop: Restart the desktop" })
+key("CTRL + SUPER + R", run("killall ydotool qs quickshell; MALLOC_CONF=narenas:2,dirty_decay_ms:1000,muzzy_decay_ms:0 qs -c daimler &"), { description = "Desktop: Restart the desktop" })
 key("SUPER + I", run(qs .. " settings start || systemsettings"), { description = "Desktop: Settings" })
 
 -- A Super press with another key in between (Super+N, Super+2 ...) isn't a tap: tell the desktop,

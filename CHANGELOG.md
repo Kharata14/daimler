@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.9
+
+- **Games and memory**: when memory is nearly full during a game, the warning now shows over the game and offers
+  to close another app, never the game itself (Settings › Health)
+- **It didn't crash**: when the system stops a game or app because memory ran out, the island says so and what
+  helps, instead of it just disappearing (Settings › Health)
+- **Daimler uses less memory**: it gives back what it no longer needs, so more is left for your apps
+- **Memory in the logs**: saved logs now show what was using memory and what was stopped for it (Settings › Logs)
+- Fixed: saved logs now also blank out your Steam account number and the serial number of a connected phone
+
 ## 0.4.8
 
 - **Add a language**: choose the languages you type in, which comes first and which keys switch between them,

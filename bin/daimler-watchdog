@@ -61,7 +61,7 @@ while true; do
   if on_purpose; then             # a deploy or our own rollback: not a crash
     selfkill=0
     echo "$(date '+%F %T') Daimler restarting (on purpose)" >> "$LOG"
-    cd "$HOME" && exec setsid qs -c daimler >/dev/null 2>&1 < /dev/null &
+    cd "$HOME" && exec env MALLOC_CONF=narenas:2,dirty_decay_ms:1000,muzzy_decay_ms:0 setsid qs -c daimler >/dev/null 2>&1 < /dev/null &
     continue
   fi
   now=$(date +%s); deaths+=("$now")
@@ -79,5 +79,5 @@ while true; do
       exit 1
     fi
   fi
-  cd "$HOME" && exec setsid qs -c daimler >/dev/null 2>&1 < /dev/null &
+  cd "$HOME" && exec env MALLOC_CONF=narenas:2,dirty_decay_ms:1000,muzzy_decay_ms:0 setsid qs -c daimler >/dev/null 2>&1 < /dev/null &
 done

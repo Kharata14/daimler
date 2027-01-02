@@ -31,6 +31,7 @@ ShellRoot {
     RedactView {}
     TrimView {}
     Toasts {}
+    OverGame {}
     Lock {}
     Settings {}
     Store {}

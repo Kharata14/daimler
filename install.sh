@@ -157,7 +157,7 @@ if [[ -n "${DAIMLER_UPDATE:-}" && -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
   setsid -f bash -c 'sleep 4
     touch "${XDG_RUNTIME_DIR:-/tmp}/daimler-watchdog.deploy"
     pkill -f "qs -c daimler$"; sleep 5
-    pgrep -f "qs -c daimler$" >/dev/null || { cd "$HOME" && exec setsid qs -c daimler; }' >/dev/null 2>&1 < /dev/null
+    pgrep -f "qs -c daimler$" >/dev/null || { cd "$HOME" && exec env MALLOC_CONF=narenas:2,dirty_decay_ms:1000,muzzy_decay_ms:0 setsid qs -c daimler; }' >/dev/null 2>&1 < /dev/null
   note "Daimler restarts as the new version in a few seconds."
 elif [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
   note "Log out and back in to start Daimler (or now: hyprctl reload; qs -c daimler & disown)."
